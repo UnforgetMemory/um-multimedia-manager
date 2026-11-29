@@ -1,0 +1,14 @@
+/**
+ * Tailwind v4 入口（apps/web）。
+ *
+ * 刻意**不引入 preflight**：web 既有页面（记录镜像）依赖浏览器默认样式与手写 CSS，
+ * 全量 reset 会改变既有视觉。这里只取 theme + utilities 两层，并把 @umm/web-ui
+ * 的语义令牌接入项目；组件源码在 workspace 包内，需显式 @source 才会被扫描。
+ */
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+
+@import '@umm/web-ui/theme.css';
+@import '@umm/web-ui/component-styles.css';
+
+@source '../../../packages/web-ui/src';

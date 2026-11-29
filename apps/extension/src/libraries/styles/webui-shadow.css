@@ -1,0 +1,27 @@
+/**
+ * @umm/web-ui 浮层（Shadow DOM）专用 CSS 入口 —— 只收录**已被 overlay 消费**的原语。
+ *
+ * 与 SPA 的 `webui.css` 的区别：
+ * - `webui.css` 用 `@source '../../../packages/web-ui/src'` 扫描全部组件，供 SPA 全局使用；
+ * - 本文件用**文件白名单 @source**，避免把 25 个组件的全部 utilities 打进每一个内容脚本
+ *   （实测：全量入口让 `douban-main.js` +52KB / +5.4%）。
+ *
+ * 维护规则：overlay 每新增一个 `@umm/web-ui/<子路径>` 导入，必须在此补一行对应 @source；
+ * `tests/unit/douban-webui-shadow-css.spec.ts` 会从 overlay 源码里推导导入清单并与本文件比对，
+ * 漏配会让该守卫变红（样式在 shadow 内静默失效，e2e 几何断言也会失败）。
+ *
+ * 不引 preflight（浮层 token 通道另由 `overlay/webui-shadow.ts` 的 BRIDGE_CSS 负责
+ * `:host→:root` 重宿主与 box-sizing 补偿）；结构样式（Dialog/Drawer/… 的
+ * `component-styles.css`）在对应浮层原语真正迁移时再按需引入。
+ */
+@import 'tailwindcss/theme.css' layer(theme);
+@import 'tailwindcss/utilities.css' layer(utilities);
+@import '@umm/web-ui/theme.css';
+
+/* 已迁移进浮层的原语（按 @umm/web-ui/<子路径> 导入清单维护）： */
+@source '../../../../../packages/web-ui/src/segmented/SegmentedControl.vue';
+@source '../../../../../packages/web-ui/src/empty/EmptyState.vue';
+@source '../../../../../packages/web-ui/src/chip/Chip.vue';
+@source '../../../../../packages/web-ui/src/button/Button.vue';
+@source '../../../../../packages/web-ui/src/icon-button/IconButton.vue';
+@source '../../../../../packages/web-ui/src/input/Input.vue';

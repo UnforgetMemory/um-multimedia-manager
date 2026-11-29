@@ -5,12 +5,12 @@ on:
     branches: [main]
     paths-ignore:
       - '**.md'
-      - 'icons/**'
+      - 'apps/extension/icons/**'
   pull_request:
     branches: [main]
     paths-ignore:
       - '**.md'
-      - 'icons/**'
+      - 'apps/extension/icons/**'
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
@@ -56,6 +56,8 @@ jobs:
       # 孤儿模块棘轮（ADR-026 需求 14）：新增无测试引用的 src 模块即失败，基线只可缩小
       - run: npm run orphan:check
       - run: npm run orphan:self-test
+      # 门禁自证聚合（8 门 bite/误报双检；orphan 有独立在册链，不重复）
+      - run: npm run gates:self-test
       # 显式 any 守卫（AGENTS.md 关键约定门禁化）：AST 级 AnyKeyword，src + tests + .vue script 全覆盖
       - run: npm run any:check
       # 测试全局隔离棘轮（ADR-026 需求 14）：spec 改写 globalThis 必须登记还原，基线只可缩小
@@ -69,6 +71,8 @@ jobs:
       - run: npm run i18n:check
       # 静态 lint（ADR-026 D8）：oxlint 正确性规则，零警告门禁
       - run: npm run lint
+      # Web SPA（apps/web，P6）：构建门禁（type-check 已由根脚本链覆盖五 workspace）
+      - run: npm run web:build
 
   unit-tests:
     name: Unit Tests
@@ -81,13 +85,56 @@ jobs:
           node-version-file: '.nvmrc'
           cache: 'npm'
       - run: npm ci
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium firefox
       # 全量单测（tests/unit，Playwright chromium）；合并跑而非分波自测，见回访 §7-2
       - run: npm run test:unit
+      # Web 端到端（apps/web：真 server + vite preview/直出 + chromium；无扩展依赖，可无头跑）
+      # 其中跨引擎冒烟会在 firefox 已安装时自动跑（未安装则 skip；webkit 仅本机验证）
+      # 生产形态用例要求 dist 存在——先构建（Static Gates 的 web:build 在另一 job，不可依赖）
+      - run: npm run web:build
+      - run: npm run test:e2e -w @umm/web
+
+      # 扩展级 e2e 冒烟子集：全量约 9 分钟不进 CI；选「真 server 全环」一条防跨层漂移
+      # （该用例曾因 Web 默认视图/ schema 版本变化而失效，而 CI 未跑扩展 e2e 长期无人发现）
+      - run: npm run build
+      - run: npm run test:e2e -- tests/e2e/x115-options-local-mirror-live.spec.ts
+
+  ui-probes:
+    name: UI Probes
+    needs: typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium
+      # @umm/web-ui 原语探针（22 个探针 / 1070 条断言）：交互态、焦点环、几何契约、对比度、ARIA 语义。
+      # 探针需要 dev server（用 /@fs/ 直接加载 packages/web-ui/src 源码）；run.mjs 会自起
+      # Vite dev + 本地 API（临时 SQLite）并在结束时清理，因此无需前置步骤。
+      # UI Probes 预算：全量 ≈3–4 min（探针内部合计 ≈3.1 min；单探针 >20s 需说明理由，见 packages/web-ui/QUALITY.md）。
+      # runner 首败自动重试一次，汇总行以 PASS* 标记重试通过；出现 FAIL 立即非零退出。
+      - name: UI Probes（runner 汇总写 Step Summary）
+        run: |
+          set -euo pipefail
+          npm run web:probes 2>&1 | tee probes.log
+          # 汇总行（总耗时/预算/PROBES_SUMMARY）写入 GitHub Step Summary，便于按次对比预算漂移；
+          # 缺失汇总行不算失败（探针自身的退出码才是结论）。
+          grep -E '总耗时 |^PROBES_SUMMARY ' probes.log | sed 's/^/    /' >> "${GITHUB_STEP_SUMMARY:-/dev/null}" || true
+      - name: 上传 UI Probes 日志（失败时排障）
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-probes-log
+          path: probes.log
+          if-no-files-found: ignore
+          retention-days: 7
 
   build:
     name: Build (${{ matrix.browser }})
-    needs: [typecheck, static-gates, unit-tests]
+    needs: [typecheck, static-gates, unit-tests, ui-probes]
     runs-on: ubuntu-latest
     strategy:
       matrix:
@@ -99,7 +146,7 @@ jobs:
           node-version-file: '.nvmrc'
           cache: 'npm'
       - run: npm ci
-      - run: npx wxt build -b ${{ matrix.browser }}
+      - run: npm exec --workspace @umm/extension -- wxt build -b ${{ matrix.browser }}
       - name: Fix paths (Chrome only)
         if: matrix.browser == 'chrome'
-        run: node scripts/fix-paths.js
+        run: node apps/extension/scripts/fix-paths.js

@@ -1,0 +1,17 @@
+{
+  "name": "@umm/platform-adapters",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "type-check": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@umm/domain": "*"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3"
+  }
+}

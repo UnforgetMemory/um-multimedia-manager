@@ -1,0 +1,552 @@
+/**
+ * @umm/web-ui 主题令牌（Tailwind v4）—— iOS 系统设计语言（2026-11-18 重定基）。
+ *
+ * 单一事实源：组件只用语义令牌（bg-surface / text-ink / border-line / bg-brand …），
+ * 不写死色值。主题由 `:root[data-theme='dark']` 驱动（apps/web/src/theme.ts 写根属性），
+ * 不使用系统 prefers-color-scheme 作为组件判据。
+ *
+ * 消费方：apps/web/src/tailwind.css 先 `@import 'tailwindcss/theme.css'`，再导入本文件；
+ * 本文件的 `@theme` 会把 --color-* 映射成 Tailwind 工具类。
+ *
+ * ===== 设计语言：iOS（HIG）系统色与材质 =====
+ * 色相取自 iOS 系统色板（systemBlue / systemGreen / systemOrange / systemRed /
+ * systemPurple / systemGray），但**不是逐字复制**：系统色里直接用于小号文字会低于
+ * WCAG AA（如 #007AFF 对白底仅 4.02:1、#FF3B30 仅 3.55:1），因此每个色相都派生
+ * 两档 —— 「文字/图标档」（深/亮一档，≥4.5:1）与「填充档」（实底，配 on-color ≥4.5:1）。
+ * 派生的实测值写在各令牌行尾，全部经 scripts 校验；守卫见
+ * apps/web/tests/e2e/web-ui-contrast-app.spec.ts 与 web-ui-invariants.spec.ts。
+ *
+ * 两处**刻意的偏离**（不是遗漏，改前先读理由）：
+ * 1. 字号阶梯保留紧凑桌面刻度，不采用 iOS 的 17px 正文：本界面是高密度桌面管理工具，
+ *    17/28/34 会把每屏信息量砍掉约三分之一（Refactoring UI「刻度要按约束设计」）。
+ *    iOS 的**层级关系**（标题/正文/脚注三级 + 大写小标签）保留。
+ * 2. 控件高度保留 36/30px，不采用 iOS 的 44pt：后者是触屏最小点按尺寸，桌面鼠标环境
+ *    放宽到 44 会让表格/工具栏密度失真；390px 视口可达性由 target-size 守卫兜住。
+ *
+ * 八条统一契约（组件实现必须遵守，勿在组件内另写字面量）：
+ * 1. 尺寸：同一行的按钮/输入/下拉/分段同高——md = 36px，sm = 30px（见 --ui-control-*）。
+ * 2. 圆角：控件 10 / 浮层 12 / 面板 16 / 胶囊 999（见 --ui-radius-*）；
+ *    微型元素与内嵌图片允许 2 / 4 / 6 / 8 微圆角（不进主刻度，但不得出现其他随手值）。
+ * 3. 动效：时长与曲线只取 --ui-dur-* 与 --ui-ease-*；离场必须与入场对称。
+ *    standard 走 iOS 默认曲线（缓入缓出），emphasized 走减速曲线（快出慢收）。
+ * 4. 表面层级：page → surface → surface-2 依次**变亮**（暗色）/变暗（亮色），surface-2 与
+ *    surface 的对比度控制在 1.12–1.16（再低 hover/表头就看不出、再高就不是"次级表面"了）；
+ *    surface-2 上的 muted 文本仍须 ≥4.5:1（实测亮色 #F0F0F5 上 5.37、暗色 #28282B 上 4.51）。
+ * 5. 间距：**块级节奏走 4/8 栅格**（页面留白 24/32/40/48/64/80，组内间隔 8/12/16/24）。
+ *    微间距（图标与文字 2/3/5/6px、i18n 断行补偿）不受此限，但必须可从 4 栅格解释。
+ * 6. 排版刻度：可见文本字号只取
+ *    **11 / 12 / 13 / 14 / 16 / 18 / 20 / 24 / 26 / 48**（15/17 仅用于图标字形，如评分星）；
+ *    字重只取 **400 / 600 / 700**。表单控件必须显式写字号 —— 否则会落回浏览器给控件的
+ *    UA 默认 13.3333px。
+ *    字体族只取 `--font-display` / `--font-body` / `--font-mono`；两者都是
+ *    system-ui/-apple-system 栈（Apple 平台上即 SF Pro），不再有衬线展示字。
+ *    行高只取 **1.1 / 1.25 / 1.35 / 1.4 / 1.75**；字距只取
+ *    **-0.015em / 0.02em / 0.06em / 0.1em**（大标题收紧 / caption / 大写小标签）。
+ *    守卫：apps/web/tests/e2e/web-ui-typography.spec.ts 按界面逐屏断言。
+ * 7. 叠层刻度：跨组件层级只取 **--ui-z-** 令牌（滚动头 30 < 抽屉 40 < 对话框 50 <
+ *    轻提示 60 < 下拉面板 80 < 跳转链接 90）；组件内部局部叠层允许 1–9 的字面量。
+ * 8. 图标：内联 SVG **只允许**出现在 `UiIcon`（唯一图标事实源）；24 viewBox、`currentColor`、
+ *    `aria-hidden`+`focusable="false"`；尺寸刻度 12/14/16/20/28；描边 2（≥28px 装饰图标 1.6）。
+ *
+ * 材质（iOS Vibrancy）：`--ui-material-chrome`（半透明 chrome 底）+ `--ui-blur-chrome`
+ * （饱和/模糊）成对使用；只用于**覆盖内容的层**（顶栏、Toast），不用于普通卡片——
+ * 每层都半透明会让层级彻底失效。
+ *
+ * 选中语义（两套颜色是刻意的层级，不是不一致）：
+ * - 导航（UiNav）= 位置，选中用 ink 反转（暗色下为浅色实心）；
+ * - 选择（UiSegmentedControl / UiChip / UiSelect 选中项）= 状态，用 brand。
+ * 两者共享同一套几何（高度/内边距/描边/内阴影）与同一套过渡参数。
+ */
+
+:root {
+  /* 原生控件（select 弹层、滚动条、日期选择器）跟随主题 */
+  color-scheme: light;
+
+  /* ===== iOS Grouped 表面 ===== */
+  --ui-page: #f2f2f7; /* systemGroupedBackground */
+  --ui-surface: #ffffff; /* secondarySystemGroupedBackground（卡片） */
+  --ui-surface-2: #f0f0f5; /* 卡片内次级底 / hover（对卡片 1.136） */
+
+  /*
+   * 三级文字层级（双主题各一套，组件只允许用这三档 + 交互态）：
+   *   ink      = label（主文字）                对 surface 17.01:1 / 对 page 15.25:1
+   *   ink-soft = secondaryLabel 的可访问档       对 surface  9.12:1 / 对 page  8.18:1
+   *   muted    = tertiaryLabel 的可访问档        对 surface  5.99:1 / 对 page  5.37:1
+   * iOS 原生的 secondary/tertiaryLabel 带 alpha（60%/30%）在浅底只有 ~3.5/1.9，不能用于正文；
+   * 这里保留**层级差**而不是照抄透明度。任何正文字段不得再用 muted 代替 ink-soft。
+   */
+  --ui-ink: #1c1c1e;
+  --ui-ink-soft: #48484a;
+  --ui-muted: #636366;
+
+  /* ===== 分隔线 / 控件边界（iOS Separator / Opaque Separator） ===== */
+  --ui-line: #d1d1d6; /* 分隔线 */
+  --ui-line-strong: #87878c; /* 强分隔：对白 3.57 / 对页 3.20 */
+  /* 表单控件边界：默认模式即需 ≥3:1（WCAG 1.4.11；控件靠描边界定可点区域）。
+     对白卡 3.44:1 / 对页面底色 3.08:1（#8a8a8e）。 */
+  --ui-control-line: #8a8a8e;
+
+  /* ===== 品牌色：systemBlue 的可访问派生 ===== */
+  /* brand 只用于文字/图标/焦点环：对白 5.80 / 对页 5.20（#007aff 仅 4.02，不可用于小字） */
+  --ui-brand: #0062cc;
+  /*
+   * 实底主色对（solid pair）：填充按钮 / 选中态等「大面积品牌底」专用。
+   * solid 面配 --ui-brand-solid-ink（白），两套主题都 ≥4.5；--ui-brand 不能当白字底
+   * （浅色下 5.80 尚可，但深色下它是亮蓝，白字只有 3.65）。
+   */
+  --ui-brand-solid: #0066cc; /* + white 5.57:1 */
+  --ui-brand-solid-hover: #0057ad; /* hover 更深：白字 7.08:1 */
+  --ui-brand-solid-ink: #ffffff;
+  --ui-brand-soft: #e9f2ff; /* 浅蓝底：brand 文字 5.14:1 */
+  /* 主操作交互面：hover 加深（对比度只升不降）、顶部高光、按压回弹 */
+  --ui-brand-hover: #004f9e;
+  --ui-brand-sheen: rgb(255 255 255 / 18%);
+
+  /* ===== 抬升 ===== */
+  --ui-raised: 0 1px 2px rgb(0 0 0 / 16%);
+  --ui-track: inset 0 1px 2px rgb(0 0 0 / 5%);
+
+  /*
+   * 动效令牌（唯一事实源）：组件不写字面量时长/easing。
+   * fast = 状态色/勾选；base = 位移与展开；slow = 大幅面板。
+   * standard 用于位移与颜色（iOS 默认缓入缓出），emphasized 用于入场（减速），
+   * exit 用于离场（加速）。
+   */
+  --ui-dur-fast: 120ms;
+  --ui-dur-base: 180ms;
+  --ui-dur-slow: 240ms;
+  --ui-delay-enter: 24ms;
+  --ui-ease-standard: cubic-bezier(0.25, 0.1, 0.25, 1);
+  --ui-ease-emphasized: cubic-bezier(0.2, 0.9, 0.1, 1);
+  --ui-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+
+  /*
+   * 控件尺寸（唯一事实源）：同一行内的按钮/输入/下拉/分段必须同高。
+   * sm = 工具栏与紧凑区，md = 默认；高度含 1px 边框。
+   */
+  --ui-control-sm: 30px;
+  --ui-control-md: 36px;
+
+  /* 圆角三档：控件/卡片 10、浮层 12、面板 16（胶囊单独 999） */
+  --ui-radius-control: 10px;
+  --ui-radius-popover: 12px;
+  --ui-radius-panel: 16px;
+
+  /* 叠层刻度（跨组件唯一权威）：sticky < 抽屉 < 对话框 < 轻提示 < 下拉面板 < 跳转链接 */
+  --ui-z-sticky: 30;
+  --ui-z-overlay: 40;
+  --ui-z-dialog: 50;
+  --ui-z-toast: 60;
+  --ui-z-popover: 80;
+  --ui-z-skip: 90;
+
+  /* 海报/封面兜底渐变（无图占位）：iOS 中性灰阶，避免图片加载前后的空白刺眼 */
+  --ui-poster-fallback-1: #e5e5ea;
+  --ui-poster-fallback-2: #d1d1d6;
+
+  /* ===== 高度阴影（iOS 的「浅而大 + 紧而深」双层） ===== */
+  --ui-shadow-card: 0 1px 2px rgb(0 0 0 / 5%), 0 8px 24px -12px rgb(0 0 0 / 16%);
+  --ui-shadow-card-hover: 0 2px 4px rgb(0 0 0 / 7%), 0 18px 40px -16px rgb(0 0 0 / 26%);
+  --ui-shadow-primary:
+    0 1px 2px rgb(0 0 0 / 16%), 0 8px 20px -10px rgb(0 102 204 / 50%),
+    inset 0 1px 0 var(--ui-brand-sheen);
+  --ui-shadow-primary-hover:
+    0 2px 4px rgb(0 0 0 / 18%), 0 14px 28px -12px rgb(0 102 204 / 60%),
+    inset 0 1px 0 var(--ui-brand-sheen);
+  --ui-shadow-popover: 0 2px 4px rgb(0 0 0 / 7%), 0 16px 40px -12px rgb(0 0 0 / 30%);
+  --ui-shadow-overlay: 0 2px 6px rgb(0 0 0 / 9%), 0 32px 80px -24px rgb(0 0 0 / 42%);
+  --ui-shadow-panel: -24px 0 80px -40px rgb(0 0 0 / 42%);
+
+  /* 原语内部的状态阴影（主题无关；此前散落成字面量，统一收口） */
+  --ui-shadow-press: inset 0 2px 5px rgb(0 0 0 / 22%);
+  --ui-shadow-press-soft: inset 0 1px 3px rgb(0 0 0 / 12%);
+  --ui-shadow-badge: 0 1px 2px rgb(0 0 0 / 6%);
+  --ui-shadow-row-selected: inset 2px 0 0 var(--ui-brand);
+
+  /*
+   * 材质（iOS Vibrancy）：半透明底 + 饱和度/模糊成对使用。
+   * 值引用主题令牌，因此自带明暗翻转（登记在 THEME_INVARIANT，不写 dark 覆盖）。
+   */
+  --ui-material-chrome: color-mix(in oklab, var(--ui-page) 78%, transparent);
+  --ui-blur-chrome: saturate(180%) blur(20px);
+
+  /* ===== 状态四态（none/wish/doing/done）===== */
+  --ui-st-none: #69696e; /* 对白 5.5 / 对页 4.9 */
+  --ui-st-wish: #8944ab; /* systemPurple 文字档 5.12（soft 底上） */
+  --ui-st-doing: #0062cc; /* systemBlue 文字档 */
+  --ui-st-done: #1b7a3d; /* systemGreen 文字档 */
+  --ui-st-wish-soft: #f2e9fb;
+
+  /* ===== 反馈色（Alert / Toast / 危险按钮共用；与状态色分离） ===== */
+  --ui-success: #1b7a3d;
+  --ui-success-soft: #e7f6ed;
+  --ui-success-ink: #0f5c2c;
+  --ui-warn: #9a5800;
+  --ui-warn-soft: #fff4e0;
+  --ui-warn-ink: #6b3d00;
+  --ui-danger: #c7001c;
+  --ui-danger-soft: #ffecec;
+  --ui-danger-ink: #8a0014;
+
+  /* 评分星：金色填充（对白 4.20，满足图形 3:1；不做小号正文色） */
+  --ui-star: #b26b00;
+
+  --ui-scrim: rgb(0 0 0 / 32%);
+
+  /*
+   * 排版刻度（主题契约第 6 条的唯一来源）：
+   * 字号 11 / 12 / 13 / 14 / 16 / 18 / 20 / 24（大屏档另加 28 / 32 / 36，见下）；
+   * 字重仅 400 / 600 / 700；行高按角色固定（1.2–1.6），**不随视口 clamp**。
+   * 720p–2160p 的适配走固定档位覆盖（文件末尾「大屏密度阶梯」），不是流体字号。
+   */
+  --ui-font-size-display: 24px;
+  --ui-line-height-display: 1.2;
+  --ui-font-size-title-lg: 20px;
+  --ui-line-height-title-lg: 1.3;
+  --ui-font-size-title: 16px;
+  --ui-line-height-title: 1.4;
+  --ui-font-size-subtitle: 14px;
+  --ui-line-height-subtitle: 1.5;
+  --ui-font-size-body: 14px;
+  --ui-line-height-body: 1.6;
+  --ui-font-size-body-sm: 13px;
+  --ui-line-height-body-sm: 1.5;
+  --ui-font-size-small: 12px;
+  --ui-line-height-small: 1.4;
+  --ui-font-size-caption: 11px;
+  --ui-line-height-caption: 1.4;
+  --ui-font-size-mono: 12px;
+  --ui-line-height-mono: 1.5;
+}
+
+/*
+ * 大屏密度阶梯（720p → 2160p）。
+ *
+ * 为什么需要：CSS px 在 100% 缩放下不会随分辨率变大，1080p/1440p/4K 上同一套
+ * 11–24px 刻度会让正文与控件相对变小。这里按固定断点整体上移一档，**不用
+ * clamp()/vw 计算字号**（ADR-034 D3：fluid 字号会让同一页面在不同宽度出现
+ * 非设计刻度的中间值，破坏 iOS 刻度体系）。
+ *
+ * 断点与扩展 SPA 的 6xl/7xl/8xl（1920/2560/3200）对齐：
+ *   1920 = 1080p；2560 = 1440p，同时覆盖 4K@150%（有效 CSS 宽约 2560）；
+ *   3200 = 4K@100% 及更宽，作为最后一档并封顶，避免超宽屏字号失控。
+ * 每档所有角色 +1 步，保持原有层级顺序（caption < small < body < title < display）。
+ */
+@media (min-width: 1920px) {
+  :root {
+    --ui-font-size-display: 28px;
+    --ui-font-size-title-lg: 24px;
+    --ui-font-size-title: 18px;
+    --ui-font-size-subtitle: 16px;
+    --ui-font-size-body: 16px;
+    --ui-font-size-body-sm: 14px;
+    --ui-font-size-small: 13px;
+    --ui-font-size-caption: 12px;
+    --ui-font-size-mono: 13px;
+    --ui-control-sm: 32px;
+    --ui-control-md: 40px;
+  }
+}
+
+@media (min-width: 2560px) {
+  :root {
+    --ui-font-size-display: 32px;
+    --ui-font-size-title-lg: 28px;
+    --ui-font-size-title: 20px;
+    --ui-font-size-subtitle: 18px;
+    --ui-font-size-body: 18px;
+    --ui-font-size-body-sm: 16px;
+    --ui-font-size-small: 14px;
+    --ui-font-size-caption: 13px;
+    --ui-font-size-mono: 14px;
+    --ui-control-sm: 34px;
+    --ui-control-md: 44px;
+  }
+}
+
+@media (min-width: 3200px) {
+  :root {
+    --ui-font-size-display: 36px;
+    --ui-font-size-title-lg: 32px;
+    --ui-font-size-title: 24px;
+    --ui-font-size-subtitle: 20px;
+    --ui-font-size-body: 20px;
+    --ui-font-size-body-sm: 18px;
+    --ui-font-size-small: 16px;
+    --ui-font-size-caption: 14px;
+    --ui-font-size-mono: 16px;
+    --ui-control-sm: 36px;
+    --ui-control-md: 48px;
+  }
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* ===== iOS Grouped 表面（暗色）===== */
+  --ui-page: #000000; /* systemGroupedBackground (dark) */
+  --ui-surface: #1c1c1e; /* secondarySystemGroupedBackground (dark) */
+  --ui-surface-2: #28282b; /* 对 surface 1.158 */
+  --ui-ink: #ffffff; /* 对 surface 17.01:1 */
+  --ui-ink-soft: #c7c7cc; /* 对 surface 10.10:1 */
+  --ui-muted: #8e8e93; /* 对 surface 5.22:1 / 对 surface-2 4.51:1 */
+
+  --ui-line: #38383a;
+  --ui-line-strong: #6a6a6f; /* 对 surface 3.16:1 */
+  --ui-control-line: #7c7c80; /* 对 surface 4.09:1 */
+
+  /* 深色下的文字/图标强调是亮蓝（对 surface 5.34 / 对 page 7.63） */
+  --ui-brand: #4a9eff;
+  /* 实底对：深一档蓝承载白字（#0a84ff 白字仅 3.65，不能做实底） */
+  --ui-brand-solid: #0a6fdb; /* + white 4.87:1 */
+  --ui-brand-solid-hover: #0060c7; /* + white 6.00:1 */
+  --ui-brand-solid-ink: #ffffff;
+  --ui-brand-soft: #0b2540;
+  --ui-brand-hover: #6fb4ff;
+  --ui-brand-sheen: rgb(255 255 255 / 24%);
+  --ui-raised: 0 1px 2px rgb(0 0 0 / 45%);
+  --ui-track: inset 0 1px 2px rgb(0 0 0 / 45%);
+
+  /* 海报兜底（深色档）：中性石墨占位 */
+  --ui-poster-fallback-1: #2c2c2e;
+  --ui-poster-fallback-2: #3a3a3c;
+
+  --ui-shadow-card: 0 1px 2px rgb(0 0 0 / 40%), 0 10px 28px -12px rgb(0 0 0 / 60%);
+  --ui-shadow-card-hover: 0 2px 6px rgb(0 0 0 / 50%), 0 22px 48px -18px rgb(0 0 0 / 75%);
+  --ui-shadow-primary:
+    0 1px 2px rgb(0 0 0 / 50%), 0 8px 22px -10px rgb(10 111 219 / 45%),
+    inset 0 1px 0 var(--ui-brand-sheen);
+  --ui-shadow-primary-hover:
+    0 2px 6px rgb(0 0 0 / 55%), 0 14px 30px -12px rgb(0 96 199 / 55%),
+    inset 0 1px 0 var(--ui-brand-sheen);
+  --ui-shadow-popover: 0 2px 6px rgb(0 0 0 / 60%), 0 18px 44px -14px rgb(0 0 0 / 85%);
+  --ui-shadow-overlay: 0 2px 8px rgb(0 0 0 / 60%), 0 36px 90px -28px rgb(0 0 0 / 90%);
+  --ui-shadow-panel: -24px 0 90px -40px rgb(0 0 0 / 80%);
+
+  --ui-st-none: #98989d; /* 对 surface 5.93:1 */
+  --ui-st-wish: #bf8be0;
+  --ui-st-doing: #64b5ff;
+  --ui-st-done: #4cd07d;
+  --ui-st-wish-soft: #2a1f3d;
+
+  --ui-success: #4cd07d;
+  --ui-success-soft: #12291f;
+  --ui-success-ink: #a7f3d0;
+  --ui-warn: #ffb340;
+  --ui-warn-soft: #2a2113;
+  --ui-warn-ink: #fde68a;
+  --ui-danger: #ff6961;
+  --ui-danger-soft: #2c1414;
+  --ui-danger-ink: #fecaca;
+
+  --ui-star: #ffd60a;
+
+  --ui-scrim: rgb(0 0 0 / 58%);
+}
+
+@custom-variant dark (&:where([data-theme='dark'], [data-theme='dark'] *));
+
+@theme inline {
+  --color-page: var(--ui-page);
+  --color-surface: var(--ui-surface);
+  --color-surface-2: var(--ui-surface-2);
+  --color-ink: var(--ui-ink);
+  --color-ink-soft: var(--ui-ink-soft);
+  --color-muted: var(--ui-muted);
+  --color-line: var(--ui-line);
+  --color-line-strong: var(--ui-line-strong);
+  --color-control-line: var(--ui-control-line);
+  --color-brand: var(--ui-brand);
+  --color-brand-solid: var(--ui-brand-solid);
+  --color-brand-solid-ink: var(--ui-brand-solid-ink);
+  --color-brand-solid-hover: var(--ui-brand-solid-hover);
+  --color-brand-soft: var(--ui-brand-soft);
+  --color-brand-hover: var(--ui-brand-hover);
+
+  --color-st-none: var(--ui-st-none);
+  --color-st-wish: var(--ui-st-wish);
+  --color-st-doing: var(--ui-st-doing);
+  --color-st-done: var(--ui-st-done);
+
+  --color-success: var(--ui-success);
+  --color-success-soft: var(--ui-success-soft);
+  --color-success-ink: var(--ui-success-ink);
+  --color-warn: var(--ui-warn);
+  --color-warn-soft: var(--ui-warn-soft);
+  --color-warn-ink: var(--ui-warn-ink);
+  --color-danger: var(--ui-danger);
+  --color-danger-soft: var(--ui-danger-soft);
+  --color-danger-ink: var(--ui-danger-ink);
+  --color-star: var(--ui-star);
+
+  --radius-card: var(--ui-radius-control);
+  --radius-chip: 999px;
+  --radius-control: var(--ui-radius-control);
+  --radius-popover: var(--ui-radius-popover);
+  --radius-panel: var(--ui-radius-panel);
+
+  --shadow-card: var(--ui-shadow-card);
+  --shadow-card-hover: var(--ui-shadow-card-hover);
+  --shadow-primary: var(--ui-shadow-primary);
+  --shadow-primary-hover: var(--ui-shadow-primary-hover);
+  --shadow-popover: var(--ui-shadow-popover);
+  --shadow-overlay: var(--ui-shadow-overlay);
+  --shadow-panel: var(--ui-shadow-panel);
+  --shadow-press: var(--ui-shadow-press);
+  --shadow-press-soft: var(--ui-shadow-press-soft);
+  --shadow-badge: var(--ui-shadow-badge);
+  --shadow-row-selected: var(--ui-shadow-row-selected);
+
+  /*
+   * 过渡默认值：所有 `transition-*` 工具类未显式指定时长/曲线时，
+   * 统一落到 fast + standard（组件的关键动效再按需覆写）。
+   */
+  --ease-standard: var(--ui-ease-standard);
+  --ease-emphasized: var(--ui-ease-emphasized);
+  --ease-exit: var(--ui-ease-exit);
+  --default-transition-duration: var(--ui-dur-fast);
+  --default-transition-timing-function: var(--ui-ease-standard);
+
+  /*
+   * 字体族：iOS 用 SF Pro。Apple 平台上 `system-ui`/`-apple-system` 即解析到 SF；
+   * 其它平台依次回退 Segoe UI / Roboto / 中文黑体，保持同一「无衬线中性」观感。
+   * 展示字不再使用衬线体——衬线体与 iOS 语言冲突（原 Georgia 栈已移除）。
+   */
+  --font-display:
+    system-ui, -apple-system, 'SF Pro Display', 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', sans-serif;
+  --font-mono:
+    ui-monospace, 'SF Mono', SFMono-Regular, Menlo, 'Cascadia Code', 'Consolas', monospace;
+  --font-body:
+    system-ui, -apple-system, 'SF Pro Text', 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+    'Microsoft YaHei', sans-serif;
+}
+
+/*
+ * Windows 高对比 / 强制色（forced-colors: active）
+ * 背景色与自绘色会被系统色覆盖：选中态（aria-current / aria-selected / aria-pressed）
+ * 与焦点环必须用 outline 保底，否则选择与焦点都会"消失"（实测 nav 选中底在强制色下不可辨）。
+ * 用系统色 Highlight 而不是品牌色——强制色模式下作者颜色会被 UA 强制覆盖。
+ */
+/* 角色工具类：字号 + 行高（字重仍用 font-normal/semibold/bold 叠加） */
+@utility text-ui-display {
+  font-size: var(--ui-font-size-display);
+  line-height: var(--ui-line-height-display);
+  letter-spacing: -0.015em;
+}
+@utility text-ui-title-lg {
+  font-size: var(--ui-font-size-title-lg);
+  line-height: var(--ui-line-height-title-lg);
+  letter-spacing: -0.01em;
+}
+@utility text-ui-title {
+  font-size: var(--ui-font-size-title);
+  line-height: var(--ui-line-height-title);
+}
+@utility text-ui-subtitle {
+  font-size: var(--ui-font-size-subtitle);
+  line-height: var(--ui-line-height-subtitle);
+}
+@utility text-ui-body {
+  font-size: var(--ui-font-size-body);
+  line-height: var(--ui-line-height-body);
+}
+@utility text-ui-body-sm {
+  font-size: var(--ui-font-size-body-sm);
+  line-height: var(--ui-line-height-body-sm);
+}
+@utility text-ui-small {
+  font-size: var(--ui-font-size-small);
+  line-height: var(--ui-line-height-small);
+}
+@utility text-ui-caption {
+  font-size: var(--ui-font-size-caption);
+  line-height: var(--ui-line-height-caption);
+  letter-spacing: 0.02em;
+}
+@utility text-ui-mono {
+  font-family: var(--font-mono);
+  font-size: var(--ui-font-size-mono);
+  line-height: var(--ui-line-height-mono);
+}
+
+@media (forced-colors: active) {
+  /* 背景色在强制色下会被强制成 Canvas（白），黑色遮罩会变成"白色薄纱"而失去
+     模态聚焦感；遮罩是"背景不可交互"的视觉语义，保留其字面值。 */
+  .ui-overlay-scrim {
+    forced-color-adjust: none;
+  }
+  :focus-visible {
+    outline: 2px solid Highlight;
+    outline-offset: 2px;
+  }
+
+  [aria-current='page'],
+  [aria-selected='true'],
+  [aria-pressed='true'] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+
+  /* 自绘复选框：选中态背景被强制成 Canvas、勾号被强制成 CanvasText ⇒ 白底白勾不可辨（实测）。
+     选中/半选方框改用系统 Highlight 底 + HighlightText 勾，与系统原生控件观感一致。 */
+  [data-checked='true'] .ui-checkbox-box,
+  [data-indeterminate='true'] .ui-checkbox-mixed {
+    background: Highlight;
+    border-color: Highlight;
+  }
+
+  [data-checked='true'] .ui-checkbox-check,
+  [data-indeterminate='true'] .ui-checkbox-mixed-mark {
+    color: HighlightText;
+  }
+}
+
+/*
+ * 环境适配一：`prefers-contrast: more`（macOS 增强对比 / Windows 对比主题）
+ * 只加强「分隔线」与「弱化文字」两类令牌：边框更实、muted 更深；品牌色与状态色不动
+ * （它们本来已过 AA，贸然加深会与原设计语言打架）。两套主题各给一组。
+ */
+@media (prefers-contrast: more) {
+  :root {
+    /* 增强对比：三级层级整体上移，且 muted 对**页面底**也要 ≥6.5（invariants 实测口径） */
+    --ui-ink-soft: #3a3a3c; /* 对页面 10.17:1 / 对白卡 11.35:1 */
+    --ui-muted: #525257; /* 对页面 6.96:1 / 对白卡 7.77:1（仍低于 ink-soft） */
+    --ui-line: #c7c7cc;
+    /* 控件边界（input/select/checkbox/次级按钮）走 --ui-line-strong：
+       本模式必须达到 WCAG 1.4.11 的 3:1。控件常常落在**页面底色**（--ui-page）上而非白卡，
+       因此要同时对 surface 与 page 都 ≥3：实测 #76767b = 4.05(页) / 4.47(白)。 */
+    --ui-line-strong: #76767b;
+
+    /* 可点标签（筛选 chips）的边界在增强对比下也走 line-strong：
+     默认 --ui-line 对页面底色仅 1.2:1，弱到几乎看不见控件轮廓。 */
+    [data-ui-chip] {
+      border-color: var(--ui-line-strong);
+    }
+  }
+
+  :root[data-theme='dark'] {
+    /* 增强对比下三级层级整体上移，并保持 ink > ink-soft > muted 的步距 */
+    --ui-ink-soft: #e5e5ea; /* 对 surface 13.55:1 */
+    --ui-muted: #c7c7cc; /* 对 surface 10.10:1 */
+    --ui-line: #48484a;
+    /* 对深色 surface #1c1c1e：实测 5.22:1 */
+    --ui-line-strong: #8e8e93;
+  }
+}
+
+/*
+ * 环境适配二：`prefers-reduced-motion: reduce` —— 全局收敛过渡与动画。
+ * 组件内的 pulse / slide / pop 已各自带 motion-reduce；这里兜住 hover/active 的颜色过渡、
+ * 平滑滚动与任何漏网的 keyframes（0.01ms 而非 none，保留 transitionend 事件语义）。
+ */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}

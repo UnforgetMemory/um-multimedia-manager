@@ -1,0 +1,31 @@
+{
+  /* 共享编译基线（Monorepo Phase 1 / ADR-026 D6 分层语义）：
+     各 workspace 包的类型检查单一来源；扩展入口 tsconfig.json 在此之上追加
+     types / paths / include。修改本文件 = 修改全仓类型口径，须全量 type-check。 */
+  "compilerOptions": {
+    "target": "ES2024",
+    "useDefineForClassFields": true,
+    "module": "ESNext",
+    "lib": ["ES2024", "DOM", "DOM.Iterable"],
+    "skipLibCheck": true,
+
+    /* Bundler mode */
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "jsx": "preserve",
+    /* CJS 互操作：@types/better-sqlite3 等 export= 形态的默认导入（P5-1 引入，全仓统一） */
+    "esModuleInterop": true,
+
+    /* Linting */
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "erasableSyntaxOnly": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUncheckedSideEffectImports": true
+  }
+}

@@ -2,7 +2,7 @@
 
 ## 项目
 
-**UMM（Unified Multimedia Manager）** — Chrome 扩展（Manifest V3），统一管理豆瓣/IMDb/NeoDB/TMDB/Bangumi/PT 站的观影收听记录，支持跨平台同步、PT 种子淡化、WebDAV 备份。Vue 3 + TypeScript + WXT + Tailwind CSS v4 + reka-ui。当前版本 5.17.2。
+**UMM（Unified Multimedia Manager）** — Chrome 扩展（Manifest V3），统一管理豆瓣/IMDb/NeoDB/TMDB/Bangumi/PT 站的观影收听记录，支持跨平台同步、PT 种子淡化、WebDAV 备份。Vue 3 + TypeScript + WXT + Tailwind CSS v4 + reka-ui。当前版本 5.19.0。
 
 ## 快速命令
 
@@ -14,18 +14,31 @@ npm run type-check      # vue-tsc --noEmit（类型门禁，提交前必跑）
 npm run test:unit       # Playwright 单元测试（tests/unit，jsdom 级夹具）
 npm run test:e2e        # 扩展级真实浏览器交互测试（需先 npm run build；tests/e2e 用本地模拟页面替换宿主站点）
 npm test                # 全部 Playwright 测试（默认配置 testIgnore 掉 tests/e2e，避免单测扫到需要扩展上下文的用例）
+npm run server          # 本地后端（apps/server，tsx 直跑 TS；默认回环 127.0.0.1:8787，SQLite 落 umm-server.sqlite）
+npm run server:dev      # 同上 + watch 重载
+npm run web             # 本地管理界面（apps/web，Vite dev；/api 与 /health 代理到 127.0.0.1:8787；**dev 默认内存 mock，连真实 server 用 `VITE_MOVIES_MOCK=0 npm run web`**；默认绑 127.0.0.1，地址 http://127.0.0.1:5180/）
+npm run web:build       # Web 构建（静态产物 apps/web/dist）
+npm run web:preview     # 预览构建产物（同源代理，dev 服务器）
+npm run web:e2e         # Web 端到端（**先 web:build** 再跑；真 server+preview+chromium，无扩展依赖，可无头跑）
+npm run seed:demo       # 电影 demo 种子（幂等；12 部影片 + 4 标注；默认写 apps/server/umm-server.sqlite）
+npm run db:restore      # 从迁移前备份恢复库（-- --list 列备份；原库改名保留不删除；先停 server）
+npm run media:ingest    # 批量导入媒体（-- <file.json>；--dry-run 只校验；形状即 POST /api/ingest/media 请求体）
+npm run data:export     # 扩展数据导出：`-- pack <file.json>` 打 ZIP（纯 Node）；无参打印浏览器内导出步骤
+npm run data:import     # 扩展数据导入：解压最新 ZIP + 校验 + 打印浏览器内导入步骤（**不能直接写 IndexedDB**）
+npm run mcp             # MCP stdio 服务（apps/mcp；只读工具面，UMM_MCP_SERVER_URL 默认 127.0.0.1:8787）
 npm run i18n:check      # i18n 键完整性检查
 npm run arch:check      # 架构分层守卫（七层依赖方向；exit 1 即有违规）
 npm run ds:check        # 设计令牌门禁（三层令牌 + 对比度/对称断言）
 npm run scope:check     # 样式作用域守卫（注入宿主页面的样式禁止裸选择器，ADR-026 D7）
 npm run naming:check    # 文件命名守卫（kebab-case / PascalCase .vue / <domain>-extract 统一，ADR-026 D6）
-npm run size:check      # 文件尺寸守卫（src/tests 单文件 ≤600 行，防 God 文件反弹，ADR-026 需求 9）
-npm run doc:check       # 事实源指针守卫（注释里的 src/... 路径必须真实存在，ADR-026 回访波）
-npm run orphan:check    # 孤儿模块棘轮（新增无测试引用的 src 模块即失败，基线只可缩小，scripts/orphan-tests-baseline.json）
+npm run size:check      # 文件尺寸守卫（src/tests/packages 单文件 ≤600 行，防 God 文件反弹，ADR-026 需求 9）
+npm run doc:check       # 事实源指针守卫（注释里的 src/packages/apps 指针必须真实存在，ADR-026 回访波）
+npm run orphan:check    # 孤儿模块棘轮（新增无测试引用的 src / packages / apps/server 模块即失败，基线只可缩小，scripts/orphan-tests-baseline.json）
+npm run gates:self-test # 门禁自证聚合（十门 bite+误报双检：cjk/console/scope/design-tokens/doc/size/i18n/naming/any/isolation；orphan 有独立在册链）
 npm run any:check       # 显式 any 守卫（AST 级 AnyKeyword，覆盖 src + tests 与 .vue 的 script 块）
 npm run isolation:check # 测试全局隔离棘轮（spec 改写 globalThis 必须登记还原，scripts/test-globals-baseline.json）
 npm run console:check   # 诊断出口棘轮（src 内裸 console.* 必须走 libraries/utils/logger，scripts/console-baseline.json）
-npm run cjk:check       # 裸中文棘轮（src/scenario/douban 的引号口径 + 模板文本口径只可降不可升，应走内容 i18n 词典，scripts/cjk-baseline.json）
+npm run cjk:check       # 裸中文棘轮（apps/extension/src/scenario/douban 的引号口径 + 模板文本口径只可降不可升，应走内容 i18n 词典，scripts/cjk-baseline.json）
 npm run isolation:baseline # 隔离基线重生成（只应在收口了泄漏 spec 之后，基线只能缩小）
 npm run lint            # oxlint 静态检查（正确性规则；--deny-warnings 零警告门禁）
 npm run format          # Oxfmt 全量格式化（统一风格：semi/单引号/printWidth 100/LF，ADR-026 D8）
@@ -34,13 +47,17 @@ npm run package:patch   # 版本号 + 构建 + 打包（minor/major 同理）
 npm run zip             # 构建 + 打包 Chrome 商店包
 ```
 
+> Monorepo（2026-10-09 W3 起）：上述命令在仓库根均为 workspace 代理（等价 `npm run <name> -w @umm/extension`）；扩展实体（src/tests/scripts、wxt 与 playwright 配置）与全部门禁脚本位于 `apps/extension/`。
+
 质量门禁（本地提交前）：`type-check` → `arch:check` → `ds:check` → `scope:check` → `naming:check` → `size:check` → `doc:check` → `orphan:check` → `any:check` → `isolation:check` → `console:check` → `cjk:check` → `i18n:check` → `lint` → `format:check` → `build`（见 ADR-026 D8）。
-CI 侧：`Type Check` → `Static Gates`（arch/ds/scope/naming/size/doc/orphan/any/isolation/console/cjk/i18n/lint/format）→ `Unit Tests`（`test:unit` 全量）→ `Build (chrome|firefox)`，任一失败即阻断构建。**分波自测不算验证**——跨文件全局桩会互相污染，结论只认仓库级合并复跑（见 `docs/audit/umpp-revisit-audit-2026-09-26.md` §7）。
+**本地偶发假红排查**：全量 `test:unit` 失败但单跑通过时，先 `tee` 全量日志并用 `x ` 行定位（`Select-Object -Last N` 会把失败详情截掉）；连续 2–3 次 standalone 全绿再按「负载瞬态」记录。排查前确认没有遗留 preview/runner 子进程占用资源（e2e/probes 结束应清理；本仓 dev 栈仅 API 8787 + web 5180）。
+CI 侧：`Type Check` → `Static Gates`（arch/ds/scope/naming/size/doc/orphan/any/isolation/console/cjk/i18n/lint/format；另含 `web:build`）→ `Unit Tests`（`test:unit` 全量 + `web:e2e` + **扩展 e2e 冒烟子集**：先 `build` 再跑 `x115` 真 server 全环，防跨层漂移）+ `UI Probes`（`web:probes`：@umm/web-ui **22 个原语探针 / 1070 条断言**，规模与逐条明细见 `packages/web-ui/QUALITY.md`）→ `Build (chrome|firefox)`，任一失败即阻断构建。**分波自测不算验证**——跨文件全局桩会互相污染，结论只认仓库级合并复跑（见 `docs/audit/umpp-revisit-audit-2026-09-26.md` §7）。**搬迁/改 workflow 后必须本地复演 workflow 逐条命令**（CI 从未运行=黑盒；先例：W3 后 release.yml 的 zip 相对路径少算一级——工件落到 `apps/`、下一个 tag 才会爆，2026-10-09 复演时捕获）。
 
 ## 环境
 
-- **Node 24 LTS（强制）**：版本由 `.nvmrc` / `.node-version` 锁定，`package.json` `engines` = `>=24 <25`，CI 用 `actions/setup-node` 的 `node-version-file: '.nvmrc'`（单一事实源）。
+- **Node 24 LTS（强制）**：版本由 `.nvmrc` / `.node-version` 锁定，`package.json` `engines` = `>=24.0.0 <25`（`.nvmrc` / `.node-version` 同为 24），CI 用 `actions/setup-node` 的 `node-version-file: '.nvmrc'`（单一事实源）。
   Node 22 加载 jsdom 会崩（`ERR_VM_MODULE_LINK_FAILURE`）→ `test:unit` 全灭；本机跑单测请确保 `node -v` 为 24.x。
+- **测试内起 HTTP 监听一律经 fetch-safe helper**：扩展侧 `apps/extension/tests/helpers/fetch-safe-port.ts`（`listenFetchSafe`/`fetchSafeFreePort`）、web 侧 `apps/web/tests/e2e/fetch-safe-port.ts`（`fetchSafeFreePort`）——动态端口范围非默认的机器（本机 1024–15000）上 `listen(0)` 可能分到 fetch 规范坏端口表内的端口，命中即**确定性** `TypeError: fetch failed [cause]: bad port`（非负载）。
 - **TypeScript 6.x（TS 7 暂缓）**：TS 7 是原生编译器，包 `exports` 不再暴露 `typescript/lib/tsc`，`vue-tsc` 直接 `ERR_PACKAGE_PATH_NOT_EXPORTED`。
   升级 TS 前必须先确认 vue-tsc 支持；当前锁 `^6.0.3`（`npm outdated` 会持续显示 7.x，属**预期**）。
 - **运行时基线 = Chrome 119**（manifest `minimum_chrome_version`）：可安全使用 ES2024 运行时 API（`Map.groupBy` 117+、`Promise.withResolvers` 119+）；
@@ -49,24 +66,26 @@ CI 侧：`Type Check` → `Static Gates`（arch/ds/scope/naming/size/doc/orphan/
 
 ## 架构
 
-### 入口（entrypoints/，WXT 文件式入口）
+### 入口（`apps/extension/src/entrypoints/`，WXT 文件式入口）
 
-| 入口 | 作用 |
-|---|---|
-| `background.ts` + `background/handlers/` | Service Worker：消息路由 + IndexedDB 单例 + DataScheduler。**所有 DB 访问必经此处** |
-| `content.ts` + `content/` | legacy 注入系统：非 Douban / 非 Sehuatang 站点（IMDb/NeoDB/Mukaku/PT/JavDB/TMDB） |
-| `douban-early.content/` + `douban-main.content/` | 新 Douban 注入：document_start 建 Shadow DOM overlay，document_idle 挂载 Vue app |
-| `sehuatang-early.content/` + `sehuatang-main.content/` | 新 Sehuatang 注入（ADR-024）：early 建壳 + 首帧背景（列表页/搜索页/首页均建壳），main 接管 overlay 编排——**风控页（DOM 双标记检测，优先级最高）**/ 列表页（`runSehuatangOverlayApp`）/ 搜索页（`runSehuatangSearchApp`，仅 dimmer 不落库）/ 首页（`runSehuatangIndexApp`，导航层不触已看库）；帖子详情页走静默记录，不建 overlay、不注入 UI。**不经 legacy 管线** |
-| `popup/` `options/` | Vue SPA（统计/设置） |
-| `bilibili.content/` `bilibili-homepage.content/` `youtube-homepage.content/` | 单站内容脚本 |
+| 入口                                                                         | 作用                                                                                                                                                                                                                                                                                                                                                              |
+| ---------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `background.ts` + `background/handlers/`                                     | Service Worker：消息路由 + IndexedDB 单例 + DataScheduler。**所有 DB 访问必经此处**                                                                                                                                                                                                                                                                               |
+| `content.ts` + `content/`                                                    | legacy 注入系统：非 Douban / 非 Sehuatang 站点（IMDb/NeoDB/Mukaku/PT/JavDB/TMDB）                                                                                                                                                                                                                                                                                 |
+| `douban-early.content/` + `douban-main.content/`                             | 新 Douban 注入：document_start 建 Shadow DOM overlay，document_idle 挂载 Vue app                                                                                                                                                                                                                                                                                  |
+| `sehuatang-early.content/` + `sehuatang-main.content/`                       | 新 Sehuatang 注入（ADR-024）：early 建壳 + 首帧背景（列表页/搜索页/首页均建壳），main 接管 overlay 编排——**风控页（DOM 双标记检测，优先级最高）**/ 列表页（`runSehuatangOverlayApp`）/ 搜索页（`runSehuatangSearchApp`，仅 dimmer 不落库）/ 首页（`runSehuatangIndexApp`，导航层不触已看库）；帖子详情页走静默记录，不建 overlay、不注入 UI。**不经 legacy 管线** |
+| `popup/` `options/`                                                          | Vue SPA（统计/设置）                                                                                                                                                                                                                                                                                                                                              |
+| `bilibili.content/` `bilibili-homepage.content/` `youtube-homepage.content/` | 单站内容脚本                                                                                                                                                                                                                                                                                                                                                      |
 
 ### 三套内容注入系统
 
 1. **legacy**（`content.ts` → `content/router.ts` → `handlers/`）：服务所有非 Douban、非 Sehuatang 站点。Douban 域名在 content.ts 的 `excludeMatches` 排除；Sehuatang 的 matches 已从 content.ts 整体移除（由双入口接管），路由表亦无对应项。
-2. **新 Douban**（`douban-early/douban-main` → `src/scenario/douban/`）：32 个页面类型，Shadow DOM 完全样式隔离。每页 `pages/{type}/App.vue + config.ts + data.ts + types.ts`。经 `scenario/douban/shared/legacy-bridge.ts` 复用 legacy 的 4 个模块（FloatingToast/i18n/neodb-push/injectGlobalStyles）。
-3. **新 Sehuatang**（`sehuatang-early/sehuatang-main` → `src/scenario/sehuatang/`）：URL 判型唯一源 `src/scenario/sehuatang/url.ts`（`classifyPage` 统一分流 thread/forumdisplay/search/index）；**风控页例外**——任意路径可返回，DOM 双标记检测（`risk-extract.ts` 的 `isRiskGateDocument`）优先于 classifyPage，进入按钮点击委托原 DOM 按钮（站点 JS 绑定写 safeid cookie + 重载）；样式为 TS 模板常量（非 `?raw`，Playwright node 侧可解析），经 `uslVarsForHost()` 把 `THEME_VARS`/`THEME_VARS_DARK` 重宿主到 `:host`；四个编排入口：`app.ts`（列表页，ADR-024）/ `app-home.ts`（首页，分区卡片网格，导航层）/ `app-search.ts`（搜索页，结果卡片 + 跨页 dimmer）/ `app-risk.ts`（风控页，主题化重建面板）。详情数据走独立缓存库 `umm-sehuatang-cache`（可重建，不进备份），经 `SEHUATANG_CACHE_*` 消息访问。
+2. **新 Douban**（`douban-early/douban-main` → `apps/extension/src/scenario/douban/`）：32 个页面类型，Shadow DOM 完全样式隔离。每页 `pages/{type}/App.vue + config.ts + data.ts + types.ts`。经 `scenario/douban/shared/legacy-bridge.ts` 复用 legacy 的 4 个模块（FloatingToast/i18n/neodb-push/injectGlobalStyles）。
+3. **新 Sehuatang**（`sehuatang-early/sehuatang-main` → `apps/extension/src/scenario/sehuatang/`）：URL 判型唯一源 `packages/platform-adapters/src/sehuatang/url.ts`（app 侧 `apps/extension/src/scenario/sehuatang/url.ts` 为冻结薄再导出；`classifyPage` 统一分流 thread/forumdisplay/search/index）；**风控页例外**——任意路径可返回，DOM 双标记检测（`risk-extract.ts` 的 `isRiskGateDocument`）优先于 classifyPage，进入按钮点击委托原 DOM 按钮（站点 JS 绑定写 safeid cookie + 重载）；样式为 TS 模板常量（非 `?raw`，Playwright node 侧可解析），经 `uslVarsForHost()` 把 `THEME_VARS`/`THEME_VARS_DARK` 重宿主到 `:host`；四个编排入口：`app.ts`（列表页，ADR-024）/ `app-home.ts`（首页，分区卡片网格，导航层）/ `app-search.ts`（搜索页，结果卡片 + 跨页 dimmer）/ `app-risk.ts`（风控页，主题化重建面板）。详情数据走独立缓存库 `umm-sehuatang-cache`（可重建，不进备份），经 `SEHUATANG_CACHE_*` 消息访问。
 
-### 领域层（domain/，纯 TS 无框架依赖）
+### 领域层（`packages/domain/`，workspace 包 `@umm/domain`，纯 TS 无框架依赖）
+
+> Monorepo Phase 1（W2，2026-10-09）：`src/domain` → `packages/domain/src`。外部导入一律 `@umm/domain/<子路径>`（tsconfig paths 指源码；构建经 workspace 软链 + package exports 解析）；包内只用相对导入（`arch:check` D2 守卫；禁 `@/` 别名与越根相对路径）。
 
 - `record/store-record.ts` — 不可变聚合根（Status/Rating 值对象，`toSnapshot()`/`fromSnapshot()` 序列化）
 - `record/record-service.ts` — 跨平台 sync（经 `i-record-repository.ts` 的 `IRecordRepository` 接口，仅 findByKey/save）
@@ -74,34 +93,75 @@ CI 侧：`Type Check` → `Static Gates`（arch/ds/scope/naming/size/doc/orphan/
 - `platform/platform.ts` — **`Platform.KNOWN` 是平台唯一清单**，`config.ts` 的 `Provider` 类型派生自它
 - `platform/media-type.ts` — `MediaTypeId` 联合（movie/tv/music/book/game）
 
+### 契约层（`packages/contracts/`，workspace 包 `@umm/contracts`）
+
+> Monorepo Phase 1（W4，2026-10-09）自 app 的 `types/` 抽取：消息协议 + 设置镜像 + 共享数据形状 + 第三方响应线形。app 经 `@/types` barrel 再导出，消费面不变；包内仅相对导入 + 白名单跨包引用（contracts→domain；`arch:check` D2 守卫）。
+
+- `messages.ts` — 35 项 `MessageType` 单一权威；新增消息四处同步（见「消息流」节）
+- `settings.ts` — `AppSettings`/`DebugSettings`/`LogLevel`/WebDAV 凭据镜像（字段名即存储键名）
+- `data.ts` — StoreRecord 快照 alias / `ExportData` / `PtIdCacheEntry` / `AdultAvId` / `MigrationStatus` / Sync 预检族 / `Statistics`
+- `integrations.ts` — `ShelfItemResponse`（NeoDB）/ `SehuatangDetailCacheEntry`；provider 侧 re-export 维持冻结导入路径
+- `platform.ts` — `Provider` 派生 alias（与 app 的 `@/libraries/config` 同源 `Platform.KNOWN`）
+
+### 数据层（`packages/database/`，workspace 包 `@umm/database`，**server 专属**）
+
+> P5-1（2026-10-09）：SQLite 持久化（better-sqlite3 13.x；`@types/better-sqlite3` 仅用稳定核心面）。显式 SQL + `user_version` 迁移轴；`SqliteRecordRepository` 实现 domain 的 `IRecordRepository`。浏览器运行时禁引（`arch:check` G 规则）。**存储粒度（2026-10-11 设计裁定）**：平台×媒体类型「一类型一表」（如 `douban_movie`）——写入线收扩展存量形状 `'<provider>_records'`，服务端按键 `'{type}::{id}'` 前缀派生；查询/列举面以表名寻址。
+
+- `open.ts` — 打开库（WAL + `synchronous=NORMAL` + `busy_timeout`）
+- `migrations.ts` — `migrate()`（事务内 `user_version` 推进；`CURRENT_SCHEMA_VERSION` 单一源；v2 = v1 单表 → 类型多表，保数据迁移 + rating 整数化，不可派生行拒迁；v3 = media 主体表 + media_provider_link 关联表追加，ADR-031；v4 = marks 标注层两表追加（mark_links 关联键 = mediaId），ADR-032）
+- `store-tables.ts` — 表名派生与白名单（`douban_records` + `movie::…` → `douban_movie`；SQLite 表名不可参数化 ⇒ 校验 `[a-z0-9_]+` 后带引号拼接）
+- `record-repository.ts` — 记录读写 + upsert（`recordVersion`＝当前值+1；按键前缀分派类型表；sync 的「权威全集」覆盖该 provider 全部类型表——本轮未出现的类型表整体清空）
+
+### 适配器层（`packages/platform-adapters/`，workspace 包 `@umm/platform-adapters`，P7 起）
+
+> 平台适配器：平台判型 / 外部 ID 提取 / DOM 提取 / 平台特有归一（DOM→纯数据，不触数据库与应用状态）。D2 白名单**仅 {domain, contracts}**；包内只能用相对导入。迁移模式：逐字搬移 → **app 侧原路径改薄再导出**（`export { … } from '@umm/platform-adapters/…'`，消费面零改动）→ spec 留原路径钉死冻结链 → 仓库级 battery 收口。
+
+- `imdb/` · `bangumi/` · `douban/` · `sehuatang/` · `adult-av/` · `mukaku/` · `common/` — 22 文件：scan / search-item；bangumi-extract / bangumi-list-extract；subject-id / extract / paginator / rating-scale / title-year / image-size / subject-keys / cross-platform-links；url / home / risk / sehuatang / search-extract；adult-av models；mukaku config / dom / resolve；common status-label-key
+- 迁移面收口（2026-10-09）：其余模块经复核归 app 侧——页面编排（douban 页数据/UI）、展示格式化（format-count / collect-title-label，依赖 content i18n）、数据装载编排（record-cache-core，依赖 Store）；`Domain` 与 `UrlIdentity` 已同步下沉 domain / contracts。application 层路由待立项（计划 §7）
+
+### 本地后端（`apps/server/`，workspace 包 `@umm/server`，P5-2）
+
+> 独立 Node API（ADR-028 D2；`node:http` + zod，无框架）。tsx 直跑 TS 源码（`npm run server`）——Node 原生 ESM 不兼容仓库风格的无扩展名相对导入（实测 `ERR_MODULE_NOT_FOUND`）。默认回环 `127.0.0.1:8787`（`UMM_SERVER_HOST/PORT/DB` 覆盖）；权威源仍是扩展 IndexedDB（ADR-028 D1：server 先做只读镜像 + ingest 推入口）。
+
+- `main.ts` — CLI 入口（loadConfig → createApp.listen + SIGINT/SIGTERM；`orphan:check` 按副作用入口登记豁免）
+- `app.ts` — `createApp()`：openDatabase + migrate + HTTP 服务装配（`HttpError` → JSON 错误；500 兜底）
+- `routes.ts` — `GET /health`（ok + schemaVersion）/ `POST /api/ingest/records`（zod 校验；**store 为 `'<provider>_records'` 写入线形状**；`mode: upsert | sync`——upsert 增量分批 ≤1000；sync = 该 provider 权威全集（按键前缀分派类型表，未出现的类型表整体清空）、空集清空、单请求 ≤50k，快照式镜像的删除传播）/ `GET /api/stores`（列举「平台×类型」表（如 `douban_movie`）及计数）/ `GET /api/records`（**以表名寻址**；可选 status / q 子串搜索（key/url/comment，LIKE 元字符转义）+ limit/offset；响应含 **`total`**=当前过滤条件下的总条数，分页/条数文案以此为准）/ **media 面**（ADR-031 W-E：`GET/POST /api/media`、`GET/PATCH /api/media/{id}`——CAS 409 携 `current` 现值；列表响应含 **`stats`**＝全库统计（total/watched/average，**忽略任何筛选**，供 hero 摘要））/ **marks 面**（ADR-032 MD-2：`GET/POST /api/marks`、`PATCH/DELETE /api/marks/{id}`、`PUT /api/media/{id}/marks` 整 set）/ 其余 GET = **静态托管**（`apps/web/dist` 存在即接管；SPA 回落 index；解码后再做前缀护栏防 `../` 逃逸——`%2e%2e` 由 URL 解析层折叠、`..%2f` 由本护栏拦，单测钉住）。**`npm run server` 一条命令即完整本地栈**（API + UI 同源）
+- HTTP 线形契约在 `packages/contracts/src/api.ts`（记录线）/ `api-media.ts`（media 线）/ `api-marks.ts`（marks 线，zod 为唯一权威）；应用操作层在 `packages/application`（media-ops / marks-ops）；server 的 console 是运维输出通道（不在 console:check 棘轮范围，见守卫头注）
+- 扩展侧手动镜像（P5-3）：`LOCAL_SERVER_SYNC` 消息 → `handlers/local-server.ts`（读设置 `localServerUrl`，缺省回环 8787）→ `provider/local-server/` 三件（client/sync-all/pusher）→ 对 `RECORD_STORES` 逐 store 整包 sync；UI = Sync 页「本地镜像」子页（地址保存 + 立即同步 + 结果展示）；manifest 静态 `http://127.0.0.1/*`（暂定，optional 备选待裁）；自动触发（chrome.alarms/写扩散）待裁决
+
 ### 消息流
 
 ```
 Content/Popup → chrome.runtime.sendMessage({ type, payload })
   → background.ts handleMessage() switch
-  → handlers/（payload 类型化，见 src/types/index.ts MessagePayloadMap）
+  → handlers/（payload 类型化，见 @umm/contracts/messages 的 MessagePayloadMap）
   → mediaDB（经 DataScheduler）
   → sendResponse({ success, data/error })
 ```
 
-消息类型与契约定义在 **`src/types/messages.ts`**（`MessageType` 联合 + `MessagePayloadMap` + `RuntimeMessageEnvelope` + `ResponseMessageMap`/`SuccessDataMap`，经 `types/index.ts` barrel 再导出）——新增消息类型必须四处同步：MessageType + MessagePayloadMap + background.ts switch + ResponseMessageMap/SuccessDataMap。后台 → 内容脚本广播走 `src/libraries/utils/event-bus.ts`（EVENT_BUS）。
+消息类型与契约定义在 **`packages/contracts/src/messages.ts`**（workspace 包 `@umm/contracts`；`MessageType` 联合 + `MessagePayloadMap` + `RuntimeMessageEnvelope` + `ResponseMessageMap`/`SuccessDataMap`，经 app 的 `types/index.ts` barrel 再导出）——新增消息类型必须四处同步：MessageType + MessagePayloadMap + background.ts switch + ResponseMessageMap/SuccessDataMap。后台 → 内容脚本广播走 `apps/extension/src/libraries/utils/event-bus.ts`（EVENT_BUS）。
 
 ### 数据系统
 
 - `engine/database/models.ts` — IndexedDB 单例（store 名 `{platform}_records`，键 `{type}::{providerId}`）
+- 记录身份（ADR-028 / P4-2a）：快照可含 `id?`（内部稳定标识，UUIDv4）；缺席＝遗留行，写侧补戳（`withRecordId`，已有合法值绝不改写、不改 `updatedAt`），读边界白名单经域 `MediaId` 归一校验
 - `engine/data-scheduler/` — 优先级队列 + 限流 + 重试，所有 DB 操作经此
 - `engine/cache/` — L1 内存 LRU（SW wake 即清空）
 
 ## 关键约定
 
-- 路径别名 `@/` → `./src/`；组件库 shadcn/vue 在 `src/libraries/ui/`（23 个组件目录）
+- 路径别名 `@/` → `./src/`；组件库 shadcn/vue 在 `apps/extension/src/libraries/ui/`（6 个目录：均为 `@umm/web-ui` 薄适配或扩展自有复合件）
 - **Composition API + `<script setup>` + TypeScript**；禁止 `as any`/`@ts-ignore`
 - 内容脚本禁止直接触 IndexedDB——一律走 `chrome.runtime.sendMessage`
-- i18n 双系统：`src/libraries/locales/`（vue-i18n，SPA）+ `src/entrypoints/content/i18n/`（自定义 t()，Shadow DOM 内无法用 vue-i18n）
-- 共享工具：`src/libraries/utils/`（sleep/dateKey/error-message/throttle 等）；Douban 共享在 `src/scenario/douban/shared/`（retry/usePaginator/douban-extract）
-- 版本号在 `package.json` + `wxt.config.ts`（`npm run package:*` 同时更新）
-- 单元测试：Playwright（tests/unit/，**tests/ 源码被 git 跟踪**；仅 playwright-report/test-results 等产物被 ignore）
-- 设置存储：`src/engine/settings/items.ts` 类型化 item 层（物理键=STORAGE_KEYS，fallback 单源，ADR-017）；新增设置字段在此定义 item 并补 AppSettings 类型
+- 运行时边界（`arch:check` 强制）：扩展（浏览器侧）禁引 `@umm/database` / `@umm/server`（G 规则）；server 禁引 `@umm/extension`（D2 白名单外违规）；数据面跨界走消息层（扩展）/ HTTP（server）
+- i18n 双系统：`apps/extension/src/libraries/locales/`（vue-i18n，SPA）+ `apps/extension/src/entrypoints/content/i18n/`（自定义 t()，Shadow DOM 内无法用 vue-i18n）
+- 共享工具：`apps/extension/src/libraries/utils/`（sleep/dateKey/error-message/throttle 等）；Douban 共享在 `apps/extension/src/scenario/douban/shared/`（retry/usePaginator/douban-extract）
+- 版本号在 `apps/extension/package.json` + `apps/extension/wxt.config.ts`（`npm run package:*` 同时更新；仓库根 package.json 不持版本）
+- 单元测试：Playwright（`apps/extension/tests/unit/`，**tests/ 源码被 git 跟踪**；仅 playwright-report/test-results 等产物被 ignore）
+- 设置存储：`apps/extension/src/engine/settings/items.ts` 类型化 item 层（物理键=STORAGE_KEYS，fallback 单源，ADR-017）；新增设置字段在此定义 item 并补 AppSettings 类型
+- **Composable 提取纪律（ADR-039）**：≥2 个真实消费方才提取；无消费方的 `useMediaQuery`/`useBreakpoint` 不建（布局 CSS-first，13 档断点唯一事实源）。跨标签页 storage 镜像走 `useStorageMirror`（`feature/composables/`），web 未保存拦截走 `useUnsavedGuard`（`apps/web/src/movies/`）；web-ui 原语测量走 `useMeasuredElement`（`packages/web-ui/src/composables/`，只抽象触发时机与清理，几何计算留在原语——ADR-042）；Options 页「输入→识别→防抖查库」状态机走 `useRecordLookup`（`entrypoints/options/`，ADR-043）。
+- **Web 首屏性能约束（ADR-038）**：详情/对话框按需 `defineAsyncComponent`（不要静态 import 进 App/MoviesView）；首屏前 4 张海报 `eager + fetchpriority=high + decoding=async`，其余 `lazy + decoding=async`；首屏外卡片用成对 `content-visibility:auto` + `contain-intrinsic-size:auto 21rem`；`web-bundle-budget` 预算 120/400/25 KiB 不因优化放宽。
+- **web i18n 运行时（ADR-041）**：`apps/web/src/i18n.ts` 是自研轻量 shim（查表 / `{name}` 插值 / 英语 2 形态复数 / 响应式 locale），词典仍在 `src/locales/`；**不要在 apps/web 里 import `vue-i18n`**（换掉它是首屏 −17.4 KiB gzip 的来源）。新增文案只改三语词典；若需要 linked message / 自定义复数 / 数字日期格式，先修订 ADR-041。
 
 ## 添加新站点
 
@@ -115,21 +175,42 @@ Content/Popup → chrome.runtime.sendMessage({ type, payload })
 
 ## 项目结构（简化）
 
+> Monorepo（2026-10-09 W1/W2/W3）：根为 workspace 壳（`workspaces` + `packageManager` + `overrides` + 共享 `tsconfig.base.json`，无自身依赖与版本）；扩展主体已迁入 `apps/extension/`（包名 `@umm/extension`，版本单一源）；领域/契约在 `packages/{domain,contracts}`；数据层 `packages/database`、本地后端 `apps/server`、管理界面 `apps/web`、MCP `apps/mcp` 于 Phase 5–8 落地，平台适配器 `packages/platform-adapters` 于 P7 落地。**type-check 链覆盖五个 workspace**（extension/web/server/mcp/platform-adapters 各有自己的 tsconfig；「只经传递导入才会被编译」的盲区已堵）。
+
 ```
-src/
-├── entrypoints/          # app 装配层：WXT 入口（见上表）
-├── feature/              # feature 层：组件（ConfirmDialog 等）+ composables/ + optimistic-lock
-├── store/                # UI 状态（pinia stores）
-├── scenario/             # 内容注入编排：douban/（32 页 overlay）+ sehuatang/
-├── provider/             # 外部平台适配：webdav / neodb / adult-av / sehuatang-cache
-├── engine/               # 通用引擎：database / cache / data-scheduler / migration / settings
-├── libraries/            # 业务无关基元：utils / ui / styles / locales / plugins / identity / toast / config
-├── domain/               # DDD 领域层（record/identity/platform，纯 TS）
-└── types/                # 消息类型 + 数据接口（唯一权威）
+apps/
+├── extension/                # @umm/extension：扩展主体（W3 迁入）
+│   ├── src/
+│   │   ├── entrypoints/      # app 装配层：WXT 入口（见上表）
+│   │   ├── feature/          # feature 层：组件（ConfirmDialog 等）+ composables/ + optimistic-lock
+│   │   ├── store/            # UI 状态（pinia stores）
+│   │   ├── scenario/         # 内容注入编排：douban/（32 页 overlay）+ sehuatang/
+│   │   ├── provider/         # 外部平台适配：webdav / neodb / adult-av / sehuatang-cache / local-server（P5-3 推送传输层）
+│   │   ├── engine/           # 通用引擎：database / cache / data-scheduler / migration / settings
+│   │   ├── libraries/        # 业务无关基元：utils / ui / styles / locales / plugins / identity / toast / config
+│   │   └── types/            # 消息类型 + 数据接口（唯一权威）
+│   ├── tests/ · scripts/     # 单元/扩展级 e2e/fixtures · 16 门禁 + 打包探针
+│   ├── wxt.config.ts · tsconfig.json · playwright*.config.ts
+│   └── package.json          # 版本单一源（`package:*` 与 wxt.config VERSION 同步）
+├── server/                   # @umm/server：本地 Node 后端（P5-2：node:http + zod + @umm/database；tsx 直跑 TS）
+│   ├── src/                  # config / app / routes / http / main（默认回环 127.0.0.1:8787）
+│   └── package.json          # start/dev（根 `npm run server(:dev)` 代理）
+├── web/                      # @umm/web：本地管理界面 Vite SPA（Phase 6 + ADR-032：**电影模块 = 默认视图**（海报墙/详情/编辑/标注管理，双主题等权）；记录镜像为第二 tab；三语界面（zh-CN/zh-TW/en，浏览器语言检测+localStorage 偏好）；线形只依赖 contracts）
+│   ├── src/                  # main / App.vue / api.ts / locales/；movies/（MoviesView / MovieDetail / PosterCard / api.ts / movies.css）
+│   └── package.json          # dev/build/preview/test:e2e（根 `npm run web(:build|:preview|:e2e)` 代理）
+└── mcp/                      # @umm/mcp：MCP stdio 服务（Phase 8 只读工具面；工具经 HTTP 打 apps/server，不触数据库）
+    ├── src/                  # server.ts（createUmmMcpServer：list_stores/search_records/get_record + list_media/get_media/list_marks）+ main.ts（stdio 入口，stdout 归协议、日志走 stderr）
+    └── package.json          # start（根 `npm run mcp` 代理）
+
+packages/
+├── domain/                   # @umm/domain：DDD 领域层（record/identity/platform/marks，纯 TS）
+├── contracts/                # @umm/contracts：消息协议 + 设置镜像 + 共享数据形状 + 集成线形（W4）
+├── database/                 # @umm/database：SQLite（better-sqlite3 13.x，**server 专属**；显式 SQL + user_version 迁移；IRecordRepository 实现）（P5-1）
+└── platform-adapters/        # @umm/platform-adapters：平台适配器（P7 十三批迁入收口：imdb/bangumi/douban/sehuatang/adult-av/mukaku + common 共 22 文件纯件；app 侧各路径保留冻结薄再导出；DOM→纯数据、不触状态；仅依赖 domain/contracts）
 ```
 
 > 层次依赖方向（守卫 `arch:check` 强制，秩 0→6）：app → feature → store → scenario → provider → engine → libraries；
 > `domain` 仅可依赖 `libraries`，`types` 为跨层共享。
 
-> 架构决策（`docs/adr/`）与审计蓝图（`docs/audit/`）在**仓库根**的 `docs/` 下，
-> 不在 `src/` 内。
+> 架构决策（`docs/adr/`）、审计（`docs/audit/`）与架构治理文档（`docs/architecture/`：implementation-plan / version-policy / dependency-rules / data-model / phase3-decision-brief / **marks-design-brief（Marks 落地方案+四问，待裁）** / **mirror-trigger-brief（自动触发+静态权限两案，待裁）** / **provenance-wave-brief（sources 接线方案，Accepted）** / **risks-and-deferred（欠挂与风险台账）**）在**仓库根**的 `docs/` 下，
+> 不在 `apps/extension/src/` 内。**本地全栈上手：`docs/local-stack-guide.md`**（启动/接线/排障，命令均实测）。

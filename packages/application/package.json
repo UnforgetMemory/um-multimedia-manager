@@ -1,0 +1,12 @@
+{
+  "name": "@umm/application",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./*": "./src/*.ts"
+  },
+  "dependencies": {
+    "@umm/database": "*",
+    "@umm/domain": "*"
+  }
+}

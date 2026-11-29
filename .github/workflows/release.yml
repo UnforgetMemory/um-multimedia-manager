@@ -27,20 +27,20 @@ jobs:
         run: echo "VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
 
       - name: Build Chrome
-        run: npx wxt build -b chrome
+        run: npm exec --workspace @umm/extension -- wxt build -b chrome
       - name: Fix paths (Chrome only)
-        run: node scripts/fix-paths.js
+        run: node apps/extension/scripts/fix-paths.js
       - name: Zip Chrome
         run: |
-          cd dist
-          zip -r ../umm-${{ steps.version.outputs.VERSION }}-chrome.zip chrome-mv3/
+          cd apps/extension/dist
+          zip -r ../../../umm-${{ steps.version.outputs.VERSION }}-chrome.zip chrome-mv3/
 
       - name: Build Firefox
-        run: npx wxt build -b firefox
+        run: npm exec --workspace @umm/extension -- wxt build -b firefox
       - name: Zip Firefox
         run: |
-          cd dist
-          zip -r ../umm-${{ steps.version.outputs.VERSION }}-firefox.zip firefox-mv2/
+          cd apps/extension/dist
+          zip -r ../../../umm-${{ steps.version.outputs.VERSION }}-firefox.zip firefox-mv2/
 
       - name: Create Release
         uses: softprops/action-gh-release@v3

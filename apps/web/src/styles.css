@@ -1,0 +1,437 @@
+:root {
+  color-scheme: light;
+  /* 全站单一调色板：旧页面变量全部指向 @umm/web-ui 语义令牌（浅/深主题只换令牌值） */
+  --ink: var(--ui-ink);
+  --muted: var(--ui-muted);
+  --line: var(--ui-line);
+  --bg: var(--ui-page);
+  --surface: var(--ui-surface);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  font-family:
+    system-ui,
+    -apple-system,
+    'Segoe UI',
+    sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+}
+
+/*
+ * 原生 checkbox / radio（如电影详情「锁定数据」）跟随品牌令牌。
+ * 组件库原语自带外观，不经过这条基础规则。
+ */
+input[type='checkbox'],
+input[type='radio'] {
+  accent-color: var(--ui-brand);
+}
+
+/* 原生勾选控件同样要品牌焦点环（否则只剩 1px UA 黑环） */
+input[type='checkbox']:focus-visible,
+input[type='radio']:focus-visible {
+  outline: 2px solid var(--ui-brand);
+  outline-offset: 2px;
+}
+
+/*
+ * 表格「打开」/ 详情外链：视觉保持内联文字高度，但**命中区**撑到 ≥24×24
+ * （WCAG 2.5.8 Target Size AA；padding 外扩 + 负 margin 抵消，不影响单元格布局）。
+ */
+.records tbody a,
+.detail-grid dd a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding-block: 4px;
+  margin-block: -4px;
+}
+
+/* 纯链接（表格「打开」、详情面板外链等）：统一品牌焦点环，替掉 1px UA 环 */
+a:focus-visible {
+  outline: 2px solid var(--ui-brand);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+/*
+ * 跳转链接的落点：<main tabindex="-1"> 被聚焦时浏览器会画 auto 1px 黑框，
+ * 整页内容被一个黑框圈住既丑也与品牌环不一致。改成内嵌 2px 品牌环（offset -2 避免被视口裁掉）。
+ */
+main:focus-visible {
+  outline: 2px solid var(--ui-brand);
+  outline-offset: -2px;
+}
+
+/*
+ * 正文/表格链接配色：UA 默认蓝（浅色偏紫、深色刺眼）与暖色品牌板冲突，
+ * 统一到 --ui-brand（浅色 7.0:1 / 深色 10:1 于各自底色），下划线用品牌色 45% 透明。
+ * 带自己配色的类（如 .link-chip）特异性更高，不受影响。
+ */
+a {
+  color: var(--ui-brand);
+  text-underline-offset: 2px;
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in oklab, var(--ui-brand) 45%, transparent);
+}
+
+a:hover {
+  color: var(--ui-brand-hover);
+  text-decoration-color: currentColor;
+}
+
+.shell {
+  max-width: 1100px;
+  margin: 0 auto;
+  padding: 24px 24px 48px;
+  /*
+   * 顶栏 chrome 用负外边距铺到 shell 内边距之外（iOS 全宽导航条）。
+   * 窄屏下这条 bleed 会比视口宽出一个内边距；`clip` 只裁切、不建立滚动容器，
+   * 因此 sticky 仍然生效，同时不会把 documentElement.scrollWidth 撑大（实测 336→320）。
+   */
+  overflow-x: clip;
+}
+
+/* 电影视图：加宽画布（海报墙需要水平空间） */
+.shell--wide {
+  max-width: 1480px;
+}
+
+/*
+ * 大屏密度（720p → 2160p）：记录视图在 1080p/1440p/4K 上逐步加宽。
+ * 不放大字号——字号阶梯由 @umm/web-ui theme.css 的固定档位统一负责。
+ */
+@media (min-width: 1920px) {
+  .shell {
+    max-width: 1240px;
+    padding: 32px 32px 56px;
+  }
+}
+
+@media (min-width: 2560px) {
+  .shell {
+    max-width: 1400px;
+  }
+}
+
+@media (min-width: 3200px) {
+  .shell {
+    max-width: 1560px;
+  }
+}
+
+/* 跳转链接：键盘首次 Tab 才出现，回车把焦点送到主内容（landmark 带 tabindex="-1"） */
+.skip-link {
+  position: fixed;
+  top: 12px;
+  left: 12px;
+  z-index: var(--ui-z-skip);
+  display: inline-flex;
+  align-items: center;
+  border: 1px solid var(--ui-line-strong);
+  border-radius: 999px;
+  background: var(--ui-surface);
+  color: var(--ui-ink);
+  padding: 8px 12px;
+  font-size: 13px;
+  text-decoration: none;
+  box-shadow: var(--ui-shadow-card);
+  /* 只动 transform（合成层），时长/曲线走令牌 */
+  transform: translateY(-160%);
+  transition: transform var(--ui-dur-base) var(--ui-ease-standard);
+}
+
+.skip-link:focus,
+.skip-link:focus-visible {
+  transform: translateY(0);
+  outline: 2px solid var(--ui-brand);
+  outline-offset: 2px;
+}
+
+/*
+ * 顶栏 = iOS 导航条（translucent chrome）：半透明底 + 背景模糊 + 1px 发丝分隔线。
+ * 材质令牌在 @umm/web-ui theme.css（Vibrancy 成对：material-chrome + blur-chrome）；
+ * sticky 层级走 --ui-z-sticky，与抽屉/对话框/提示的叠层刻度同一权威。
+ * 负外边距把 chrome 铺到 shell 的 padding 之外，内容与导航条左右对齐。
+ */
+.topbar {
+  position: sticky;
+  top: 0;
+  z-index: var(--ui-z-sticky);
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 0 -24px 16px;
+  padding: 12px 24px;
+  background: var(--ui-material-chrome);
+  backdrop-filter: var(--ui-blur-chrome);
+  -webkit-backdrop-filter: var(--ui-blur-chrome);
+  border-bottom: 1px solid var(--ui-line);
+}
+
+/* 用户要求减弱透明时，chrome 回到不透明页面底（内容可读性优先于材质观感） */
+@media (prefers-reduced-transparency: reduce) {
+  .topbar {
+    background: var(--ui-page);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+.topbar h1 {
+  font-size: 20px;
+  margin: 0;
+}
+
+/* 顶栏选择器由 UiSelect 原语负责外观与焦点；健康态由 UiBadge 负责。 */
+
+.layout {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 24px;
+}
+
+.records {
+  /* 卡片贴内容高度（grid 默认 stretch 会被左侧长列表拉出一大块空白卡片） */
+  align-self: start;
+  /* 记录镜像的视图标题：与电影视图「我的电影」同层级（main 内 h2），紧凑一档 */
+  .records-head {
+    margin-bottom: 12px;
+  }
+
+  .records-title {
+    margin: 0;
+    font-family: var(--font-display);
+    font-size: 20px;
+    line-height: 1.25;
+    color: var(--ink);
+  }
+
+  .records-lead {
+    margin: 4px 0 0;
+    font-size: 12px;
+    color: var(--muted);
+  }
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px;
+}
+
+.filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin-bottom: 12px;
+  font-size: 13px;
+}
+
+/* 记录镜像过滤栏：控件外观由 @umm/web-ui 提供，这里只管栅格尺寸 */
+.filter-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.filter-select {
+  width: auto;
+  min-width: 110px;
+}
+
+.filter-search {
+  width: 220px;
+}
+
+.mono {
+  font-family: var(--font-mono);
+}
+
+.muted {
+  color: var(--muted);
+}
+
+/* 记录详情（长 URL / 键 / 备注）同样禁止横向溢出。 */
+.detail-panel {
+  overflow-wrap: anywhere;
+  /* 由 UiDialog 承载定位/焦点陷阱/Escape/inert，这里只保留业务尺寸与内边距 */
+  max-width: 720px;
+  max-height: 80vh;
+  border-radius: var(--ui-radius-popover);
+  padding: 16px 20px 20px;
+}
+
+.detail-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.detail-header h3 {
+  margin: 0;
+  font-size: 16px;
+  word-break: break-all;
+}
+
+.detail-close {
+  flex-shrink: 0;
+}
+
+.detail-grid {
+  display: grid;
+  grid-template-columns: 140px 1fr;
+  gap: 6px 12px;
+  margin: 0;
+  font-size: 13px;
+}
+
+.detail-grid dt {
+  color: var(--muted);
+}
+
+.detail-grid dd {
+  margin: 0;
+  word-break: break-all;
+}
+
+.link-chip {
+  display: inline-block;
+  background: var(--ui-surface-2);
+  border-radius: 6px;
+  padding: 1px 8px;
+  margin: 0 6px 6px 0;
+}
+
+.lang-picker {
+  font-size: 12px;
+  color: var(--muted);
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* 语言/主题控件组：整体靠右；窄屏换行时作为一组落行，避免拆成两行 */
+/* 顶栏两个 UiSelect 的定宽（中文 4 字 + 箭头 + 内边距） */
+.lang-picker-select {
+  display: inline-block;
+  width: 104px;
+}
+
+.lang-picker-label {
+  font-size: 12px;
+}
+
+/* 顶栏导航：窄屏改为横向滚动，项内文字不换行（英文 + dev 画廊项时避免两行挤压） */
+.topbar nav {
+  max-width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.topbar nav::-webkit-scrollbar {
+  display: none;
+}
+
+.topbar nav > button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.topbar-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin-left: auto;
+}
+
+/* 顶栏选择器由 UiSelect 原语负责外观与焦点，不保留不会命中的原生 select 选择器。 */
+
+.export-btn {
+  margin-left: auto;
+}
+
+/* ==================== 响应式顶栏（窄屏） ==================== */
+
+/*
+ * 顶栏是 flex 单行布局，窄屏下品牌/导航/健康态/语言/主题五组内容总宽超视口，
+ * 会把文档撑出横向滚动（实测 390px 视口下 documentElement.scrollWidth=488）。
+ * 允许换行 + 控件组右对齐；≤480 时健康态让位（离线由错误横幅兜底）。
+ */
+@media (max-width: 720px) {
+  .shell {
+    padding: 16px 16px 40px;
+  }
+
+  .topbar {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    margin: 0 -16px 12px;
+    padding: 10px 16px;
+  }
+
+  .topbar h1 {
+    font-size: 18px;
+  }
+
+  .topbar .spacer {
+    display: none;
+  }
+
+  .topbar .lang-picker {
+    margin-left: 0;
+  }
+}
+
+@media (max-width: 480px) {
+  /* .shell--wide 下的 .health 带 display:inline-flex（特异性 0,3,0），此处必须同权覆盖 */
+  .topbar .topbar-health,
+  .shell.shell--wide .topbar .topbar-health {
+    display: none;
+  }
+}
+
+/* 侧栏作为 grid 子项必须可压缩：否则窄屏横向滚动列表会把整列撑宽（min-width:auto 的坑） */
+.stores {
+  min-width: 0;
+}
+
+/* 记录镜像页：窄屏改为上下布局，宽表格在卡片内横向滚动（不撑破文档） */
+@media (max-width: 720px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+
+  /* 侧栏在窄屏转为横向滚动条（UiSideNav 内部是 ul，故覆写 ul） */
+  .stores ul {
+    min-width: 0;
+    flex-direction: row;
+    overflow-x: auto;
+    gap: 6px;
+    padding-bottom: 4px;
+  }
+
+  .stores ul li {
+    flex: 0 0 auto;
+  }
+
+  .stores ul button {
+    white-space: nowrap;
+  }
+
+  .records {
+    overflow-x: auto;
+  }
+
+  .detail-grid {
+    grid-template-columns: 1fr;
+  }
+}

@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>UMM 本地库</title>
+    <!-- 首帧标题字典（JSON 数据岛：内联脚本 JSON.parse；单测直接比对 locales 防漂移） -->
+    <script type="application/json" id="initial-titles">
+      {
+        "zh-CN": { "app": "UMM 本地库", "movies": "我的媒体库", "records": "记录镜像" },
+        "zh-TW": { "app": "UMM 本地庫", "movies": "我的媒體庫", "records": "記錄鏡像" },
+        "en": { "app": "UMM Local Library", "movies": "My Library", "records": "Records Mirror" }
+      }
+    </script>
+    <script>
+      // 首帧前落主题与语言：深色用户不闪白、英文用户不会被中文语言标记短暂误导。
+      // 规则与 src/theme.ts / src/locales/index.ts 保持一致（脏值回退 auto / 浏览器检测）。
+      (function () {
+        var root = document.documentElement;
+        // 首帧标题字典（与 locales 的 app.title / nav.movies / nav.records 对齐；
+        // web-locales.spec 有「不得漂移」的比对守卫）。
+
+        try {
+          var raw = localStorage.getItem('umm:web-theme');
+          var pref = raw === 'light' || raw === 'dark' ? raw : 'auto';
+          var dark =
+            pref === 'dark' ||
+            (pref === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
+          root.dataset.theme = dark ? 'dark' : 'light';
+          // 原生滚动条/表单控件也跟着走，不等 CSS 令牌加载
+          root.style.colorScheme = dark ? 'dark' : 'light';
+        } catch (error) {
+          // 隐私模式/禁用存储：保持默认亮色，不阻塞页面
+        }
+        try {
+          var stored = localStorage.getItem('umm:web-locale');
+          var locale = stored === 'zh-CN' || stored === 'zh-TW' || stored === 'en' ? stored : null;
+          if (!locale) {
+            var tag = (navigator.language || '').toLowerCase();
+            if (tag.indexOf('zh') === 0) {
+              locale = /^zh-(tw|hk|mo|hant)/.test(tag) ? 'zh-TW' : 'zh-CN';
+            } else {
+              locale = 'en';
+            }
+          }
+          root.lang = locale;
+          var titles = JSON.parse(document.getElementById('initial-titles').textContent)[locale];
+          var view = localStorage.getItem('umm:web-view') === 'records' ? 'records' : 'movies';
+          document.title = titles[view] + ' · ' + titles.app;
+        } catch (error) {
+          // 同上：语言标记失败不阻塞页面
+        }
+      })();
+    </script>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

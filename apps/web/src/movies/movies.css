@@ -1,0 +1,1392 @@
+/**
+ * 电影模块视觉层（ADR-032 D6：双主题等权）。
+ *
+ * 设计语言（2026-11-18 iOS 重定基）：
+ * - light = iOS Grouped：冷灰分组底（#f2f2f7）、白色卡片、系统蓝强调、中性阴影、
+ *   系统字体（SF / Segoe / 中文黑体）与负字距大标题；
+ * - dark  = iOS Dark：纯黑分组底、#1c1c1e 抬升卡片、降低的阴影与更亮的系统蓝。
+ * 两套共用同一组语义令牌（--mv-*），主题差异只换值不换结构——组件零分支。
+ * 状态色（none/wish/doing/done）与品牌色（brand）分离；mark 颜色由用户提供，
+ * 经 color-mix 派生 chip 底色（Chrome 119+ 基线可用），圆点用原色。
+ */
+
+:root {
+  /* —— iOS Grouped（light）：色彩/状态/阴影全部复用 @umm/web-ui 令牌（单一事实源） —— */
+  --mv-bg: var(--ui-page);
+  --mv-surface: var(--ui-surface);
+  --mv-surface-2: var(--ui-surface-2);
+  --mv-ink: var(--ui-ink);
+  --mv-ink-soft: var(--ui-ink-soft);
+  --mv-muted: var(--ui-muted);
+  --mv-line: var(--ui-line);
+  --mv-line-strong: var(--ui-line-strong);
+  --mv-brand: var(--ui-brand); /* systemBlue 文字档——导航/主按钮/焦点 */
+  --mv-shadow-card: var(--ui-shadow-card);
+  --mv-shadow-card-hover: var(--ui-shadow-card-hover);
+  /*
+   * 海报兜底专用色（刻意不接语义令牌）：缺海报时的中性占位渐变，
+   * 与主题的状态/品牌语义色分离；深浅两档各给一组。
+   */
+  --mv-poster-fallback-1: var(--ui-poster-fallback-1);
+  --mv-poster-fallback-2: var(--ui-poster-fallback-2);
+
+  /* 状态色（none/wish/doing/done 四态） */
+  --mv-st-none: var(--ui-st-none);
+  --mv-st-wish: var(--ui-st-wish);
+  --mv-st-doing: var(--ui-st-doing);
+  --mv-st-done: var(--ui-st-done);
+  --mv-st-wish-soft: var(--ui-st-wish-soft);
+
+  /* 字体与尺度（字体族只经 web-ui 令牌，不写字体栈字面量） */
+  --mv-font-body: var(--font-body);
+  --mv-font-display: var(--font-display);
+  --mv-radius-card: var(--ui-radius-control);
+  --mv-radius-chip: 999px; /* pill 由 --ui-radius-full 语义承担，此处保留字面胶囊 */
+  --mv-gutter: clamp(16px, 3vw, 36px);
+}
+
+/* ==================== 壳与导航 ==================== */
+
+.mv-shell {
+  min-height: 100vh;
+  /* iOS Grouped：平铺分组底，不做整页光晕（glow 会把卡片层级冲淡） */
+  background: var(--mv-bg);
+  color: var(--mv-ink);
+  font-family: var(--mv-font-body);
+}
+
+/* ==================== 英雄区（标题 + 统计） ==================== */
+
+.mv-hero {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 24px;
+  padding: 48px var(--mv-gutter) 6px;
+}
+
+.mv-hero h2 {
+  margin: 0 0 12px;
+  font-family: var(--mv-font-display);
+  font-size: var(--ui-font-size-display);
+  font-weight: 700;
+  letter-spacing: 0;
+  line-height: var(--ui-line-height-display);
+}
+
+.mv-hero p {
+  max-width: 580px;
+  margin: 0;
+  color: var(--mv-muted);
+  font-size: var(--ui-font-size-body);
+  line-height: 1.75;
+}
+
+.mv-hero-stats {
+  display: flex;
+  gap: clamp(20px, 3vw, 40px);
+}
+
+.mv-hero-stats b {
+  display: block;
+  font-family: var(--mv-font-display);
+  font-size: var(--ui-font-size-display);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.1;
+}
+
+.mv-hero-stats span {
+  color: var(--mv-muted);
+  font-size: 11px;
+  letter-spacing: 0.1em;
+}
+
+/* mock 模式提示条（诚实原则：内存数据不得冒充真实库） */
+.mv-mock-ribbon {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  padding: 8px var(--mv-gutter);
+  border-bottom: 1px solid var(--mv-line);
+  background: var(--mv-surface-2);
+  color: var(--mv-muted);
+  font-size: 12px;
+}
+
+.mv-mock-ribbon b {
+  color: var(--mv-brand);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.mv-health {
+  font-size: 12px;
+  color: var(--mv-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ==================== 过滤栏 ==================== */
+
+.mv-filter-panel {
+  margin: 0 var(--mv-gutter);
+  padding: 12px 16px;
+  border: 1px solid var(--mv-line);
+  border-radius: var(--mv-radius-card);
+  background: color-mix(in oklab, var(--mv-surface) 94%, var(--mv-bg) 6%);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.mv-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0;
+}
+
+.mv-filters-main {
+  gap: 8px;
+}
+
+.mv-filter-meta {
+  gap: 8px 16px;
+}
+
+.mv-filter-group {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  min-width: 0;
+}
+
+.mv-filter-label {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--mv-muted);
+  white-space: nowrap;
+}
+
+.mv-rating-filter {
+  min-width: 132px;
+}
+
+.mv-filter-reset {
+  margin-left: auto;
+}
+
+.mv-filter-marks {
+  gap: 8px;
+}
+
+/* 搜索框只负责栅格占位；外观由 @umm/web-ui 的 UiInput(pill) 提供 */
+/* 把工具栏推到右端（等价 flex:1，集中到样式表而不是内联 style） */
+.mv-spacer {
+  flex: 1;
+}
+
+.mv-search {
+  flex: 1 1 220px;
+  max-width: 340px;
+}
+
+/* 过滤下拉只负责栅格宽度；外观由 UiSelect(pill) 提供 */
+.mv-filter-select {
+  width: auto;
+  min-width: 120px;
+}
+
+.mv-search:focus-within {
+  outline: 2px solid var(--mv-brand);
+  outline-offset: 1px;
+}
+
+/* ==================== 海报墙 ==================== */
+
+/* 海报墙与加载骨架墙共用同一栅格：列宽/间距完全一致，加载完成不跳格 */
+.mv-load-more {
+  display: flex;
+  justify-content: center;
+  padding: 0 0 32px;
+}
+
+.mv-wall,
+.mv-skeleton-wall {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+  gap: clamp(16px, 2vw, 24px);
+  padding: 20px var(--mv-gutter) 80px;
+}
+
+/* 骨架卡：海报位 2/3 + 两条标题行，尺寸对齐 .mv-card */
+.mv-skeleton-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mv-skeleton-poster {
+  aspect-ratio: 2 / 3;
+}
+
+/* 与 .mv-card .meta 同构：gap 3 + 19/15/18 三段 = 58px，加载完成不产生高度跳动 */
+.mv-skeleton-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.mv-card {
+  appearance: none;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  font: inherit;
+  color: inherit;
+}
+
+/*
+ * 首屏外卡片（墙索引 ≥ 12）：渲染时跳过屏外卡的样式/布局/绘制，降低首屏绘制成本。
+ * content-visibility 必须与 contain-intrinsic-size 成对：没有内置尺寸占位时，
+ * 被跳过卡的高度按 0 计，滚动条长度与下方内容会随滚动跳动。
+ * 只给屏外卡加（前 12 张绝不能加）：首屏内的 content-visibility:auto 会推迟 LCP 候选。
+ */
+.mv-card--deferred {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 21rem;
+}
+
+.mv-card .poster {
+  position: relative;
+  aspect-ratio: var(--mv-cover-aspect, 2 / 3);
+  border-radius: var(--mv-radius-card);
+  overflow: hidden;
+  background: linear-gradient(160deg, var(--mv-poster-fallback-1), var(--mv-poster-fallback-2));
+  box-shadow: var(--mv-shadow-card);
+  transition:
+    transform var(--ui-dur-base) var(--ui-ease-standard),
+    box-shadow var(--ui-dur-base) var(--ui-ease-standard);
+}
+
+:root[data-theme='dark'] .mv-card .poster {
+  /* 海报微光：用 ink 令牌派生 6% 透明发丝线，不写死白色 */
+  box-shadow:
+    var(--mv-shadow-card),
+    0 0 0 1px color-mix(in srgb, var(--mv-ink) 6%, transparent);
+}
+
+.mv-card:hover .poster {
+  transform: translateY(-4px);
+  box-shadow: var(--mv-shadow-card-hover);
+}
+
+/*
+ * 键盘焦点环只留一层：卡片按钮本身不画 UA 环，视觉环由 poster 承担
+ * （.mv-card:focus-visible .poster 的 2px --mv-brand）。
+ */
+.mv-card:focus-visible {
+  outline: none;
+}
+
+.mv-card:focus-visible .poster {
+  outline: 2px solid var(--mv-brand);
+  outline-offset: 2px;
+}
+
+.mv-card .poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+
+.mv-card .poster .fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 12px;
+  font-family: var(--mv-font-display);
+  font-size: 16px;
+  color: var(--mv-ink-soft);
+  text-align: center;
+  line-height: 1.4;
+}
+
+.mv-card .badges {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  right: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 6px;
+  pointer-events: none;
+}
+
+.mv-badge {
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 8px;
+  border-radius: var(--mv-radius-chip);
+  backdrop-filter: blur(6px);
+  background: color-mix(in oklab, var(--mv-surface) 82%, transparent);
+  border: 1px solid color-mix(in oklab, var(--mv-line-strong) 60%, transparent);
+  color: var(--mv-ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.mv-badge .dot {
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+}
+
+.mv-badge[data-status='0'] .dot {
+  background: var(--mv-st-none);
+}
+.mv-badge[data-status='1'] .dot {
+  background: var(--mv-st-wish);
+}
+.mv-badge[data-status='2'] .dot {
+  background: var(--mv-st-done);
+}
+.mv-badge[data-status='3'] .dot {
+  background: var(--mv-st-doing);
+}
+
+.mv-badge--lock {
+  padding: 4px;
+  border-radius: 50%;
+}
+
+.mv-card .meta {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.mv-card .title {
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.mv-card .sub .rating {
+  color: var(--mv-ink-soft);
+  font-weight: 600;
+}
+
+.mv-card .sub {
+  font-size: 12px;
+  color: var(--mv-muted);
+  font-variant-numeric: tabular-nums;
+  display: flex;
+  gap: 8px;
+}
+
+/* 卡片标注行：单行文本标签（圆点+名称），锁高对齐、绝不换行堆叠。 */
+.mv-card .card-marks {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 10px;
+  min-height: 18px;
+  overflow: hidden;
+}
+
+.mv-card .card-marks .more {
+  flex: none;
+  color: var(--mv-muted);
+  font-size: 11px;
+  opacity: 0.65;
+  white-space: nowrap;
+}
+
+/* ==================== 详情抽屉 ==================== */
+
+/* 抽屉外观由 @umm/web-ui 的 UiDrawer 提供（panel-class 仅保留 e2e/样式钩子） */
+
+@media (prefers-reduced-motion: reduce) {
+  .mv-card .poster,
+  .mv-drawer {
+    transition: none;
+    animation: none;
+  }
+}
+
+/*
+ * 超长无断点文本（实测 180 字符标题）：抽屉内容必须可折行，
+ * 否则标题把抽屉撑出 ~2900px 横向溢出（页面 doc 不滚，但抽屉内部横向滚/裁切）。
+ * 顶层规则（不限 reduce），并给标题 min-width:0 以允许收缩。
+ */
+.mv-drawer {
+  overflow-wrap: anywhere;
+}
+
+.mv-drawer header h2 {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.mv-drawer header {
+  display: flex;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 16px;
+}
+
+.mv-drawer .big-poster {
+  width: 132px;
+  flex: none;
+  aspect-ratio: var(--mv-cover-aspect, 2 / 3);
+  border-radius: 8px;
+  overflow: hidden;
+  background: linear-gradient(160deg, var(--mv-poster-fallback-1), var(--mv-poster-fallback-2));
+  box-shadow: var(--mv-shadow-card);
+  position: relative;
+}
+
+.mv-drawer .big-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.mv-drawer .big-poster .fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mv-font-display);
+  color: var(--mv-ink-soft);
+  text-align: center;
+  padding: 10px;
+  font-size: 14px;
+}
+
+.mv-drawer h2 {
+  font-family: var(--mv-font-display);
+  font-size: 24px;
+  line-height: 1.25;
+  margin: 0 0 4px;
+  padding-right: 40px; /* 长标题不与右上关闭钮重叠（36 钮 + 4 间距，4/8 栅格） */
+}
+
+.mv-drawer .original {
+  color: var(--mv-muted);
+  font-size: 13px;
+  margin-bottom: 8px;
+}
+
+.mv-section {
+  border-top: 1px solid var(--mv-line);
+  padding: 16px 0;
+}
+
+.mv-section h3 {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: var(--mv-muted);
+  margin: 0 0 12px;
+}
+
+.mv-facts {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+  gap: 10px 16px;
+  margin: 0;
+}
+
+.mv-facts dt {
+  font-size: 11px;
+  color: var(--mv-muted);
+  margin-bottom: 2px;
+}
+
+.mv-facts dd {
+  margin: 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.mv-summary {
+  /* 完整外边距：只写 margin-top 会留下 UA 的 1em 下边距（无 preflight） */
+  margin: 12px 0 0;
+  font-size: 14px;
+  line-height: 1.75;
+  color: var(--mv-ink-soft);
+  white-space: pre-wrap;
+}
+
+.mv-row {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.mv-conflict {
+  background: var(--mv-st-wish-soft);
+  border: 1px solid color-mix(in oklab, var(--mv-st-wish) 40%, transparent);
+  border-radius: 10px;
+  padding: 12px 16px;
+  font-size: 13px;
+  margin-bottom: 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.mv-conflict strong {
+  color: var(--mv-st-wish);
+}
+
+.mv-links {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 13px;
+}
+
+.mv-links .link {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+
+.mv-links .platform {
+  font-weight: 600;
+  min-width: 76px;
+}
+
+.mv-links .key {
+  color: var(--mv-muted);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+
+.mv-provenance {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+/* 错误横幅容器：外观由 UiAlert 提供 */
+.mv-banner-slot {
+  margin: 12px var(--mv-gutter) 0;
+}
+
+.mv-color {
+  width: 36px;
+  height: 36px;
+  padding: 3px;
+  border-radius: 10px;
+  border: 1px solid var(--mv-line-strong);
+  background: var(--mv-surface-2);
+  flex: none;
+  cursor: pointer;
+  transition:
+    border-color var(--ui-dur-fast) var(--ui-ease-standard),
+    box-shadow var(--ui-dur-fast) var(--ui-ease-standard);
+}
+
+/* 原生取色器的内层色块默认自带方角+描边，与设计系统不搭：统一圆角、去掉描边 */
+.mv-color::-webkit-color-swatch-wrapper {
+  padding: 0;
+}
+
+.mv-color::-webkit-color-swatch {
+  border: none;
+  border-radius: 6px;
+}
+
+.mv-color::-moz-color-swatch {
+  border: none;
+  border-radius: 6px;
+}
+
+.mv-color:hover {
+  border-color: var(--mv-brand);
+}
+
+.mv-color:focus-visible {
+  outline: 2px solid var(--mv-brand);
+  outline-offset: 1px;
+}
+
+/* ==================== 视图页框（与 demo 对齐：全幅画布 + 粘性顶栏） ==================== */
+
+.shell.shell--wide {
+  max-width: none;
+  min-height: 100vh;
+  padding: 0;
+  background: var(--mv-bg);
+  color: var(--mv-ink);
+}
+
+.shell.shell--wide .topbar {
+  position: sticky;
+  top: 0;
+  z-index: var(--ui-z-sticky);
+  /*
+   * 宽视图壳自身 padding 为 0：这里必须把基础 .topbar 的负外边距归零，
+   * 否则导航条会被推出视口左侧并被 .shell 的 overflow-x: clip 裁掉 24px。
+   * 材质与基础顶栏同源（--ui-material-chrome / --ui-blur-chrome），不另写一套透明度。
+   */
+  margin: 0;
+  padding: 14px var(--mv-gutter);
+  border-bottom: 1px solid var(--ui-line);
+  background: var(--ui-material-chrome);
+  backdrop-filter: var(--ui-blur-chrome);
+  -webkit-backdrop-filter: var(--ui-blur-chrome);
+}
+
+@media (prefers-reduced-transparency: reduce) {
+  .shell.shell--wide .topbar {
+    background: var(--ui-page);
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
+}
+
+.shell.shell--wide .topbar h1 {
+  font-family: var(--mv-font-display);
+  font-size: 20px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+/* 顶栏健康态由 AppTopbar 的 UiBadge 负责；电影页保留 mock ribbon 的 .mv-health。 */
+.shell.shell--wide .lang-picker {
+  color: var(--mv-muted);
+  font-size: 12px;
+}
+
+/* 语言/主题由 UiSelect 原语负责几何与焦点；保留电影页自己的间距层。 */
+
+/* ==================== 响应式（≤720 窄屏 / ≤480 手机） ==================== */
+
+/*
+ * 断点与 demo（docs/demo/movie-preview.html）同源：720 换行、隐藏顶栏健康态、
+ * 统计条占满整行、海报最小宽收 132、抽屉全宽。480 追加手机档：分段/下拉/按钮
+ * 均分整行，抽屉小海报收 96，事实表两列起排。
+ */
+@media (max-width: 720px) {
+  .mv-hero {
+    gap: 16px;
+    padding-top: 24px;
+  }
+
+  .mv-hero-stats {
+    width: 100%;
+    justify-content: space-between;
+    gap: 10px;
+  }
+
+  .mv-wall,
+  .mv-skeleton-wall {
+    grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+    gap: 12px;
+    padding-bottom: 56px;
+  }
+
+  /* 骨架只留两整行：720 四列 ×2 */
+  .mv-skeleton-card:nth-child(n + 9) {
+    display: none;
+  }
+
+  .mv-drawer {
+    width: 100vw;
+    border-left: 0;
+    padding: 16px 16px 48px;
+  }
+}
+
+@media (max-width: 480px) {
+  .mv-hero-stats b {
+    font-size: 20px;
+  }
+
+  .mv-hero-stats span {
+    letter-spacing: 0.06em;
+  }
+
+  .mv-search {
+    flex: 1 1 100%;
+    max-width: none;
+  }
+
+  /* 骨架只留两整行：390 两列 ×2 */
+  .mv-skeleton-card:nth-child(n + 5) {
+    display: none;
+  }
+
+  .mv-drawer header {
+    gap: 12px;
+  }
+
+  .mv-drawer .big-poster {
+    width: 96px;
+  }
+
+  .mv-drawer h2 {
+    font-size: 20px;
+  }
+
+  .mv-facts {
+    grid-template-columns: repeat(auto-fit, minmax(96px, 1fr));
+  }
+
+  .mv-modal {
+    padding: 16px;
+  }
+}
+
+/* 抽屉主操作：吸底常驻（长内容滚动时「编辑 / 保存」始终可达） */
+.mv-drawer-actions {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin-top: 8px;
+  padding: 12px 0;
+  border-top: 1px solid var(--mv-line);
+  background: linear-gradient(
+    to bottom,
+    color-mix(in srgb, var(--mv-surface) 86%, transparent),
+    var(--mv-surface) 46%
+  );
+  backdrop-filter: blur(6px);
+}
+
+/*
+ * 深色下海报轻微压暗：页面底色接近黑（#0c0a09），满亮度海报会形成"发光"感
+ * （halation）。brightness 0.92 + 少量对比/饱和修正，既压亮度又不让肤色发灰。
+ * 亮色主题不加滤镜（白底上压暗会显脏）。
+ */
+html[data-theme='dark'] .mv-card .poster img,
+html[data-theme='dark'] .mv-drawer .big-poster img {
+  filter: brightness(0.92) contrast(1.03) saturate(0.96);
+}
+
+/* 超长标题的海报占位：只显示 3 行，避免灌满整张海报（实测 180 字符标题）。 */
+.mv-drawer .big-poster .fallback {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  text-align: center;
+}
+
+/* ==================== 查看/编辑切换过渡 ==================== */
+/* out-in：先收起旧态再淡入新态，避免两段内容同时占位造成跳动；时长/曲线只走令牌。 */
+.mv-swap-enter-active,
+.mv-swap-leave-active {
+  transition:
+    opacity var(--ui-dur-fast) var(--ui-ease-standard),
+    transform var(--ui-dur-fast) var(--ui-ease-standard);
+}
+
+.mv-swap-enter-from {
+  opacity: 0;
+  transform: translateY(4px);
+}
+
+.mv-swap-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+/* ==================== 加载骨架 → 内容 / 列表行增删过渡 ==================== */
+.mv-fade-enter-active,
+.mv-fade-leave-active {
+  transition: opacity var(--ui-dur-fast) var(--ui-ease-standard);
+}
+
+.mv-fade-enter-from,
+.mv-fade-leave-to {
+  opacity: 0;
+}
+
+.mv-rows-enter-active,
+.mv-rows-leave-active,
+.mv-rows-move {
+  transition:
+    opacity var(--ui-dur-fast) var(--ui-ease-standard),
+    transform var(--ui-dur-fast) var(--ui-ease-standard);
+}
+
+.mv-rows-enter-from,
+.mv-rows-leave-to {
+  opacity: 0;
+  transform: translateY(-4px);
+}
+
+/* 媒体类型 Tab：统一的胶囊分段控件；窄屏允许横向滚动，不压缩文字。 */
+.mv-kind-tabs {
+  max-width: 100%;
+  margin: 0 0 12px;
+  overflow-x: auto;
+  padding-bottom: 2px;
+}
+.mv-kind-tabs > [role='group'] {
+  min-width: max-content;
+}
+
+/* 状态筛选在三语长文案（英文 Not watched/Want to watch…）下会超过窄屏，
+ * 容器内横向滚动，避免把整页撑出横向滚动条。 */
+.mv-status-tabs {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+/* ==================== 类型呈现（卡片/详情） ==================== */
+.mv-card .title-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 5px;
+  min-width: 0;
+}
+.mv-card .title-row .kind-icon {
+  flex: none;
+  margin-top: 2px;
+  color: var(--mv-muted);
+}
+.mv-card .title-row .title {
+  min-width: 0;
+  flex: 1;
+}
+
+.mv-card .poster .fallback {
+  flex-direction: column;
+  gap: 8px;
+}
+.mv-card .poster .fallback .fallback-icon {
+  opacity: 0.55;
+}
+.mv-card .poster .fallback .fallback-title {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.mv-drawer .big-poster .fallback {
+  flex-direction: column;
+  gap: 8px;
+}
+.mv-drawer .big-poster .fallback .fallback-icon {
+  opacity: 0.55;
+}
+
+.mv-kind-fact {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* ==================== 页面骨架：居中容器 / 类型 Tab / 工具栏 ==================== */
+.mv-hero,
+.mv-kind-tabs,
+.mv-toolbar,
+.mv-banner-slot,
+.mv-wall,
+.mv-skeleton-wall,
+.mv-load-more {
+  width: 100%;
+  max-width: 1600px;
+  margin-inline: auto;
+  box-sizing: border-box;
+}
+
+.mv-hero {
+  padding-top: 32px;
+}
+
+.mv-kind-tabs {
+  padding: 0 var(--mv-gutter);
+  margin: 12px auto;
+}
+
+.mv-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0 var(--mv-gutter) 16px;
+}
+
+.mv-toolbar button.mv-search-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  text-align: left;
+  font-weight: 400;
+  flex: 1 1 260px;
+  max-width: 420px;
+  height: var(--ui-control-md);
+  padding: 0 12px;
+  border: 1px solid var(--mv-line);
+  border-radius: var(--mv-radius-chip);
+  background: var(--mv-surface);
+  color: var(--mv-muted);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  transition:
+    border-color var(--ui-dur-fast) var(--ui-ease-standard),
+    box-shadow var(--ui-dur-fast) var(--ui-ease-standard);
+}
+
+.mv-search-trigger:hover {
+  border-color: var(--mv-line-strong);
+}
+
+.mv-search-trigger:focus-visible {
+  outline: 2px solid var(--mv-brand);
+  outline-offset: 2px;
+}
+
+.mv-search-trigger-text {
+  min-width: 0;
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mv-filter-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: var(--mv-radius-chip);
+  background: var(--mv-brand);
+  color: var(--mv-brand-ink);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+/* 筛选 Modal：内层面板去掉页面级 margin/边框/背景 */
+.mv-filter-dialog {
+  width: min(720px, calc(100vw - 32px));
+}
+
+.mv-filter-dialog .mv-filters-main {
+  align-items: stretch;
+  min-height: var(--ui-control-md);
+}
+
+.mv-filter-panel--embedded {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.mv-filter-dialog-actions {
+  display: flex;
+  justify-content: flex-end;
+  padding-top: 12px;
+}
+
+@media (max-width: 480px) {
+  .mv-hero {
+    padding-top: 24px;
+  }
+  .mv-toolbar .mv-spacer {
+    display: none;
+  }
+  .mv-search-trigger {
+    flex-basis: 100%;
+    max-width: none;
+  }
+}
+
+/* ==================== 剧集季/集/特别篇 ==================== */
+.mv-card .sub {
+  flex-wrap: wrap;
+}
+.mv-card .tv-meta {
+  color: var(--mv-ink-soft);
+}
+.mv-season-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.mv-season-item {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.mv-season-row {
+  display: grid;
+  grid-template-columns: 64px minmax(0, 1fr) 88px 104px auto auto;
+  align-items: center;
+  gap: 8px;
+}
+.mv-season-number,
+.mv-season-episodes {
+  width: 100%;
+}
+
+.mv-season-status {
+  min-width: 104px;
+}
+.mv-season-special-label {
+  color: var(--mv-muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.mv-season-error {
+  margin: 0 0 8px;
+  color: var(--ui-danger);
+  font-size: 12px;
+}
+.mv-season-note {
+  margin: 0 0 8px;
+  color: var(--mv-muted);
+  font-size: 12px;
+}
+.mv-episode-editor {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 8px 0 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--ui-control-line);
+  border-radius: var(--ui-radius-panel);
+  background: var(--ui-surface-2);
+}
+.mv-episode-edit-row {
+  display: grid;
+  grid-template-columns: 56px minmax(0, 1fr) minmax(0, 1.2fr) 96px;
+  gap: 8px;
+  align-items: center;
+}
+.mv-episode-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-top: 4px;
+}
+.mv-episode-status {
+  min-width: 96px;
+}
+.mv-episode-page-label {
+  color: var(--mv-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.mv-episode-edit-number {
+  color: var(--mv-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.mv-season-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+@media (max-width: 480px) {
+  .mv-season-row {
+    grid-template-columns: 56px minmax(0, 1fr) 72px 96px;
+  }
+  .mv-season-row > button {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+}
+
+/* ==================== 剧集系列层级浏览（季/集海报墙） ==================== */
+.tv-series-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0 0 12px;
+  color: var(--mv-muted);
+  font-size: 12px;
+}
+.tv-season-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+  gap: 16px;
+  margin-top: 12px;
+}
+.tv-season-card {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tv-season-poster {
+  position: relative;
+  aspect-ratio: 2 / 3;
+  border-radius: var(--mv-radius-card);
+  overflow: hidden;
+  background: linear-gradient(160deg, var(--mv-poster-fallback-1), var(--mv-poster-fallback-2));
+  box-shadow: var(--mv-shadow-card);
+  transition:
+    transform var(--ui-dur-base) var(--ui-ease-standard),
+    box-shadow var(--ui-dur-base) var(--ui-ease-standard);
+}
+.tv-season-card:hover .tv-season-poster {
+  transform: translateY(-4px);
+  box-shadow: var(--mv-shadow-card-hover);
+}
+.tv-season-card:focus-visible {
+  outline: none;
+}
+.tv-season-card:focus-visible .tv-season-poster {
+  outline: 2px solid var(--mv-brand);
+  outline-offset: 2px;
+}
+.tv-season-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.tv-season-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mv-font-display);
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--mv-ink-soft);
+}
+.tv-season-badges {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+}
+.tv-season-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.tv-season-title {
+  font-size: 14px;
+  font-weight: 600;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tv-season-sub {
+  color: var(--mv-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.tv-special-title {
+  margin: 20px 0 8px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--mv-ink-soft);
+}
+.tv-episode-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+.tv-episode-progress {
+  margin-left: auto;
+  color: var(--mv-muted);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.tv-episode-sync {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: var(--ui-radius-control);
+  background: var(--ui-surface-2);
+  color: var(--mv-ink-soft);
+  font-size: 12px;
+}
+.tv-episode-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 16px;
+}
+.tv-episode-card {
+  appearance: none;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tv-episode-card[data-deep-linked] .tv-episode-poster {
+  outline: 2px solid var(--mv-brand);
+  outline-offset: 3px;
+}
+.tv-episode-card:hover .tv-episode-poster {
+  box-shadow: var(--mv-shadow-card-hover);
+  transform: translateY(-2px);
+}
+.tv-episode-card:focus-visible .tv-episode-poster {
+  outline: 2px solid var(--mv-brand);
+  outline-offset: 2px;
+}
+.tv-episode-poster {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  transition:
+    transform var(--ui-dur-fast) var(--ui-ease-standard),
+    box-shadow var(--ui-dur-fast) var(--ui-ease-standard);
+  border-radius: var(--mv-radius-card);
+  overflow: hidden;
+  background: linear-gradient(160deg, var(--mv-poster-fallback-2), var(--mv-poster-fallback-1));
+  box-shadow: var(--mv-shadow-card);
+}
+.tv-episode-poster img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  display: block;
+}
+.tv-episode-fallback {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--mv-font-display);
+  color: var(--mv-ink-soft);
+  font-size: 16px;
+  font-weight: 600;
+}
+.tv-episode-title {
+  font-size: 13px;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tv-series-empty {
+  margin: 0;
+  color: var(--mv-muted);
+  font-size: 13px;
+}
+
+/* ==================== 大屏密度（720p → 2160p） ====================
+ * 内层内容宽度、gutter 与海报最小宽度随 1080p/1440p/4K 阶梯上移。
+ * 字号不在这里写 clamp——由 @umm/web-ui theme.css 的固定档位统一负责，
+ * 保证 web / options / popup 共用同一套 iOS 刻度。
+ * 旧的 1600px 上限会让 1440p/2160p 的内容宽度与 1080p 完全相同。
+ */
+@media (min-width: 1920px) {
+  :root {
+    --mv-gutter: 48px;
+  }
+
+  .mv-hero,
+  .mv-kind-tabs,
+  .mv-toolbar,
+  .mv-banner-slot,
+  .mv-wall,
+  .mv-skeleton-wall,
+  .mv-load-more {
+    max-width: 1840px;
+  }
+
+  .mv-wall,
+  .mv-skeleton-wall {
+    grid-template-columns: repeat(auto-fill, minmax(176px, 1fr));
+  }
+}
+
+@media (min-width: 2560px) {
+  :root {
+    --mv-gutter: 56px;
+  }
+
+  .mv-hero,
+  .mv-kind-tabs,
+  .mv-toolbar,
+  .mv-banner-slot,
+  .mv-wall,
+  .mv-skeleton-wall,
+  .mv-load-more {
+    max-width: 2080px;
+  }
+
+  .mv-wall,
+  .mv-skeleton-wall {
+    grid-template-columns: repeat(auto-fill, minmax(196px, 1fr));
+  }
+}
+
+@media (min-width: 3200px) {
+  :root {
+    --mv-gutter: 64px;
+  }
+
+  .mv-hero,
+  .mv-kind-tabs,
+  .mv-toolbar,
+  .mv-banner-slot,
+  .mv-wall,
+  .mv-skeleton-wall,
+  .mv-load-more {
+    max-width: 2320px;
+  }
+
+  .mv-wall,
+  .mv-skeleton-wall {
+    grid-template-columns: repeat(auto-fill, minmax(216px, 1fr));
+  }
+}

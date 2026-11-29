@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>UMM 管理面板</title>
+    <style>
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+        width: 100%;
+        min-height: 100%;
+        /* 新版顶栏布局使用文档滚动（旧版是内层 main 滚动）。
+           不要让 body 出现任何 overflow（浏览器会把另一轴隐式变 auto，使 body 成为滚动容器，
+           position: sticky 的顶栏随之失效）；横向约束放在 html 上。 */
+      }
+      html {
+        overflow-x: hidden;
+      }
+      body {
+        background: transparent !important;
+      }
+      /* 首屏预涂底色（避免主题切换前的闪白）：镜像 @umm/web-ui 的 --ui-page
+         （iOS Grouped：light #f2f2f7 / dark #000000，ADR-033）。内联 CSS 无法引用
+         外部变量，故此处保留两份字面量；值必须与 theme.css 的 --ui-page 一致。 */
+      html {
+        background-color: #f2f2f7;
+        color-scheme: light;
+      }
+      html.dark,
+      html[data-theme='dark'] {
+        background-color: #000000;
+        color-scheme: dark;
+      }
+      html.light,
+      html[data-theme='light'] {
+        color-scheme: light;
+      }
+      @media (prefers-color-scheme: dark) {
+        html:not(.dark):not(.light) {
+          color-scheme: dark;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="./main.ts"></script>
+  </body>
+</html>

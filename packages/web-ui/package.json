@@ -1,0 +1,27 @@
+{
+  "name": "@umm/web-ui",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./composables/*": "./src/composables/*.ts",
+    "./toast/*": "./src/toast/*.ts",
+    "./theme.css": "./src/theme.css",
+    "./component-styles.css": "./src/component-styles.css",
+    "./segmented": "./src/segmented/SegmentedControl.vue",
+    "./empty": "./src/empty/EmptyState.vue",
+    "./chip": "./src/chip/Chip.vue",
+    "./button": "./src/button/Button.vue",
+    "./icon-button": "./src/icon-button/IconButton.vue",
+    "./input": "./src/input/Input.vue",
+    "./textarea": "./src/textarea/Textarea.vue",
+    "./disclosure": "./src/disclosure/Disclosure.vue",
+    "./card": "./src/card/Card.vue",
+    "./card/header": "./src/card/CardHeader.vue",
+    "./card/content": "./src/card/CardContent.vue",
+    "./separator": "./src/separator/Separator.vue"
+  },
+  "scripts": {
+    "type-check": "vue-tsc --noEmit"
+  }
+}

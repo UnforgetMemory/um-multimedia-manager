@@ -1,0 +1,279 @@
+/* 12-level responsive breakpoint system for UMM Douban homepage */
+/* Range: 320px (mobile S) → 5120px (4K/5K) */
+/* Migrated to content/douban/styles/breakpoints.css */
+
+:host {
+  /* ADR-034 P1: fixed compact iOS type scale (no viewport fluid) */
+  --umm-font-xs: 12px;
+  --umm-font-sm: 13px;
+  --umm-font-base: 14px;
+  --umm-font-md: 16px;
+  --umm-font-lg: 20px;
+  --umm-font-xl: 24px;
+  --umm-font-2xl: 24px;
+  --umm-font-caption-size: 12px;
+  --umm-font-caption-weight: 500;
+  --umm-space-xs: clamp(4px, 0.25rem + 0.3vw, 12px);
+  --umm-space-sm: clamp(8px, 0.4rem + 0.5vw, 20px);
+  --umm-space-md: clamp(12px, 0.6rem + 0.75vw, 28px);
+  --umm-space-lg: clamp(16px, 0.75rem + 1vw, 40px);
+  --umm-space-xl: clamp(24px, 1rem + 1.5vw, 56px);
+  --umm-space-2xl: clamp(32px, 1.25rem + 2vw, 72px);
+  --umm-card-width: clamp(120px, 8rem + 4vw, 280px);
+  --umm-card-height: clamp(168px, 11rem + 5.6vw, 392px);
+  /* ADR-034 P3/P4: card radius fixed on the iOS scale (web-ui --radius-card = control 10)，
+     不再随视口爬坡（旧 12 档 4→20px 覆盖已删除，含 5/7/9/11/14/15 越档值） */
+  --umm-card-radius: 10px;
+  --umm-grid-cols: 2;
+  --umm-status-chip-padding-inline: clamp(8px, 0.45vw, 14px);
+  --umm-status-chip-padding-block: clamp(4px, 0.18vw, 8px);
+  --umm-status-chip-font-size: 11px;
+
+  --umm-status-chip-min-block-size: clamp(22px, 0.35vw + 20px, 30px);
+  --umm-status-list-font-size: 12px;
+
+  --umm-status-list-min-block-size: clamp(22px, 0.28vw + 20px, 28px);
+  --umm-status-badge-min-inline-size: clamp(22px, 0.35vw + 20px, 30px);
+  --umm-status-badge-block-size: clamp(22px, 0.35vw + 20px, 30px);
+}
+
+/* Mobile S (320px) */
+@media (min-width: 320px) {
+  :host {
+    --umm-space-xs: 4px;
+    --umm-space-sm: 8px;
+    --umm-space-md: 12px;
+    --umm-space-lg: 16px;
+    --umm-space-xl: 24px;
+    --umm-space-2xl: 32px;
+    --umm-card-width: 120px;
+    --umm-card-height: 168px;
+    --umm-status-chip-padding-inline: 8px;
+    --umm-status-chip-padding-block: 4px;
+    --umm-status-chip-font-size: 11px;
+    --umm-status-chip-min-block-size: 22px;
+    --umm-status-list-font-size: 11px;
+    --umm-status-list-min-block-size: 22px;
+    --umm-status-badge-min-inline-size: 22px;
+    --umm-status-badge-block-size: 22px;
+    --umm-grid-cols: 2;
+  }
+}
+
+/* Mobile M (375px) */
+@media (min-width: 375px) {
+  :host {
+    --umm-space-xs: 4px;
+    --umm-space-sm: 8px;
+    --umm-space-md: 12px;
+    --umm-space-lg: 17px;
+    --umm-space-xl: 25px;
+    --umm-space-2xl: 33px;
+    --umm-card-width: 124px;
+    --umm-card-height: 174px;
+    --umm-status-chip-font-size: 11px;
+    --umm-status-list-font-size: 11px;
+    --umm-grid-cols: 2;
+  }
+}
+
+/* Mobile L (480px) */
+@media (min-width: 480px) {
+  :host {
+    --umm-space-xs: 5px;
+    --umm-space-sm: 9px;
+    --umm-space-md: 13px;
+    --umm-space-lg: 18px;
+    --umm-space-xl: 27px;
+    --umm-space-2xl: 35px;
+    --umm-card-width: 133px;
+    --umm-card-height: 186px;
+    --umm-status-chip-font-size: 12px;
+    --umm-status-list-font-size: 12px;
+    --umm-grid-cols: 3;
+  }
+}
+
+/* Tablet S (640px) */
+@media (min-width: 640px) {
+  :host {
+    --umm-space-xs: 5px;
+    --umm-space-sm: 10px;
+    --umm-space-md: 15px;
+    --umm-space-lg: 20px;
+    --umm-space-xl: 29px;
+    --umm-space-2xl: 39px;
+    --umm-card-width: 146px;
+    --umm-card-height: 204px;
+    --umm-status-chip-font-size: 12px;
+    --umm-status-list-font-size: 12px;
+    --umm-grid-cols: 3;
+  }
+}
+
+/* Tablet L (768px) */
+@media (min-width: 768px) {
+  :host {
+    --umm-space-xs: 6px;
+    --umm-space-sm: 11px;
+    --umm-space-md: 16px;
+    --umm-space-lg: 22px;
+    --umm-space-xl: 31px;
+    --umm-space-2xl: 42px;
+    --umm-card-width: 156px;
+    --umm-card-height: 218px;
+    --umm-status-chip-font-size: 12px;
+    --umm-status-list-font-size: 12px;
+    --umm-grid-cols: 4;
+  }
+}
+
+/* Laptop S (1024px) */
+@media (min-width: 1024px) {
+  :host {
+    --umm-space-xs: 7px;
+    --umm-space-sm: 12px;
+    --umm-space-md: 18px;
+    --umm-space-lg: 25px;
+    --umm-space-xl: 35px;
+    --umm-space-2xl: 47px;
+    --umm-card-width: 177px;
+    --umm-card-height: 247px;
+    --umm-status-chip-font-size: 13px;
+    --umm-status-list-font-size: 13px;
+    --umm-status-chip-min-block-size: 26px;
+    --umm-status-list-min-block-size: 26px;
+    --umm-status-badge-min-inline-size: 26px;
+    --umm-status-badge-block-size: 26px;
+    --umm-grid-cols: 5;
+  }
+}
+
+/* Laptop L (1280px) */
+@media (min-width: 1280px) {
+  :host {
+    --umm-space-xs: 8px;
+    --umm-space-sm: 14px;
+    --umm-space-md: 21px;
+    --umm-space-lg: 28px;
+    --umm-space-xl: 39px;
+    --umm-space-2xl: 53px;
+    --umm-card-width: 197px;
+    --umm-card-height: 276px;
+    --umm-status-chip-font-size: 13px;
+    --umm-status-list-font-size: 13px;
+    --umm-status-chip-min-block-size: 26px;
+    --umm-status-list-min-block-size: 26px;
+    --umm-status-badge-min-inline-size: 26px;
+    --umm-status-badge-block-size: 26px;
+    --umm-grid-cols: 6;
+  }
+}
+
+/* Desktop HD (1536px) */
+@media (min-width: 1536px) {
+  :host {
+    --umm-space-xs: 9px;
+    --umm-space-sm: 16px;
+    --umm-space-md: 23px;
+    --umm-space-lg: 31px;
+    --umm-space-xl: 44px;
+    --umm-space-2xl: 58px;
+    --umm-card-width: 218px;
+    --umm-card-height: 305px;
+    --umm-grid-cols: 7;
+  }
+}
+
+/* Desktop Full HD (1920px) */
+@media (min-width: 1920px) {
+  :host {
+    --umm-space-xs: 11px;
+    --umm-space-sm: 18px;
+    --umm-space-md: 26px;
+    --umm-space-lg: 36px;
+    --umm-space-xl: 50px;
+    --umm-space-2xl: 66px;
+    --umm-card-width: 249px;
+    --umm-card-height: 348px;
+    --umm-status-chip-font-size: 13px;
+    --umm-status-list-font-size: 13px;
+    --umm-status-chip-min-block-size: 28px;
+    --umm-status-list-min-block-size: 28px;
+    --umm-status-badge-min-inline-size: 28px;
+    --umm-status-badge-block-size: 28px;
+    --umm-grid-cols: 8;
+  }
+}
+
+/* Desktop QHD (2560px) */
+@media (min-width: 2560px) {
+  :host {
+    --umm-space-xs: 14px;
+    --umm-space-sm: 22px;
+    --umm-space-md: 32px;
+    --umm-space-lg: 44px;
+    --umm-space-xl: 60px;
+    --umm-space-2xl: 80px;
+    --umm-card-width: 300px;
+    --umm-card-height: 420px;
+    --umm-status-chip-font-size: 14px;
+    --umm-status-list-font-size: 13px;
+    --umm-status-chip-min-block-size: 30px;
+    --umm-status-list-min-block-size: 28px;
+    --umm-status-badge-min-inline-size: 30px;
+    --umm-status-badge-block-size: 30px;
+    --umm-grid-cols: 9;
+  }
+}
+
+/* Desktop 3K (3200px) */
+@media (min-width: 3200px) {
+  :host {
+    --umm-space-xs: 16px;
+    --umm-space-sm: 25px;
+    --umm-space-md: 36px;
+    --umm-space-lg: 50px;
+    --umm-space-xl: 68px;
+    --umm-space-2xl: 90px;
+    --umm-card-width: 330px;
+    --umm-card-height: 462px;
+    --umm-grid-cols: 10;
+  }
+}
+
+/* 4K screens (3840px+) */
+@media (min-width: 3840px) {
+  :host {
+    --umm-space-xs: 18px;
+    --umm-space-sm: 28px;
+    --umm-space-md: 40px;
+    --umm-space-lg: 56px;
+    --umm-space-xl: 76px;
+    --umm-space-2xl: 100px;
+    --umm-card-width: 360px;
+    --umm-card-height: 504px;
+    --umm-status-chip-font-size: 14px;
+    --umm-status-list-font-size: 13px;
+    --umm-status-chip-min-block-size: 30px;
+    --umm-status-list-min-block-size: 28px;
+    --umm-status-badge-min-inline-size: 30px;
+    --umm-status-badge-block-size: 30px;
+    --umm-grid-cols: 12;
+  }
+}
+
+/* 5K screens (5120px+) */
+@media (min-width: 5120px) {
+  :host {
+    --umm-space-xs: 22px;
+    --umm-space-sm: 34px;
+    --umm-space-md: 48px;
+    --umm-space-lg: 68px;
+    --umm-space-xl: 92px;
+    --umm-space-2xl: 120px;
+    --umm-card-width: 420px;
+    --umm-card-height: 588px;
+    --umm-grid-cols: 14;
+  }
+}

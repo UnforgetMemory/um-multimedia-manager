@@ -1,0 +1,75 @@
+/**
+ * 把扩展 SPA 的**旧 shadcn 语义层**统一到 @umm/web-ui 的设计令牌（iOS 系统色 + Grouped 表面）。
+ *
+ * 方向与早期版本相反：不是把 web-ui 拉回扩展冷色，而是让所有仍在使用旧组件
+ * （Card / SectionHeader / SettingRow / Badge / StatCard / Select …）的颜色、表面、
+ * 描边、状态色都跟随 web-ui 的 `--ui-*` 令牌 —— 这样迁移中页面与已迁移的 web-ui 组件
+ * 处于同一套视觉语言（这是「统一组件设计」的关键一步）。
+ *
+ * 机制：
+ * - 令牌值是 `var(--ui-*)` 间接引用，web-ui 的浅/深色由 `[data-theme]` 翻转（theme store 已写）；
+ * - 本文件在 `style.css` 之后引入，选择器 `:root` 与旧 `.dark` 块同特异性且更靠后 → 覆盖旧值；
+ * - 只改「颜色/表面/描边/圆角」；旧组件的字号/间距/结构暂留，后续按页面逐个迁移到 Ui* 组件。
+ */
+
+:root {
+  /* ---- surfaces / text ---- */
+  --background: var(--ui-page);
+  --foreground: var(--ui-ink);
+  --card: var(--ui-surface);
+  --card-foreground: var(--ui-ink);
+  --popover: var(--ui-surface);
+  --popover-foreground: var(--ui-ink);
+
+  /* ---- brand ---- */
+  /* 旧组件（shadcn 语义）的实底 primary 也走 solid 对：暗色下白字而非黑字 */
+  --primary: var(--ui-brand-solid);
+  --primary-foreground: var(--ui-brand-solid-ink);
+  --primary-container: var(--ui-brand-soft);
+  --on-primary-container: var(--ui-brand);
+  --secondary: var(--ui-surface-2);
+  --secondary-foreground: var(--ui-ink-soft);
+  --muted: var(--ui-surface-2);
+  --muted-foreground: var(--ui-muted);
+  --accent: var(--ui-surface-2);
+  --accent-foreground: var(--ui-ink);
+
+  /* ---- lines / controls ---- */
+  --border: var(--ui-line);
+  --input: var(--ui-control-line);
+  --ring: var(--ui-brand);
+  --radius: 10px;
+
+  /* ---- destructive / status ---- */
+  --destructive: var(--ui-danger);
+  --destructive-foreground: var(--ui-brand-solid-ink);
+  --success: var(--ui-success);
+  --success-on: var(--ui-brand-solid-ink);
+  --success-text: var(--ui-success-ink);
+  --warning: var(--ui-warn);
+  --warning-on: var(--ui-ink);
+  --warning-text: var(--ui-warn-ink);
+  --error: var(--ui-danger);
+  --error-on: var(--ui-brand-solid-ink);
+  --error-text: var(--ui-danger-ink);
+  --info: var(--ui-brand);
+  --info-on: var(--ui-brand-solid-ink);
+  --info-text: var(--ui-brand);
+
+  /* ---- sidebar ---- */
+  --sidebar: var(--ui-surface);
+  --sidebar-foreground: var(--ui-ink);
+  --sidebar-primary: var(--ui-brand);
+  --sidebar-primary-foreground: var(--ui-brand-solid-ink);
+  --sidebar-accent: var(--ui-brand-soft);
+  --sidebar-accent-foreground: var(--ui-ink);
+  --sidebar-border: var(--ui-line);
+  --sidebar-ring: var(--ui-brand);
+
+  /* ---- 旧 overlay/SPA 共享的状态别名（LinkedTab 等内联样式读取） ---- */
+  --umm-color-status-unknown: var(--ui-st-none);
+  --umm-color-status-unwatched: var(--ui-st-none);
+  --umm-color-status-watched: var(--ui-st-wish);
+  --umm-color-status-done: var(--ui-st-done);
+  --umm-color-error: var(--ui-danger);
+}

@@ -1,0 +1,34 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    /* Chrome Extension Types (+ node for scripts/tests) */
+    "types": ["chrome", "node"],
+
+    /* TypeScript 6.0 compatibility（W3 起上提至仓库根：程序含 packages/domain 源码，rootDir 须容纳之） */
+    "rootDir": "../..",
+
+    /* Path Aliases - relative to tsconfig.json */
+    "paths": {
+      "@/*": ["./src/*"],
+      "@umm/domain/*": ["../../packages/domain/src/*"],
+      "@umm/contracts/*": ["../../packages/contracts/src/*"],
+      "@umm/database/*": ["../../packages/database/src/*"],
+      "@umm/application/*": ["../../packages/application/src/*"],
+      "@umm/server/*": ["../../apps/server/src/*"],
+      "@umm/web/*": ["../../apps/web/src/*"],
+      "@umm/web-ui": ["../../packages/web-ui/src/index.ts"],
+      "@umm/web-ui/*": ["../../packages/web-ui/src/*"],
+      "@umm/mcp/*": ["../../apps/mcp/src/*"],
+      "@umm/platform-adapters/*": ["../../packages/platform-adapters/src/*"]
+    }
+  },
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "src/**/*.vue",
+    "../../packages/**/*.ts",
+    "tests/**/*.ts",
+    "scripts/**/*.{ts,js,mjs,cjs}"
+  ],
+  "references": [{ "path": "./tsconfig.node.json" }]
+}

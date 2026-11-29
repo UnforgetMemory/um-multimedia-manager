@@ -1,0 +1,263 @@
+/**
+ * @umm/web-ui 组件级结构样式（从单文件组件的非 scoped `<style>` 抽出）。
+ *
+ * 为什么单独成文件：CSS-only / Shadow DOM 消费方不经过 Vue SFC 编译，
+ * SFC 内联 <style> 不会进入样式产物；抽成共享 CSS 后由消费方显式引入
+ * （apps/web/src/tailwind.css、apps/extension/src/libraries/styles/style.css —— ADR-035 后扩展 SPA 只有这一个 Tailwind 入口）。
+ *
+ * 内容：Dialog/Drawer/Select 开合关键帧与过渡、Table 表头契约、Toaster 进出动效。
+ * 只使用 var(--ui-*) 与结构属性，不写色值。
+ */
+
+/* ===== Dialog.vue ===== */
+
+@keyframes ui-dialog-scrim-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes ui-dialog-scrim-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes ui-dialog-panel-in {
+  from {
+    opacity: 0;
+    transform: translateY(8px) scale(0.98);
+  }
+}
+
+@keyframes ui-dialog-panel-out {
+  to {
+    opacity: 0;
+    transform: translateY(4px) scale(0.99);
+  }
+}
+
+.ui-dialog-enter-active .ui-dialog-scrim {
+  animation: ui-dialog-scrim-in var(--ui-dur-fast) var(--ui-ease-standard) backwards;
+}
+
+.ui-dialog-enter-active .ui-dialog-panel {
+  animation: ui-dialog-panel-in var(--ui-dur-base) var(--ui-ease-emphasized) backwards;
+}
+
+.ui-dialog-leave-active .ui-dialog-scrim {
+  animation: ui-dialog-scrim-out var(--ui-dur-fast) var(--ui-ease-exit) forwards;
+}
+
+.ui-dialog-leave-active .ui-dialog-panel {
+  animation: ui-dialog-panel-out var(--ui-dur-fast) var(--ui-ease-exit) forwards;
+}
+
+/*
+ * 插槽兜底焦点环：调用方若在面板里放原生 <button>/<a>，不依赖 UiButton 也能拿到品牌环。
+ * 用 outline 简写而不是 Tailwind 的 outline-* 工具类——面板的 `outline-none` 会把
+ * `--tw-outline-style` 置为 none 并被后代继承，工具类方案会失效。
+ */
+.ui-overlay-panel :is(button, a[href]):focus-visible {
+  outline: 2px solid var(--ui-brand);
+  outline-offset: 2px;
+}
+
+/* ===== Drawer.vue ===== */
+
+@keyframes ui-drawer-scrim-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes ui-drawer-scrim-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes ui-drawer-panel-in {
+  from {
+    opacity: 0;
+    transform: translateX(24px);
+  }
+}
+
+@keyframes ui-drawer-panel-out {
+  to {
+    opacity: 0;
+    transform: translateX(16px);
+  }
+}
+
+.ui-drawer-enter-active .ui-drawer-scrim {
+  animation: ui-drawer-scrim-in var(--ui-dur-fast) var(--ui-ease-standard) backwards;
+}
+
+.ui-drawer-enter-active .ui-drawer-panel {
+  animation: ui-drawer-panel-in var(--ui-dur-slow) var(--ui-ease-emphasized) backwards;
+}
+
+.ui-drawer-leave-active .ui-drawer-scrim {
+  animation: ui-drawer-scrim-out var(--ui-dur-fast) var(--ui-ease-exit) forwards;
+}
+
+.ui-drawer-leave-active .ui-drawer-panel {
+  animation: ui-drawer-panel-out var(--ui-dur-base) var(--ui-ease-exit) forwards;
+}
+
+/* 插槽兜底焦点环，缘由同 Dialog.vue（outline-none 会让 outline-* 工具类失效）。 */
+.ui-overlay-panel :is(button, a[href]):focus-visible {
+  outline: 2px solid var(--ui-brand);
+  outline-offset: 2px;
+}
+
+/* ===== Disclosure.vue ===== */
+
+/* grid track 过渡到自然内容高度，不依赖 Chrome 129+ 的 interpolate-size。 */
+.ui-disclosure-panel {
+  display: grid;
+  grid-template-rows: 0fr;
+  overflow: hidden;
+  opacity: 0;
+  translate: 0 4px;
+  transition:
+    grid-template-rows var(--ui-dur-base) var(--ui-ease-emphasized),
+    opacity var(--ui-dur-base) var(--ui-ease-emphasized),
+    translate var(--ui-dur-base) var(--ui-ease-emphasized);
+}
+
+.ui-disclosure-panel[data-open='true'] {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  translate: 0;
+  transition-delay: var(--ui-delay-enter);
+}
+
+.ui-disclosure-panel-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* ===== Select.vue ===== */
+
+/* Select enters at emphasized 180ms; exit is faster and keeps the same scale/fade path. */
+.ui-select-enter-active {
+  transition:
+    opacity var(--ui-dur-base) var(--ui-ease-emphasized),
+    transform var(--ui-dur-base) var(--ui-ease-emphasized);
+  transition-delay: var(--ui-delay-enter);
+}
+
+.ui-select-leave-active {
+  transition:
+    opacity var(--ui-dur-fast) var(--ui-ease-exit),
+    transform var(--ui-dur-fast) var(--ui-ease-exit);
+  transition-delay: 0ms;
+}
+
+.ui-select-enter-from,
+.ui-select-leave-to {
+  opacity: 0;
+  transform: scale(0.97);
+}
+
+.ui-select-panel {
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ui-select-enter-active,
+  .ui-select-leave-active {
+    transition:
+      opacity 0.01ms linear,
+      transform 0.01ms linear;
+  }
+}
+
+/* ===== Table.vue ===== */
+
+/*
+ * 防御 apps/web 现有的未分层全局 `th, td { text-align:left; border-bottom:1px }` / `th { font-weight:500 }`：
+ * 未分层作者样式优先级高于 Tailwind 的 utilities 层，utility 类会被压过。
+ * 这里用命名空间 + 更高特异性把组件契约钉死；不改消费方全局样式。
+ * 注意只钉 **thead** 的表头：tbody 里 `rowHeader` 列是 `<th scope="row">`，必须保持正文粗细。
+ */
+.ui-table thead th {
+  text-align: left;
+  font-weight: 600;
+}
+
+.ui-table thead th[data-align='right'] {
+  text-align: right;
+}
+
+.ui-table tbody th {
+  font-weight: 400;
+}
+
+.ui-table tbody tr:last-child td,
+.ui-table tbody tr:last-child th {
+  border-bottom-width: 0;
+}
+
+/* ===== Toaster.vue ===== */
+
+.ui-toast-enter-active {
+  transition:
+    opacity var(--ui-dur-base) var(--ui-ease-emphasized),
+    transform var(--ui-dur-base) var(--ui-ease-emphasized);
+}
+
+.ui-toast-leave-active {
+  position: absolute;
+  right: 0;
+  left: 0;
+  margin-inline: auto;
+  transition:
+    opacity var(--ui-dur-fast) var(--ui-ease-exit),
+    transform var(--ui-dur-fast) var(--ui-ease-exit);
+}
+
+/*
+ * 指针或焦点进入提示栈时**冻结补位动画**。
+ *
+ * 背景（X132 实测）：删标注后 500ms 内会连续发生「旧条退场 → 进度条进场 → 进度条退场 →
+ * 错误条进场」，每次增删都触发 .ui-toast-move 补位过渡。结果是条目在**用户指针下方上下
+ * 滑动**（实测关闭按钮 y 从 677 一路移到 653），瞄准行不通、真实点击可能落空。
+ * 用户已经把注意力放到提示上（同 mouseenter 的 pauseToasts 语义），此时它不该再动。
+ */
+.ui-toasts:hover .ui-toast-move,
+.ui-toasts:focus-within .ui-toast-move {
+  transition: none;
+}
+
+.ui-toast-move {
+  transition: transform var(--ui-dur-base) var(--ui-ease-standard);
+}
+
+.ui-toast-enter-from {
+  opacity: 0;
+  transform: translateY(10px) scale(0.98);
+}
+
+.ui-toast-leave-to {
+  opacity: 0;
+  transform: translateY(6px) scale(0.98);
+}
+
+/*
+ * UiTooltip（native popover 在 top-layer）：必须清掉 UA 默认的 popover 布局
+ * （inset:0 + margin:auto 居中），否则 JS 按触发器 rect 写的 top/left 无效。
+ * 坐标由组件计算（Chrome 119 基线没有 CSS Anchor Positioning）。
+ */
+.ui-tooltip-popover {
+  inset: auto;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  max-width: 18rem;
+  overflow-wrap: anywhere;
+  cursor: default;
+}
