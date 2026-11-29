@@ -1,0 +1,2211 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="light">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>UMM 私人放映室 · 静态预览</title>
+    <style>
+      :root {
+        --bg: #f7f4ef;
+        --bg-deep: #efe9df;
+        --surface: #ffffff;
+        --surface-2: #fbf9f5;
+        --ink: #1c1917;
+        --ink-soft: #44403c;
+        --muted: #78716c;
+        --line: #e6dfd2;
+        --line-strong: #d6cdbc;
+        --brand: #92400e;
+        --brand-ink: #ffffff;
+        --brand-soft: #f7ead9;
+        --shadow-card: 0 1px 2px rgb(28 25 23 / 6%), 0 8px 24px -12px rgb(28 25 23 / 18%);
+        --shadow-hover: 0 2px 4px rgb(28 25 23 / 8%), 0 18px 40px -16px rgb(28 25 23 / 28%);
+        --shadow-panel: -24px 0 80px -40px rgb(28 25 23 / 45%);
+        --scrim: rgb(28 25 23 / 42%);
+        --poster-1: #e8e0d2;
+        --poster-2: #d9cfbe;
+        --st-none: #a8a29e;
+        --st-wish: #6d28d9;
+        --st-doing: #1d4ed8;
+        --st-done: #047857;
+        --st-none-soft: #f0efec;
+        --st-wish-soft: #f1ebfd;
+        --st-doing-soft: #e8effd;
+        --st-done-soft: #e6f4ef;
+        --font-body: system-ui, -apple-system, 'Segoe UI', 'PingFang SC', 'Hiragino Sans GB',
+          'Microsoft YaHei', sans-serif;
+        --font-display: Georgia, 'Times New Roman', 'Songti SC', 'Noto Serif SC', 'SimSun', serif;
+        --gutter: clamp(16px, 3vw, 36px);
+      }
+
+      :root[data-theme='dark'] {
+        --bg: #0c0a09;
+        --bg-deep: #080706;
+        --surface: #1a1714;
+        --surface-2: #221e1a;
+        --ink: #f5f3f0;
+        --ink-soft: #d9d3cb;
+        --muted: #a8a094;
+        --line: #322c26;
+        --line-strong: #453d35;
+        --brand: #fbbf24;
+        --brand-ink: #1c1917;
+        --brand-soft: #2a2113;
+        --shadow-card: 0 1px 2px rgb(0 0 0 / 40%), 0 10px 28px -12px rgb(0 0 0 / 60%);
+        --shadow-hover: 0 2px 6px rgb(0 0 0 / 50%), 0 22px 48px -18px rgb(0 0 0 / 75%);
+        --shadow-panel: -24px 0 90px -40px rgb(0 0 0 / 80%);
+        --scrim: rgb(0 0 0 / 58%);
+        --poster-1: #2b2521;
+        --poster-2: #3a332c;
+        --st-none: #78716c;
+        --st-wish: #a78bfa;
+        --st-doing: #60a5fa;
+        --st-done: #34d399;
+        --st-none-soft: #26221f;
+        --st-wish-soft: #241d33;
+        --st-doing-soft: #16233a;
+        --st-done-soft: #12291f;
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      html,
+      body {
+        margin: 0;
+        padding: 0;
+      }
+
+      body {
+        min-height: 100vh;
+        background:
+          radial-gradient(1200px 600px at 72% -12%, var(--brand-soft), transparent 60%), var(--bg);
+        color: var(--ink);
+        font-family: var(--font-body);
+        -webkit-font-smoothing: antialiased;
+      }
+
+      button,
+      input,
+      select,
+      textarea {
+        font: inherit;
+        color: inherit;
+      }
+
+      button {
+        cursor: pointer;
+      }
+
+      a {
+        color: var(--brand);
+      }
+
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 30;
+        display: flex;
+        align-items: center;
+        gap: 18px;
+        padding: 14px var(--gutter);
+        border-bottom: 1px solid var(--line);
+        background: color-mix(in oklab, var(--bg) 88%, transparent);
+        backdrop-filter: blur(14px);
+      }
+
+      .brand {
+        display: flex;
+        align-items: baseline;
+        gap: 10px;
+        margin: 0;
+        font-family: var(--font-display);
+        font-size: 20px;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        white-space: nowrap;
+      }
+
+      .brand small {
+        font-family: var(--font-body);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+
+      .nav {
+        display: flex;
+        gap: 4px;
+        margin-left: 4px;
+      }
+
+      .nav button {
+        padding: 7px 14px;
+        border: 1px solid transparent;
+        border-radius: 999px;
+        background: transparent;
+        color: var(--muted);
+        font-size: 14px;
+        transition:
+          color 0.15s ease,
+          background 0.15s ease;
+      }
+
+      .nav button:hover:not(:disabled) {
+        color: var(--ink);
+      }
+
+      .nav button[aria-current='page'] {
+        color: var(--brand);
+        background: var(--brand-soft);
+        border-color: color-mix(in oklab, var(--brand) 30%, transparent);
+        font-weight: 600;
+      }
+
+      .nav button:disabled {
+        opacity: 0.45;
+        cursor: not-allowed;
+      }
+
+      .spacer {
+        flex: 1;
+      }
+
+      .health {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        color: var(--muted);
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+        white-space: nowrap;
+      }
+
+      .health::before {
+        content: '';
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+        background: var(--st-done);
+        box-shadow: 0 0 0 3px color-mix(in oklab, var(--st-done) 18%, transparent);
+      }
+
+      .theme-btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        padding: 7px 14px;
+        border: 1px solid var(--line-strong);
+        border-radius: 999px;
+        background: var(--surface);
+        font-size: 13px;
+      }
+
+      .theme-btn:hover {
+        border-color: var(--brand);
+        color: var(--brand);
+      }
+
+      .theme-btn svg {
+        width: 15px;
+        height: 15px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 1.7;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .demo-ribbon {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+        padding: 8px var(--gutter);
+        border-bottom: 1px solid var(--line);
+        background: var(--surface-2);
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .demo-ribbon b {
+        color: var(--brand);
+        font-weight: 700;
+        letter-spacing: 0.06em;
+      }
+
+      .hero {
+        display: flex;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 28px;
+        flex-wrap: wrap;
+        padding: 44px var(--gutter) 6px;
+      }
+
+      .hero h1 {
+        margin: 0 0 10px;
+        font-family: var(--font-display);
+        font-size: clamp(32px, 4.4vw, 48px);
+        font-weight: 700;
+        letter-spacing: -0.015em;
+        line-height: 1.08;
+      }
+
+      .hero p {
+        max-width: 580px;
+        margin: 0;
+        color: var(--muted);
+        font-size: 14px;
+        line-height: 1.8;
+      }
+
+      .stats {
+        display: flex;
+        gap: clamp(20px, 3vw, 40px);
+      }
+
+      .stat b {
+        display: block;
+        font-family: var(--font-display);
+        font-size: 26px;
+        font-weight: 700;
+        font-variant-numeric: tabular-nums;
+        line-height: 1.1;
+      }
+
+      .stat span {
+        color: var(--muted);
+        font-size: 11px;
+        letter-spacing: 0.1em;
+        text-transform: uppercase;
+      }
+
+      .toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 10px;
+        padding: 26px var(--gutter) 6px;
+      }
+
+      .search {
+        display: flex;
+        flex: 1 1 240px;
+        align-items: center;
+        gap: 9px;
+        max-width: 360px;
+        padding: 9px 16px;
+        border: 1px solid var(--line-strong);
+        border-radius: 999px;
+        background: var(--surface);
+      }
+
+      .search:focus-within {
+        outline: 2px solid var(--brand);
+        outline-offset: 1px;
+      }
+
+      .search svg {
+        flex: none;
+        width: 15px;
+        height: 15px;
+        fill: none;
+        stroke: var(--muted);
+        stroke-width: 1.8;
+        stroke-linecap: round;
+      }
+
+      .search input {
+        width: 100%;
+        border: 0;
+        outline: 0;
+        background: transparent;
+        font-size: 14px;
+      }
+
+      .search input::placeholder {
+        color: var(--muted);
+      }
+
+      .seg {
+        display: inline-flex;
+        gap: 2px;
+        padding: 3px;
+        border: 1px solid var(--line-strong);
+        border-radius: 999px;
+        background: var(--surface);
+      }
+
+      .seg button {
+        padding: 6px 12px;
+        border: 0;
+        border-radius: 999px;
+        background: transparent;
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .seg button[aria-pressed='true'] {
+        background: var(--brand);
+        color: var(--brand-ink);
+        font-weight: 600;
+      }
+
+      .select {
+        appearance: none;
+        padding: 8px 32px 8px 14px;
+        border: 1px solid var(--line-strong);
+        border-radius: 999px;
+        background: var(--surface);
+        font-size: 13px;
+        cursor: pointer;
+        background-image:
+          linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+          linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+        background-position:
+          calc(100% - 17px) 55%,
+          calc(100% - 12px) 55%;
+        background-size: 5px 5px;
+        background-repeat: no-repeat;
+      }
+
+      .select:focus-visible {
+        outline: 2px solid var(--brand);
+        outline-offset: 1px;
+      }
+
+      .btn {
+        padding: 8px 16px;
+        border: 1px solid var(--line-strong);
+        border-radius: 999px;
+        background: var(--surface);
+        font-size: 13px;
+        font-weight: 600;
+        transition:
+          transform 0.12s ease,
+          border-color 0.15s ease,
+          color 0.15s ease;
+        white-space: nowrap;
+      }
+
+      .btn:hover {
+        border-color: var(--brand);
+        color: var(--brand);
+      }
+
+      .btn:active {
+        transform: translateY(1px);
+      }
+
+      .btn-primary {
+        border-color: var(--brand);
+        background: var(--brand);
+        color: var(--brand-ink);
+      }
+
+      .btn-primary:hover {
+        color: var(--brand-ink);
+        filter: brightness(1.07);
+      }
+
+      .btn-ghost {
+        border-color: transparent;
+        background: transparent;
+        color: var(--muted);
+      }
+
+      .btn-ghost:hover {
+        border-color: var(--line-strong);
+        color: var(--ink);
+      }
+
+      .btn:disabled {
+        opacity: 0.5;
+        cursor: not-allowed;
+      }
+
+      .markbar {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+        padding: 14px var(--gutter) 0;
+      }
+
+      .chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 7px;
+        padding: 6px 11px 6px 9px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: var(--surface);
+        color: var(--ink-soft);
+        font-size: 12px;
+        white-space: nowrap;
+      }
+
+      .chip .dot {
+        flex: none;
+        width: 9px;
+        height: 9px;
+        border-radius: 50%;
+        background: var(--mark-color, var(--muted));
+        box-shadow: 0 0 0 3px color-mix(in oklab, var(--mark-color, var(--muted)) 18%, transparent);
+      }
+
+      .chip .count {
+        color: var(--muted);
+        font-size: 11px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .chip[aria-pressed='true'] {
+        border-color: color-mix(in oklab, var(--mark-color, var(--brand)) 55%, transparent);
+        background: color-mix(in oklab, var(--mark-color, var(--brand)) 13%, var(--surface));
+        color: var(--ink);
+        font-weight: 600;
+      }
+
+      .wall {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(158px, 1fr));
+        gap: clamp(14px, 2vw, 24px);
+        padding: 20px var(--gutter) 84px;
+      }
+
+      .card {
+        display: flex;
+        flex-direction: column;
+        gap: 9px;
+        padding: 0;
+        border: 0;
+        background: transparent;
+        color: inherit;
+        text-align: left;
+      }
+
+      .poster {
+        position: relative;
+        aspect-ratio: 2 / 3;
+        overflow: hidden;
+        border-radius: 12px;
+        background: linear-gradient(160deg, var(--poster-1), var(--poster-2));
+        box-shadow: var(--shadow-card);
+        transition:
+          transform 0.18s ease,
+          box-shadow 0.18s ease;
+      }
+
+      .card:hover .poster {
+        transform: translateY(-4px);
+        box-shadow: var(--shadow-hover);
+      }
+
+      .card:focus-visible {
+        outline: none;
+      }
+
+      .card:focus-visible .poster {
+        outline: 2px solid var(--brand);
+        outline-offset: 2px;
+      }
+
+      :root[data-theme='dark'] .poster {
+        box-shadow:
+          var(--shadow-card),
+          0 0 0 1px rgb(255 255 255 / 4%);
+      }
+
+      .poster img {
+        position: relative;
+        z-index: 1;
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+
+      .poster img.broken {
+        display: none;
+      }
+
+      .fallback {
+        position: absolute;
+        inset: 0;
+        display: grid;
+        place-items: center;
+        padding: 14px;
+        color: var(--ink-soft);
+        font-family: var(--font-display);
+        font-size: 15px;
+        line-height: 1.45;
+        text-align: center;
+      }
+
+      .badges {
+        position: absolute;
+        top: 8px;
+        right: 8px;
+        left: 8px;
+        display: flex;
+        align-items: flex-start;
+        justify-content: space-between;
+        gap: 6px;
+        pointer-events: none;
+      }
+
+      .badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        padding: 3px 8px;
+        border: 1px solid color-mix(in oklab, var(--line-strong) 60%, transparent);
+        border-radius: 999px;
+        background: color-mix(in oklab, var(--surface) 84%, transparent);
+        backdrop-filter: blur(6px);
+        color: var(--ink);
+        font-size: 11px;
+        font-weight: 600;
+      }
+
+      .badge .dot {
+        width: 7px;
+        height: 7px;
+        border-radius: 50%;
+      }
+
+      .badge[data-status='0'] .dot {
+        background: var(--st-none);
+      }
+
+      .badge[data-status='1'] .dot {
+        background: var(--st-wish);
+      }
+
+      .badge[data-status='2'] .dot {
+        background: var(--st-done);
+      }
+
+      .badge[data-status='3'] .dot {
+        background: var(--st-doing);
+      }
+
+      .badge-lock {
+        padding: 4px;
+        border-radius: 50%;
+      }
+
+      .badge-lock svg {
+        display: block;
+        width: 11px;
+        height: 11px;
+        fill: none;
+        stroke: currentColor;
+        stroke-width: 2;
+        stroke-linecap: round;
+        stroke-linejoin: round;
+      }
+
+      .meta {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+      }
+
+      .meta h3 {
+        display: -webkit-box;
+        overflow: hidden;
+        margin: 0;
+        font-size: 14px;
+        font-weight: 600;
+        line-height: 1.35;
+        -webkit-box-orient: vertical;
+        -webkit-line-clamp: 2;
+      }
+
+      .sub {
+        display: flex;
+        gap: 8px;
+        color: var(--muted);
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .card-marks {
+        display: flex;
+        flex-wrap: nowrap;
+        align-items: center;
+        gap: 10px;
+        min-height: 18px;
+        overflow: hidden;
+      }
+
+      .card-marks .tag {
+        display: inline-flex;
+        align-items: center;
+        gap: 5px;
+        min-width: 0;
+        overflow: hidden;
+        color: var(--muted);
+        font-size: 11px;
+        white-space: nowrap;
+        text-overflow: ellipsis;
+      }
+
+      .card-marks .tag .dot {
+        flex: none;
+        width: 6px;
+        height: 6px;
+        border-radius: 50%;
+        background: var(--mark-color, var(--muted));
+      }
+
+      .card-marks .more {
+        flex: none;
+        color: var(--muted);
+        font-size: 11px;
+        opacity: 0.65;
+      }
+
+      .empty {
+        grid-column: 1 / -1;
+        padding: 90px 20px;
+        text-align: center;
+        color: var(--muted);
+      }
+
+      .empty strong {
+        display: block;
+        margin-bottom: 8px;
+        color: var(--ink);
+        font-family: var(--font-display);
+        font-size: 20px;
+      }
+
+      .scrim {
+        position: fixed;
+        inset: 0;
+        z-index: 40;
+        background: var(--scrim);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.18s ease;
+      }
+
+      .scrim.open {
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      .drawer {
+        position: fixed;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 41;
+        width: min(600px, 100vw);
+        padding: 28px clamp(20px, 3vw, 38px) 80px;
+        overflow-y: auto;
+        border-left: 1px solid var(--line);
+        background: var(--surface);
+        box-shadow: var(--shadow-panel);
+        opacity: 0;
+        transform: translateX(36px);
+        pointer-events: none;
+        transition:
+          transform 0.22s cubic-bezier(0.32, 0.72, 0, 1),
+          opacity 0.18s ease;
+      }
+
+      .drawer.open {
+        opacity: 1;
+        transform: none;
+        pointer-events: auto;
+      }
+
+      .drawer-head {
+        display: flex;
+        align-items: flex-start;
+        gap: 18px;
+        margin-bottom: 18px;
+      }
+
+      .big-poster {
+        position: relative;
+        flex: none;
+        width: 138px;
+        aspect-ratio: 2 / 3;
+        overflow: hidden;
+        border-radius: 9px;
+        background: linear-gradient(160deg, var(--poster-1), var(--poster-2));
+        box-shadow: var(--shadow-card);
+      }
+
+      .big-poster img {
+        position: relative;
+        z-index: 1;
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+      }
+
+      .big-poster img.broken {
+        display: none;
+      }
+
+      .drawer-title {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .drawer h2 {
+        margin: 0 0 4px;
+        font-family: var(--font-display);
+        font-size: 26px;
+        line-height: 1.2;
+      }
+
+      .original {
+        margin-bottom: 12px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .close {
+        margin-left: auto;
+        padding: 4px 9px;
+        border: 0;
+        border-radius: 8px;
+        background: transparent;
+        color: var(--muted);
+        font-size: 22px;
+        line-height: 1;
+      }
+
+      .close:hover {
+        background: var(--surface-2);
+        color: var(--ink);
+      }
+
+      .section {
+        padding: 18px 0;
+        border-top: 1px solid var(--line);
+      }
+
+      .section h3 {
+        margin: 0 0 12px;
+        color: var(--muted);
+        font-size: 11px;
+        font-weight: 700;
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
+      }
+
+      .facts {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+        gap: 10px 18px;
+        margin: 0;
+      }
+
+      .facts dt {
+        margin-bottom: 2px;
+        color: var(--muted);
+        font-size: 11px;
+      }
+
+      .facts dd {
+        margin: 0;
+        font-size: 14px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .prose {
+        margin: 0;
+        color: var(--ink-soft);
+        font-size: 14px;
+        line-height: 1.75;
+        white-space: pre-wrap;
+      }
+
+      .prose + .prose {
+        margin-top: 12px;
+      }
+
+      .prose em {
+        color: var(--muted);
+        font-style: normal;
+      }
+
+      .row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 9px;
+      }
+
+      .row + .row {
+        margin-top: 10px;
+      }
+
+      .links {
+        display: flex;
+        flex-direction: column;
+        gap: 7px;
+        font-size: 13px;
+      }
+
+      .link {
+        display: flex;
+        align-items: baseline;
+        gap: 9px;
+      }
+
+      .link b {
+        min-width: 78px;
+        font-weight: 600;
+      }
+
+      .link code {
+        color: var(--muted);
+        font-family: ui-monospace, 'SF Mono', 'Cascadia Code', monospace;
+        font-size: 12px;
+      }
+
+      .prov {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+      }
+
+      .prov .chip {
+        padding: 4px 9px;
+        font-size: 11px;
+        cursor: default;
+      }
+
+      .field {
+        display: flex;
+        flex-direction: column;
+        gap: 6px;
+        margin-bottom: 13px;
+      }
+
+      .field label {
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .field input,
+      .field textarea,
+      .field select {
+        width: 100%;
+        padding: 9px 11px;
+        border: 1px solid var(--line-strong);
+        border-radius: 8px;
+        outline: 0;
+        background: var(--surface-2);
+        font-size: 14px;
+      }
+
+      .field input:focus,
+      .field textarea:focus,
+      .field select:focus {
+        border-color: var(--brand);
+        outline: 2px solid var(--brand);
+        outline-offset: 0;
+      }
+
+      .field textarea {
+        min-height: 78px;
+        resize: vertical;
+      }
+
+      .field-pair {
+        display: flex;
+        gap: 12px;
+      }
+
+      .field-pair .field {
+        flex: 1;
+      }
+
+      .statuspick {
+        display: inline-flex;
+        gap: 2px;
+        padding: 3px;
+        border: 1px solid var(--line-strong);
+        border-radius: 999px;
+        background: var(--surface-2);
+      }
+
+      .statuspick button {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        padding: 5px 12px;
+        border: 0;
+        border-radius: 999px;
+        background: transparent;
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .statuspick button .dot {
+        width: 8px;
+        height: 8px;
+        border-radius: 50%;
+        background: var(--dot, var(--muted));
+      }
+
+      .statuspick button[aria-pressed='true'] {
+        background: var(--surface);
+        color: var(--ink);
+        font-weight: 600;
+        box-shadow: 0 1px 3px rgb(0 0 0 / 14%);
+      }
+
+      .stars {
+        display: inline-flex;
+        align-items: center;
+        gap: 2px;
+      }
+
+      .stars button {
+        padding: 2px;
+        border: 0;
+        background: transparent;
+        color: var(--line-strong);
+        font-size: 18px;
+        line-height: 1;
+      }
+
+      .stars button.on {
+        color: #eab308;
+      }
+
+      :root[data-theme='dark'] .stars button.on {
+        color: #fde047;
+      }
+
+      .stars .value {
+        margin-left: 8px;
+        color: var(--muted);
+        font-size: 13px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .checkbox {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        color: var(--muted);
+        font-size: 13px;
+      }
+
+      .checkbox input {
+        width: auto;
+      }
+
+      .modal-scrim {
+        position: fixed;
+        inset: 0;
+        z-index: 50;
+        display: grid;
+        place-items: center;
+        padding: 20px;
+        background: var(--scrim);
+        opacity: 0;
+        pointer-events: none;
+        transition: opacity 0.16s ease;
+      }
+
+      .modal-scrim.open {
+        opacity: 1;
+        pointer-events: auto;
+      }
+
+      .modal {
+        width: min(460px, 100%);
+        max-height: calc(100vh - 40px);
+        padding: 24px;
+        overflow-y: auto;
+        border: 1px solid var(--line);
+        border-radius: 14px;
+        background: var(--surface);
+        box-shadow: var(--shadow-hover);
+      }
+
+      .modal h2 {
+        margin: 0 0 18px;
+        font-family: var(--font-display);
+        font-size: 19px;
+      }
+
+      .modal-actions {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        margin-top: 18px;
+      }
+
+      .mark-row {
+        display: flex;
+        align-items: center;
+        gap: 9px;
+        padding: 9px 0;
+        border-bottom: 1px solid var(--line);
+        font-size: 13px;
+      }
+
+      .mark-row .swatch {
+        width: 14px;
+        height: 14px;
+        border-radius: 50%;
+        flex: none;
+      }
+
+      .mark-row .name {
+        flex: 1;
+      }
+
+      .mark-row .count {
+        color: var(--muted);
+        font-size: 12px;
+        font-variant-numeric: tabular-nums;
+      }
+
+      .mark-row .del {
+        padding: 3px 7px;
+        border: 0;
+        border-radius: 6px;
+        background: transparent;
+        color: var(--muted);
+        font-size: 12px;
+      }
+
+      .mark-row .del:hover {
+        background: var(--surface-2);
+        color: var(--ink);
+      }
+
+      .mark-form {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        margin-top: 16px;
+      }
+
+      .mark-form input[type='text'] {
+        flex: 1;
+        padding: 8px 10px;
+        border: 1px solid var(--line-strong);
+        border-radius: 8px;
+        background: var(--surface-2);
+      }
+
+      .mark-form input[type='color'] {
+        width: 36px;
+        height: 34px;
+        padding: 2px;
+        border: 1px solid var(--line-strong);
+        border-radius: 8px;
+        background: var(--surface-2);
+      }
+
+      .toast {
+        position: fixed;
+        bottom: 28px;
+        left: 50%;
+        z-index: 60;
+        padding: 10px 18px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: var(--ink);
+        color: var(--bg);
+        font-size: 13px;
+        opacity: 0;
+        transform: translate(-50%, 12px);
+        transition:
+          opacity 0.2s ease,
+          transform 0.2s ease;
+        pointer-events: none;
+      }
+
+      .toast.show {
+        opacity: 1;
+        transform: translate(-50%, 0);
+      }
+
+      @media (max-width: 720px) {
+        .topbar {
+          flex-wrap: wrap;
+          gap: 10px;
+        }
+
+        .health {
+          display: none;
+        }
+
+        .hero {
+          padding-top: 30px;
+        }
+
+        .stats {
+          width: 100%;
+          justify-content: space-between;
+        }
+
+        .wall {
+          grid-template-columns: repeat(auto-fill, minmax(132px, 1fr));
+        }
+
+        .drawer {
+          width: 100vw;
+        }
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        *,
+        *::before,
+        *::after {
+          scroll-behavior: auto !important;
+          transition: none !important;
+          animation: none !important;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <h1 class="brand">UMM <small>私人放映室</small></h1>
+      <nav class="nav" aria-label="主导航">
+        <button type="button" aria-current="page">我的电影</button>
+        <button type="button" disabled title="下一波接入">记录镜像</button>
+      </nav>
+      <span class="spacer"></span>
+      <span class="health">server 在线 · schema v4</span>
+      <button type="button" class="theme-btn" id="themeBtn" aria-label="切换主题">
+        <svg viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="4.2"></circle>
+          <path
+            d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.2 5.2l1.6 1.6M17.2 17.2l1.6 1.6M18.8 5.2l-1.6 1.6M6.8 17.2l-1.6 1.6"
+          ></path>
+        </svg>
+        <span id="themeLabel">深色</span>
+      </button>
+    </header>
+
+    <div class="demo-ribbon">
+      <b>静态原型</b>
+      <span>纯 HTML / CSS / JS · 无框架、无构建、可双击打开 · 数据为本地模拟，刷新即重置</span>
+    </div>
+
+    <main>
+      <section class="hero">
+        <div>
+          <h1>我的电影</h1>
+          <p>
+            把豆瓣、IMDb、TMDB 的观影记录收进同一面墙。标注、评分、短评与元数据都可手工修正，
+            采集侧永远不会覆盖你亲手写下的内容。
+          </p>
+        </div>
+        <div class="stats" id="stats"></div>
+      </section>
+
+      <section class="toolbar" aria-label="筛选">
+        <label class="search">
+          <svg viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="11" cy="11" r="6.5"></circle>
+            <path d="m16 16 4 4"></path>
+          </svg>
+          <input id="searchInput" type="search" placeholder="搜索片名 / 原名…" />
+        </label>
+        <div class="seg" id="statusSeg" role="group" aria-label="状态筛选">
+          <button type="button" data-status="all" aria-pressed="true">全部</button>
+          <button type="button" data-status="0" aria-pressed="false">未看</button>
+          <button type="button" data-status="1" aria-pressed="false">想看</button>
+          <button type="button" data-status="2" aria-pressed="false">看过</button>
+          <button type="button" data-status="3" aria-pressed="false">在看</button>
+        </div>
+        <select class="select" id="sortSelect" aria-label="排序">
+          <option value="recent">最近更新</option>
+          <option value="rating">评分最高</option>
+          <option value="year">年份最新</option>
+          <option value="title">片名</option>
+        </select>
+        <span class="spacer"></span>
+        <button type="button" class="btn" id="manageMarksBtn">管理标注</button>
+        <button type="button" class="btn btn-primary" id="addBtn">＋ 添加影片</button>
+      </section>
+
+      <section class="markbar" id="markbar" aria-label="标注筛选"></section>
+
+      <section class="wall" id="wall" aria-label="海报墙"></section>
+    </main>
+
+    <div class="scrim" id="scrim"></div>
+    <aside class="drawer" id="drawer" role="dialog" aria-modal="true" aria-label="影片详情"></aside>
+
+    <div class="modal-scrim" id="addModal">
+      <div class="modal" role="dialog" aria-modal="true" aria-label="添加影片">
+        <h2>添加影片</h2>
+        <div class="field">
+          <label for="a-title">片名</label>
+          <input id="a-title" type="text" placeholder="例如：花样年华" />
+        </div>
+        <div class="field">
+          <label for="a-original">原名</label>
+          <input id="a-original" type="text" placeholder="In the Mood for Love" />
+        </div>
+        <div class="field-pair">
+          <div class="field">
+            <label for="a-year">年份</label>
+            <input id="a-year" type="text" inputmode="numeric" placeholder="2000" />
+          </div>
+          <div class="field">
+            <label for="a-runtime">片长（分钟）</label>
+            <input id="a-runtime" type="text" inputmode="numeric" placeholder="98" />
+          </div>
+        </div>
+        <div class="field">
+          <label for="a-poster">海报 URL</label>
+          <input id="a-poster" type="text" placeholder="https://…" />
+        </div>
+        <div class="field">
+          <label for="a-summary">简介</label>
+          <textarea id="a-summary" placeholder="一句话介绍…"></textarea>
+        </div>
+        <div class="field">
+          <label for="a-status">状态</label>
+          <select id="a-status">
+            <option value="0">未看</option>
+            <option value="1">想看</option>
+            <option value="2">看过</option>
+            <option value="3">在看</option>
+          </select>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" id="addCancel">取消</button>
+          <button type="button" class="btn btn-primary" id="addSave">加入片墙</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="modal-scrim" id="marksModal">
+      <div class="modal" role="dialog" aria-modal="true" aria-label="管理标注">
+        <h2>管理标注</h2>
+        <div id="markList"></div>
+        <div class="mark-form">
+          <input id="m-name" type="text" placeholder="新标注名称" />
+          <input id="m-color" type="color" value="#6d28d9" aria-label="标注颜色" />
+          <button type="button" class="btn btn-primary" id="markAdd">添加</button>
+        </div>
+        <div class="modal-actions">
+          <button type="button" class="btn btn-ghost" id="marksClose">关闭</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+
+    <script>
+      const MARK_DEFS = [
+        { id: 'nolan', name: '诺兰导演', color: '#6d28d9' },
+        { id: 'classic', name: '高分经典', color: '#047857' },
+        { id: 'rewatch', name: '重看片单', color: '#b45309' },
+        { id: 'rainy', name: '雨天适宜', color: '#1d4ed8' },
+      ];
+
+      const RAW_MOVIES = [
+        {
+          providerId: '278',
+          title: '肖申克的救赎',
+          originalTitle: 'The Shawshank Redemption',
+          year: 1994,
+          runtime: 142,
+          genres: ['剧情', '犯罪'],
+          posterUrl:
+            'https://upload.wikimedia.org/wikipedia/en/8/81/ShawshankRedemptionMoviePoster.jpg',
+          summary: '希望让人自由。高墙关不住的东西，叫做希望。',
+          status: 2,
+          rating: 10,
+          comment: '每隔几年重看一次。',
+          marks: ['classic', 'rewatch'],
+        },
+        {
+          providerId: '157336',
+          title: '星际穿越',
+          originalTitle: 'Interstellar',
+          year: 2014,
+          runtime: 169,
+          genres: ['科幻', '冒险'],
+          posterUrl: 'https://upload.wikimedia.org/wikipedia/en/b/bc/Interstellar_film_poster.jpg',
+          summary: '穿越虫洞寻找人类新家园——爱是唯一能穿越时空的东西。',
+          status: 2,
+          rating: 10,
+          marks: ['nolan', 'classic', 'rewatch'],
+        },
+        {
+          providerId: '872585',
+          title: '奥本海默',
+          originalTitle: 'Oppenheimer',
+          year: 2023,
+          runtime: 181,
+          genres: ['传记', '历史'],
+          posterUrl: 'https://upload.wikimedia.org/wikipedia/en/4/4a/Oppenheimer_%28film%29.jpg',
+          summary: '原子弹之父的传记史诗。IMAX 胶片拍摄，三小时无冷场。',
+          status: 2,
+          rating: 9,
+          marks: ['nolan', 'classic'],
+        },
+        {
+          providerId: '27205',
+          title: '盗梦空间',
+          originalTitle: 'Inception',
+          year: 2010,
+          runtime: 148,
+          genres: ['科幻', '悬疑'],
+          posterUrl:
+            'https://upload.wikimedia.org/wikipedia/en/2/2e/Inception_%282010%29_theatrical_poster.jpg',
+          summary: '潜入梦境窃取秘密，或植入一个念头。',
+          status: 2,
+          rating: 9,
+          comment: '陀螺停没停不重要了。',
+          marks: ['nolan', 'rewatch'],
+        },
+        {
+          providerId: '238',
+          title: '教父',
+          originalTitle: 'The Godfather',
+          year: 1972,
+          runtime: 175,
+          genres: ['犯罪', '剧情'],
+          posterUrl: 'https://upload.wikimedia.org/wikipedia/en/1/1c/Godfather_ver1.jpg',
+          summary: '我会给他一个无法拒绝的条件。',
+          status: 2,
+          rating: 10,
+          marks: ['classic', 'rewatch'],
+        },
+        {
+          providerId: '129',
+          title: '千与千寻',
+          originalTitle: '千と千尋の神隠し',
+          year: 2001,
+          runtime: 125,
+          genres: ['动画', '奇幻'],
+          posterUrl:
+            'https://upload.wikimedia.org/wikipedia/en/d/db/Spirited_Away_Japanese_poster.png',
+          summary: '不要忘记自己的名字。宫崎骏的巅峰之作。',
+          status: 2,
+          rating: 10,
+          marks: ['classic'],
+        },
+        {
+          providerId: '496243',
+          title: '寄生虫',
+          originalTitle: '기생충',
+          year: 2019,
+          runtime: 132,
+          genres: ['剧情', '悬疑'],
+          posterUrl: 'https://upload.wikimedia.org/wikipedia/en/5/53/Parasite_%282019_film%29.png',
+          summary: '地下室的味道，跨越不了的那条线。',
+          status: 2,
+          rating: 9,
+          marks: ['classic'],
+        },
+        {
+          providerId: '438631',
+          title: '沙丘',
+          originalTitle: 'Dune',
+          year: 2021,
+          runtime: 155,
+          genres: ['科幻', '冒险'],
+          posterUrl: 'https://upload.wikimedia.org/wikipedia/en/8/8e/Dune_%282021_film%29.jpg',
+          summary: '厄拉科斯的香料与沙虫，科幻歌剧的第一幕。',
+          status: 2,
+          rating: 8,
+          marks: ['rewatch'],
+        },
+        {
+          providerId: '155',
+          title: '蝙蝠侠：黑暗骑士',
+          originalTitle: 'The Dark Knight',
+          year: 2008,
+          runtime: 152,
+          genres: ['动作', '犯罪'],
+          posterUrl:
+            'https://upload.wikimedia.org/wikipedia/en/1/1c/The_Dark_Knight_%282008_film%29.jpg',
+          summary: '要么作为英雄死去，要么活得足够长，长到看着自己变成恶棍。',
+          status: 2,
+          rating: 10,
+          marks: ['nolan', 'classic', 'rewatch'],
+        },
+        {
+          providerId: '313369',
+          title: '爱乐之城',
+          originalTitle: 'La La Land',
+          year: 2016,
+          runtime: 128,
+          genres: ['爱情', '音乐'],
+          posterUrl: 'https://upload.wikimedia.org/wikipedia/en/a/ab/La_La_Land_%28film%29.png',
+          summary: '献给所有做梦的人，以及所有心碎的人。',
+          status: 2,
+          rating: 9,
+          marks: ['rewatch'],
+        },
+        {
+          providerId: '77338',
+          title: '触不可及',
+          originalTitle: 'The Intouchables',
+          year: 2011,
+          runtime: 112,
+          genres: ['剧情', '喜剧'],
+          posterUrl: 'https://upload.wikimedia.org/wikipedia/en/9/93/The_Intouchables.jpg',
+          summary: '一个富豪和一个街头青年的相互救赎。',
+          status: 2,
+          rating: 9,
+          marks: [],
+        },
+        {
+          providerId: '545611',
+          title: '瞬息全宇宙',
+          originalTitle: 'Everything Everywhere All at Once',
+          year: 2022,
+          runtime: 139,
+          genres: ['奇幻', '喜剧'],
+          posterUrl:
+            'https://upload.wikimedia.org/wikipedia/en/1/1e/Everything_Everywhere_All_at_Once.jpg',
+          summary: '多元宇宙尽头是好好说话的母女情。',
+          status: 1,
+          rating: 0,
+          marks: [],
+        },
+      ];
+
+      const STATUS = {
+        all: '全部',
+        0: '未看',
+        1: '想看',
+        2: '看过',
+        3: '在看',
+      };
+      const STATUS_KEY = { 0: 'none', 1: 'wish', 2: 'done', 3: 'doing' };
+      const STATUS_COLOR = {
+        0: 'var(--st-none)',
+        1: 'var(--st-wish)',
+        2: 'var(--st-done)',
+        3: 'var(--st-doing)',
+      };
+
+      function defaultSources(movie) {
+        const collected = ['title', 'originalTitle', 'year', 'runtime', 'posterUrl', 'summary'];
+        const manual = ['status', 'rating', 'comment'];
+        const sources = {};
+        for (const field of collected) {
+          if (movie[field] !== undefined && movie[field] !== '' && movie[field] !== null) {
+            sources[field] = { source: 'tmdb', manual: false };
+          }
+        }
+        for (const field of manual) {
+          if (movie[field] !== undefined && movie[field] !== '' && movie[field] !== 0) {
+            sources[field] = { source: '手动', manual: true };
+          }
+        }
+        if (movie.locked) sources.locked = { source: '手动', manual: true };
+        return sources;
+      }
+
+      let MOVIES = RAW_MOVIES.map((movie) => ({
+        ...movie,
+        id: `tmdb::${movie.providerId}`,
+        genres: movie.genres || [],
+        comment: movie.comment || '',
+        locked: false,
+        links: [
+          { platform: 'tmdb', providerId: movie.providerId },
+          { platform: 'douban', providerId: `demo-${movie.providerId}` },
+        ],
+        sources: defaultSources(movie),
+      }));
+
+      const state = {
+        theme: localStorage.getItem('umm:web-theme') === 'dark' ? 'dark' : 'light',
+        query: '',
+        status: 'all',
+        sort: 'recent',
+        mark: null,
+        selectedId: null,
+        editing: false,
+        draft: null,
+      };
+
+      const $ = (selector) => document.querySelector(selector);
+      const wall = $('#wall');
+      const drawer = $('#drawer');
+      const scrim = $('#scrim');
+      const markbar = $('#markbar');
+      const addModal = $('#addModal');
+      const marksModal = $('#marksModal');
+
+      function escapeHtml(value) {
+        return String(value ?? '')
+          .replaceAll('&', '&amp;')
+          .replaceAll('<', '&lt;')
+          .replaceAll('>', '&gt;')
+          .replaceAll('"', '&quot;')
+          .replaceAll("'", '&#39;');
+      }
+
+      function markById(id) {
+        return MARK_DEFS.find((mark) => mark.id === id);
+      }
+
+      function movieById(id) {
+        return MOVIES.find((movie) => movie.id === id);
+      }
+
+      function markChip(mark, pressed, count) {
+        return `<button type="button" class="chip" style="--mark-color:${mark.color}"
+          data-mark-filter="${mark.id}" aria-pressed="${pressed}">
+          <span class="dot"></span>${escapeHtml(mark.name)}
+          ${count === undefined ? '' : `<span class="count">${count}</span>`}
+        </button>`;
+      }
+
+      function renderStats() {
+        const watched = MOVIES.filter((movie) => movie.status === 2).length;
+        const rated = MOVIES.filter((movie) => movie.rating > 0);
+        const average = rated.length
+          ? (rated.reduce((sum, movie) => sum + movie.rating, 0) / rated.length).toFixed(1)
+          : '—';
+        $('#stats').innerHTML = `
+          <div class="stat"><b>${MOVIES.length}</b><span>部影片</span></div>
+          <div class="stat"><b>${watched}</b><span>已看过</span></div>
+          <div class="stat"><b>${MARK_DEFS.length}</b><span>个标注</span></div>
+          <div class="stat"><b>${average}</b><span>平均评分</span></div>`;
+      }
+
+      function renderMarkbar() {
+        const counts = new Map(
+          MARK_DEFS.map((mark) => [
+            mark.id,
+            MOVIES.filter((movie) => movie.marks.includes(mark.id)).length,
+          ]),
+        );
+        markbar.innerHTML =
+          `<button type="button" class="chip" data-mark-filter="" aria-pressed="${
+            state.mark === null
+          }"><span class="dot" style="--mark-color:var(--brand)"></span>全部标注</button>` +
+          MARK_DEFS.map((mark) =>
+            markChip(mark, state.mark === mark.id, counts.get(mark.id) ?? 0),
+          ).join('');
+      }
+
+      function visibleMovies() {
+        const query = state.query.trim().toLowerCase();
+        const result = MOVIES.filter((movie) => {
+          if (state.status !== 'all' && movie.status !== Number(state.status)) return false;
+          if (state.mark && !movie.marks.includes(state.mark)) return false;
+          if (
+            query &&
+            !`${movie.title} ${movie.originalTitle}`.toLowerCase().includes(query)
+          ) {
+            return false;
+          }
+          return true;
+        });
+        if (state.sort === 'rating') result.sort((a, b) => b.rating - a.rating);
+        else if (state.sort === 'year') result.sort((a, b) => b.year - a.year);
+        else if (state.sort === 'title') result.sort((a, b) => a.title.localeCompare(b.title, 'zh'));
+        return result;
+      }
+
+      function cardMarkup(movie) {
+        const marks = movie.marks.map(markById).filter(Boolean);
+        const visible = marks.slice(0, 2);
+        const more = marks.length - visible.length;
+        const fallback = `<span class="fallback">${escapeHtml(movie.title)}</span>`;
+        return `<button type="button" class="card" data-movie-id="${escapeHtml(movie.id)}">
+          <div class="poster">
+            ${fallback}
+            ${
+              movie.posterUrl
+                ? `<img data-poster src="${escapeHtml(movie.posterUrl)}" alt="" loading="lazy" />`
+                : ''
+            }
+            <div class="badges">
+              <span class="badge" data-status="${movie.status}"><span class="dot"></span>${
+                STATUS[movie.status]
+              }</span>
+              ${
+                movie.locked
+                  ? `<span class="badge badge-lock" title="已锁定">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>
+                    </span>`
+                  : ''
+              }
+            </div>
+          </div>
+          <div class="meta">
+            <h3>${escapeHtml(movie.title)}</h3>
+            <div class="sub"><span>${movie.year ?? '—'}</span>${movie.runtime ? `<span>${movie.runtime} 分钟</span>` : ''}${movie.rating > 0 ? `<span>${movie.rating}</span>` : ''}</div>
+            <div class="card-marks">
+              ${visible
+                .map(
+                  (mark) =>
+                    `<span class="tag" style="--mark-color:${mark.color}"><span class="dot"></span>${escapeHtml(mark.name)}</span>`,
+                )
+                .join('')}
+              ${more > 0 ? `<span class="more">+${more}</span>` : ''}
+            </div>
+          </div>
+        </button>`;
+      }
+
+      function renderWall() {
+        const movies = visibleMovies();
+        if (movies.length === 0) {
+          wall.innerHTML = `<div class="empty"><strong>没有匹配的影片</strong>
+            换个关键词或清空筛选试试。
+            <div class="row" style="justify-content:center;margin-top:16px">
+              <button type="button" class="btn" id="resetFilters">清空筛选</button>
+            </div>
+          </div>`;
+        } else {
+          wall.innerHTML = movies.map(cardMarkup).join('');
+        }
+        wirePosterFallbacks();
+      }
+
+      function wirePosterFallbacks() {
+        document.querySelectorAll('img[data-poster]').forEach((img) => {
+          const markBroken = () => img.classList.add('broken');
+          if (img.complete && img.naturalWidth === 0) markBroken();
+          img.addEventListener('error', markBroken, { once: true });
+        });
+      }
+
+      function sourceLabel(source) {
+        return source && source.manual ? '手动' : source ? source.source : '';
+      }
+
+      function drawerHeader(movie) {
+        return `<div class="drawer-head">
+          <div class="big-poster">
+            <span class="fallback">${escapeHtml(movie.title)}</span>
+            ${
+              movie.posterUrl
+                ? `<img data-poster src="${escapeHtml(movie.posterUrl)}" alt="" />`
+                : ''
+            }
+          </div>
+          <div class="drawer-title">
+            <h2>${escapeHtml(movie.title)}</h2>
+            <div class="original">${escapeHtml(movie.originalTitle)}</div>
+            <div class="row">
+              <span class="badge" data-status="${movie.status}"><span class="dot"></span>${
+                STATUS[movie.status]
+              }</span>
+              ${movie.rating > 0 ? `<span class="badge">★ ${movie.rating}</span>` : ''}
+              ${
+                movie.locked
+                  ? `<span class="badge badge-lock" title="已锁定">
+                      <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="10" width="14" height="10" rx="2"></rect><path d="M8 10V7a4 4 0 0 1 8 0v3"></path></svg>
+                    </span>`
+                  : ''
+              }
+            </div>
+          </div>
+          <button type="button" class="close" data-action="close" aria-label="关闭">×</button>
+        </div>`;
+      }
+
+      function viewMode(movie) {
+        const provenance = Object.entries(movie.sources);
+        const facts = [
+          movie.year ? `<div><dt>年份</dt><dd>${movie.year}</dd></div>` : '',
+          movie.runtime ? `<div><dt>片长</dt><dd>${movie.runtime} 分钟</dd></div>` : '',
+          movie.genres.length
+            ? `<div><dt>类型</dt><dd>${escapeHtml(movie.genres.join(' / '))}</dd></div>`
+            : '',
+        ].join('');
+        return `${drawerHeader(movie)}
+          <section class="section">
+            <h3>影片信息</h3>
+            <dl class="facts">${facts}</dl>
+            ${movie.summary ? `<p class="prose" style="margin-top:12px">${escapeHtml(movie.summary)}</p>` : ''}
+            ${
+              movie.comment
+                ? `<p class="prose" style="margin-top:12px"><em>我的短评</em>：${escapeHtml(movie.comment)}</p>`
+                : ''
+            }
+          </section>
+          <section class="section">
+            <h3>我的标注</h3>
+            <div class="row">
+              ${MARK_DEFS.map(
+                (mark) =>
+                  `<button type="button" class="chip" style="--mark-color:${mark.color}"
+                    data-action="toggle-mark" data-mark="${mark.id}"
+                    aria-pressed="${movie.marks.includes(mark.id)}">
+                    <span class="dot"></span>${escapeHtml(mark.name)}
+                  </button>`,
+              ).join('')}
+              <button type="button" class="btn btn-ghost" data-action="manage-marks">＋ 新建标注</button>
+            </div>
+          </section>
+          <section class="section">
+            <h3>平台链接</h3>
+            <div class="links">
+              ${
+                movie.links.length
+                  ? movie.links
+                      .map(
+                        (link) =>
+                          `<div class="link"><b>${escapeHtml(link.platform)}</b><code>${escapeHtml(link.providerId)}</code></div>`,
+                      )
+                      .join('')
+                  : '<span class="original">暂无关联</span>'
+              }
+            </div>
+          </section>
+          <section class="section">
+            <h3>数据来源</h3>
+            <div class="prov">
+              ${
+                provenance.length
+                  ? provenance
+                      .map(
+                        ([field, source]) =>
+                          `<span class="chip">${escapeHtml(field)} · ${escapeHtml(sourceLabel(source))}</span>`,
+                      )
+                      .join('')
+                  : '<span class="original">暂无来源记录</span>'
+              }
+            </div>
+          </section>
+          <div class="row">
+            <button type="button" class="btn btn-primary" data-action="edit">编辑</button>
+          </div>`;
+      }
+
+      function editMode(movie) {
+        const draft = state.draft;
+        const stars = [2, 4, 6, 8, 10]
+          .map(
+            (value) =>
+              `<button type="button" class="${draft.rating >= value ? 'on' : ''}" data-action="set-rating" data-value="${value}" aria-label="${value} 分">★</button>`,
+          )
+          .join('');
+        return `${drawerHeader(movie)}
+          <section class="section">
+            <h3>我的评分</h3>
+            <div class="row">
+              <span class="statuspick">
+                ${[0, 1, 2, 3]
+                  .map(
+                    (code) =>
+                      `<button type="button" data-action="set-status" data-value="${code}" aria-pressed="${draft.status === code}"><span class="dot" style="--dot:${STATUS_COLOR[code]}"></span>${STATUS[code]}</button>`,
+                  )
+                  .join('')}
+              </span>
+            </div>
+            <div class="row">
+              <span class="stars">${stars}<span class="value">${draft.rating > 0 ? draft.rating : '未评分'}</span></span>
+            </div>
+            <div class="field" style="margin-top:12px">
+              <label for="f-comment">短评</label>
+              <textarea id="f-comment">${escapeHtml(draft.comment)}</textarea>
+            </div>
+            <label class="checkbox">
+              <input type="checkbox" id="f-locked" ${draft.locked ? 'checked' : ''} />
+              锁定本条（采集不再覆盖）
+            </label>
+          </section>
+          <section class="section">
+            <h3>元数据</h3>
+            <div class="field">
+              <label for="f-title">片名</label>
+              <input id="f-title" type="text" value="${escapeHtml(draft.title)}" />
+            </div>
+            <div class="field">
+              <label for="f-original">原名</label>
+              <input id="f-original" type="text" value="${escapeHtml(draft.originalTitle)}" />
+            </div>
+            <div class="field-pair">
+              <div class="field">
+                <label for="f-year">年份</label>
+                <input id="f-year" type="text" inputmode="numeric" value="${draft.year ?? ''}" />
+              </div>
+              <div class="field">
+                <label for="f-runtime">片长（分钟）</label>
+                <input id="f-runtime" type="text" inputmode="numeric" value="${draft.runtime ?? ''}" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="f-genres">类型（用、或 , 分隔）</label>
+              <input id="f-genres" type="text" value="${escapeHtml(draft.genres.join('、'))}" />
+            </div>
+            <div class="field">
+              <label for="f-poster">海报 URL</label>
+              <input id="f-poster" type="text" value="${escapeHtml(draft.posterUrl)}" />
+            </div>
+            <div class="field">
+              <label for="f-summary">简介</label>
+              <textarea id="f-summary">${escapeHtml(draft.summary)}</textarea>
+            </div>
+          </section>
+          <div class="row">
+            <button type="button" class="btn btn-primary" data-action="save">保存</button>
+            <button type="button" class="btn btn-ghost" data-action="cancel">取消</button>
+          </div>`;
+      }
+
+      function renderDrawer() {
+        const movie = movieById(state.selectedId);
+        if (!movie) {
+          drawer.classList.remove('open');
+          scrim.classList.remove('open');
+          drawer.innerHTML = '';
+          return;
+        }
+        drawer.innerHTML = state.editing ? editMode(movie) : viewMode(movie);
+        drawer.classList.add('open');
+        scrim.classList.add('open');
+        wirePosterFallbacks();
+      }
+
+      function renderAll() {
+        renderStats();
+        renderMarkbar();
+        renderWall();
+        renderDrawer();
+      }
+
+      function openMovie(id) {
+        state.selectedId = id;
+        state.editing = false;
+        state.draft = null;
+        renderDrawer();
+      }
+
+      function closeDrawer() {
+        state.selectedId = null;
+        state.editing = false;
+        state.draft = null;
+        renderDrawer();
+      }
+
+      function startEdit() {
+        const movie = movieById(state.selectedId);
+        if (!movie) return;
+        state.draft = {
+          title: movie.title,
+          originalTitle: movie.originalTitle,
+          year: movie.year,
+          runtime: movie.runtime,
+          genres: [...movie.genres],
+          posterUrl: movie.posterUrl,
+          summary: movie.summary,
+          comment: movie.comment,
+          status: movie.status,
+          rating: movie.rating,
+          locked: movie.locked,
+        };
+        state.editing = true;
+        renderDrawer();
+      }
+
+      function numOrNull(raw) {
+        const value = String(raw).trim();
+        if (value === '') return null;
+        const parsed = Number(value);
+        return Number.isFinite(parsed) ? Math.round(parsed) : null;
+      }
+
+      function saveEdit() {
+        const movie = movieById(state.selectedId);
+        if (!movie) return;
+        const draft = state.draft;
+        const genres = $('#f-genres')
+          .value.split(/[、,，]/)
+          .map((item) => item.trim())
+          .filter(Boolean);
+        const next = {
+          title: $('#f-title').value.trim() || movie.title,
+          originalTitle: $('#f-original').value.trim(),
+          year: numOrNull($('#f-year').value),
+          runtime: numOrNull($('#f-runtime').value),
+          genres,
+          posterUrl: $('#f-poster').value.trim(),
+          summary: $('#f-summary').value.trim(),
+          comment: $('#f-comment').value.trim(),
+          status: draft.status,
+          rating: draft.rating,
+          locked: $('#f-locked').checked,
+        };
+        for (const [field, value] of Object.entries(next)) {
+          if (field === 'locked') continue;
+          movie[field] = value;
+          movie.sources[field] = { source: '手动', manual: true };
+        }
+        movie.locked = next.locked;
+        if (next.locked) movie.sources.locked = { source: '手动', manual: true };
+        else delete movie.sources.locked;
+        state.editing = false;
+        state.draft = null;
+        renderAll();
+        toast('已保存 · 修改字段已标记为「手动」');
+      }
+
+      function toggleMark(markId) {
+        const movie = movieById(state.selectedId);
+        if (!movie) return;
+        if (movie.marks.includes(markId)) {
+          movie.marks = movie.marks.filter((id) => id !== markId);
+        } else {
+          movie.marks = [...movie.marks, markId];
+        }
+        renderAll();
+      }
+
+      function renderMarkList() {
+        $('#markList').innerHTML = MARK_DEFS.map((mark) => {
+          const count = MOVIES.filter((movie) => movie.marks.includes(mark.id)).length;
+          return `<div class="mark-row">
+            <span class="swatch" style="background:${mark.color}"></span>
+            <span class="name">${escapeHtml(mark.name)}</span>
+            <span class="count">${count} 部</span>
+            <button type="button" class="del" data-delete-mark="${mark.id}">删除</button>
+          </div>`;
+        }).join('');
+      }
+
+      function openMarks() {
+        renderMarkList();
+        marksModal.classList.add('open');
+        setTimeout(() => $('#m-name').focus(), 30);
+      }
+
+      function closeMarks() {
+        marksModal.classList.remove('open');
+        $('#m-name').value = '';
+      }
+
+      function addMark() {
+        const input = $('#m-name');
+        const name = input.value.trim();
+        if (!name) {
+          toast('请输入标注名称');
+          return;
+        }
+        if (MARK_DEFS.some((mark) => mark.name === name)) {
+          toast('同名标注已存在');
+          return;
+        }
+        MARK_DEFS.push({
+          id: `mark-${Date.now()}`,
+          name,
+          color: $('#m-color').value,
+        });
+        input.value = '';
+        renderMarkList();
+        renderAll();
+        toast(`已创建标注「${name}」`);
+      }
+
+      function deleteMark(markId) {
+        const index = MARK_DEFS.findIndex((mark) => mark.id === markId);
+        if (index < 0) return;
+        const [removed] = MARK_DEFS.splice(index, 1);
+        MOVIES = MOVIES.map((movie) => ({
+          ...movie,
+          marks: movie.marks.filter((id) => id !== removed.id),
+        }));
+        if (state.mark === removed.id) state.mark = null;
+        renderMarkList();
+        renderAll();
+        toast(`已删除标注「${removed.name}」`);
+      }
+
+      function openAdd() {
+        $('#a-title').value = '';
+        $('#a-original').value = '';
+        $('#a-year').value = '';
+        $('#a-runtime').value = '';
+        $('#a-poster').value = '';
+        $('#a-summary').value = '';
+        $('#a-status').value = '0';
+        addModal.classList.add('open');
+        setTimeout(() => $('#a-title').focus(), 30);
+      }
+
+      function closeAdd() {
+        addModal.classList.remove('open');
+      }
+
+      function addMovie() {
+        const title = $('#a-title').value.trim();
+        if (!title) {
+          toast('片名不能为空');
+          return;
+        }
+        const year = numOrNull($('#a-year').value);
+        const runtime = numOrNull($('#a-runtime').value);
+        const status = Number($('#a-status').value);
+        const movie = {
+          id: `manual::${Date.now()}`,
+          providerId: `manual-${Date.now()}`,
+          title,
+          originalTitle: $('#a-original').value.trim(),
+          year,
+          runtime,
+          genres: [],
+          posterUrl: $('#a-poster').value.trim(),
+          summary: $('#a-summary').value.trim(),
+          status,
+          rating: 0,
+          comment: '',
+          marks: [],
+          locked: false,
+          links: [],
+          sources: {
+            title: { source: '手动', manual: true },
+            status: { source: '手动', manual: true },
+          },
+        };
+        MOVIES = [movie, ...MOVIES];
+        closeAdd();
+        state.selectedId = movie.id;
+        state.editing = false;
+        renderAll();
+        toast(`已加入「${title}」`);
+      }
+
+      function toast(message) {
+        const node = $('#toast');
+        node.textContent = message;
+        node.classList.add('show');
+        clearTimeout(toast.timer);
+        toast.timer = setTimeout(() => node.classList.remove('show'), 2400);
+      }
+
+      function applyTheme() {
+        document.documentElement.dataset.theme = state.theme;
+        $('#themeLabel').textContent = state.theme === 'dark' ? '浅色' : '深色';
+        localStorage.setItem('umm:web-theme', state.theme);
+      }
+
+      wall.addEventListener('click', (event) => {
+        const card = event.target.closest('[data-movie-id]');
+        if (card) openMovie(card.dataset.movieId);
+        if (event.target.closest('#resetFilters')) {
+          state.query = '';
+          state.status = 'all';
+          state.mark = null;
+          $('#searchInput').value = '';
+          syncStatusSeg();
+          renderMarkbar();
+          renderWall();
+        }
+      });
+
+      markbar.addEventListener('click', (event) => {
+        const button = event.target.closest('[data-mark-filter]');
+        if (!button) return;
+        const value = button.dataset.markFilter;
+        state.mark = value === '' || state.mark === value ? null : value;
+        renderMarkbar();
+        renderWall();
+      });
+
+      $('#statusSeg').addEventListener('click', (event) => {
+        const button = event.target.closest('[data-status]');
+        if (!button) return;
+        state.status = button.dataset.status;
+        syncStatusSeg();
+        renderWall();
+      });
+
+      function syncStatusSeg() {
+        $('#statusSeg')
+          .querySelectorAll('[data-status]')
+          .forEach((button) =>
+            button.setAttribute('aria-pressed', String(button.dataset.status === state.status)),
+          );
+      }
+
+      $('#searchInput').addEventListener('input', (event) => {
+        state.query = event.target.value;
+        renderWall();
+      });
+
+      $('#sortSelect').addEventListener('change', (event) => {
+        state.sort = event.target.value;
+        renderWall();
+      });
+
+      scrim.addEventListener('click', closeDrawer);
+
+      drawer.addEventListener('click', (event) => {
+        const action = event.target.closest('[data-action]')?.dataset.action;
+        if (action === 'close') closeDrawer();
+        else if (action === 'edit') startEdit();
+        else if (action === 'cancel') {
+          state.editing = false;
+          state.draft = null;
+          renderDrawer();
+        } else if (action === 'save') saveEdit();
+        else if (action === 'toggle-mark') toggleMark(event.target.closest('[data-mark]').dataset.mark);
+        else if (action === 'manage-marks') openMarks();
+        else if (action === 'set-status') {
+          state.draft.status = Number(event.target.closest('[data-value]').dataset.value);
+          renderDrawer();
+        } else if (action === 'set-rating') {
+          const value = Number(event.target.closest('[data-value]').dataset.value);
+          state.draft.rating = state.draft.rating === value ? 0 : value;
+          renderDrawer();
+        }
+      });
+
+      $('#themeBtn').addEventListener('click', () => {
+        state.theme = state.theme === 'dark' ? 'light' : 'dark';
+        applyTheme();
+      });
+
+      $('#addBtn').addEventListener('click', openAdd);
+      $('#addCancel').addEventListener('click', closeAdd);
+      $('#addSave').addEventListener('click', addMovie);
+      addModal.addEventListener('click', (event) => {
+        if (event.target === addModal) closeAdd();
+      });
+
+      $('#manageMarksBtn').addEventListener('click', openMarks);
+      $('#marksClose').addEventListener('click', closeMarks);
+      $('#markAdd').addEventListener('click', addMark);
+      marksModal.addEventListener('click', (event) => {
+        if (event.target === marksModal) closeMarks();
+      });
+      $('#markList').addEventListener('click', (event) => {
+        const id = event.target.closest('[data-delete-mark]')?.dataset.deleteMark;
+        if (id) deleteMark(id);
+      });
+
+      document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+        if (marksModal.classList.contains('open')) closeMarks();
+        else if (addModal.classList.contains('open')) closeAdd();
+        else if (state.selectedId) closeDrawer();
+      });
+
+      applyTheme();
+      renderAll();
+    </script>
+  </body>
+</html>
