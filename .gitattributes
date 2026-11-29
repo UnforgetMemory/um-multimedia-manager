@@ -1,0 +1,36 @@
+# 行尾统一为 LF（ADR-026 D8：oxfmt 的 endOfLine = lf）。
+#
+# 为什么必须有这个文件：仓库此前没有 `.gitattributes`，而 Windows 开发机的
+# `core.autocrlf=true` 会把签出的文本文件全部转成 CRLF —— 于是 `npm run format:check`
+# 在本地对**几百个从未改动的文件**报错，只在 Linux CI 通过。
+#
+# 后果不是「多跑一次格式化」，而是**门禁疲劳**：一个本地永远红的门禁会被当成噪声
+# 忽略，真正的格式违规（和新引入的 CRLF）就混在假红里溜过去。实测该状态让
+# `format:check` 报 871 个文件，其中包含本轮完全没触碰的 `packages/domain/src/record/status.ts`。
+#
+# 注意：本文件只影响**今后**的签出与 `git add`。既有工作区要一次性归一，可在
+# 干净的仓库上执行 `git add --renormalize .`（会体现为行尾变更，需单独提交）。
+# 不在此处用 `* -text` 之类的粗暴写法：二进制资源（图片/字体/zip）必须保持原样，
+# 交由 `text=auto` 的二进制检测处理。
+* text=auto eol=lf
+
+# 明确标记为二进制的资产类型（双重保险：防止未来有人把 text 规则写宽）
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.webp binary
+*.ico binary
+*.woff binary
+*.woff2 binary
+*.ttf binary
+*.otf binary
+*.zip binary
+*.sqlite binary
+*.sqlite3 binary
+*.db binary
+
+# Windows 脚本保持 CRLF（cmd/PowerShell 对 LF 的兼容性历史上不稳）
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf

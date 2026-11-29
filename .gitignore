@@ -34,7 +34,9 @@ lerna-debug.log*
 dist/
 dist-ssr/
 build/
-extension/
+# 注意：必须带前导 '/'（根锚定）——W3 搬迁后裸 'extension/' 会命中 apps/extension/，
+# 导致新文件对 git/oxlint 全部隐身（2026-10-09 P5-2 波次实测：check-ignore 与 oxlint 都吞掉整棵树）。
+/extension/
 releases/
 *.local
 
@@ -48,10 +50,11 @@ releases/
 *.tsbuildinfo
 
 # ----- Test artifacts (tests/ source files ARE tracked) -----
-/playwright-report/
-/test-results/
-/coverage/
-/.playwright/
+# 注意：不带前导 '/'，因 W3 后产物落在 apps/extension/（playwright 以其为 cwd）
+playwright-report/
+test-results/
+coverage/
+.playwright/
 playwright/.cache/
 
 # ----- Editor directories and files -----
@@ -242,3 +245,8 @@ dist-dev/
 
 tmp-fixture/
 tmp-probe/
+
+# ----- Local server runtime DB (npm run server / seed:demo) -----
+apps/server/*.sqlite
+apps/server/*.sqlite-shm
+apps/server/*.sqlite-wal

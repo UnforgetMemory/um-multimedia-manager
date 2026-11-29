@@ -1,3 +1,5 @@
 # Self-contained ignore for .um.agents — memory stays local, constraints get tracked
 memory/
 *.local.md
+# 波次临时暂存目录（格式化/迁移脚本的 staging）
+fmt-*/
