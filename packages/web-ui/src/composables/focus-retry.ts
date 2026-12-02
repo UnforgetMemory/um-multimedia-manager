@@ -18,6 +18,15 @@ export interface FocusRetryOptions {
   panel: () => HTMLElement | null;
   /** 是否仍应继续重试（浮层仍打开 / 组件仍挂载）。 */
   stillActive: () => boolean;
+  /**
+   * 本轮是否**需要**落焦点（默认为「总是需要」）。
+   *
+   * 用于「焦点兜底」场景：目标不是「把焦点放到面板」，而是「焦点丢失时把它捞回面板」。
+   * 返回 false 时**本轮不动作但继续等待**——焦点可能在这一帧之后才丢（删除行触发的
+   * 重渲染把焦点节点移除，就是我方要兜的那一类）；窗口内一旦真丢了就立刻捞回。
+   * 也就是说 false 既不抢焦点，也不提前终结窗口。
+   */
+  shouldFocus?: () => boolean;
   /** 真正落焦点的动作（默认取首焦点策略）。 */
   focus: (el: HTMLElement) => void;
   /** 最大重试次数（默认 5，约 80ms）。 */
@@ -58,10 +67,15 @@ export function createFocusRetry(options: FocusRetryOptions): FocusRetry {
     timer = undefined;
     // 关闭/卸载后绝不再抢焦点：这是「Esc 关闭后焦点被拽回」的直接护栏。
     if (!options.stillActive()) return;
-    const el = options.panel();
-    if (el !== null) {
-      options.focus(el);
-      return;
+    // 兜底场景：焦点仍然正常时本轮不动作（不抢用户刚点的位置），但**继续等**——
+    // 焦点可能在后续帧才丢（渲染移除焦点节点）。窗口用尽仍正常就自然结束。
+    const needed = options.shouldFocus === undefined || options.shouldFocus();
+    if (needed) {
+      const el = options.panel();
+      if (el !== null) {
+        options.focus(el);
+        return;
+      }
     }
     if (attempt >= maxAttempts) return;
     attempt += 1;

@@ -313,7 +313,7 @@ onBeforeUnmount(() => {
 });
 
 const triggerClass = computed(() => [
-  'flex w-full cursor-pointer items-center justify-between gap-2 border bg-surface pl-3 text-left text-[13px] text-ink [font-family:inherit]',
+  'flex w-full cursor-pointer items-center justify-between gap-2 border bg-surface pl-3 text-left text-ui-body-sm text-ink [font-family:inherit]',
   'transition-[border-color,background-color,box-shadow,color] duration-[var(--ui-dur-fast)] ease-[var(--ui-ease-standard)]',
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
   'h-[var(--ui-control-md)]',
@@ -395,7 +395,7 @@ function optionClass(option: SelectOption, index: number): string {
             role="option"
             :aria-selected="option.value === model ? 'true' : 'false'"
             :aria-disabled="option.disabled || undefined"
-            class="flex min-h-9 cursor-pointer items-center justify-between gap-2 rounded-[10px] px-3 py-1.5 text-[13px] transition-[background-color,color] duration-[var(--ui-dur-fast)]"
+            class="flex min-h-9 cursor-pointer items-center justify-between gap-2 rounded-[10px] px-3 py-1.5 text-ui-body-sm transition-[background-color,color] duration-[var(--ui-dur-fast)]"
             :class="optionClass(option, index)"
             @mousemove="index !== activeIndex && setActive(index)"
             @click="choose(index)"
@@ -403,7 +403,7 @@ function optionClass(option: SelectOption, index: number): string {
             <span class="truncate">{{ option.label }}</span>
             <UiIcon v-if="option.value === model" class="text-brand" name="check" :size="16" />
           </div>
-          <div v-if="options.length === 0" class="px-2.5 py-2 text-center text-xs text-muted">
+          <div v-if="options.length === 0" class="px-2.5 py-2 text-center text-ui-small text-muted">
             {{ emptyText }}
           </div>
         </div>

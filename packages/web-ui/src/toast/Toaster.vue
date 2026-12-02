@@ -37,7 +37,9 @@ watch(
 
 // 浮层打开期间 toast 被暂停（常驻），此时**本体不拦截指针**：
 // 否则底部居中的提示会盖住抽屉/对话框底部的操作键（实测「保存」被 toast 挡住无法点击）；
-// 行动/关闭按钮单独 pointer-events-auto，仍可撤销/关闭。
+// 行动/关闭按钮单独 pointer-events-auto，仍可撤销/重试/关闭（e2e 明确在对话框打开时点它们）。
+// 高度用 .ui-toast-item 的 1.25 行高压回 token 化前的基线：1.5 行高会让三条堆叠上移、
+// 重新压住抽屉底栏（media-kinds 实测）。
 const overlayOpen = computed(() => overlayDepth.value > 0);
 
 const TONE_CLASS: Record<string, string> = {
@@ -94,7 +96,7 @@ const TONE_ICON: Record<string, IconName> = {
       v-for="toast in toasts"
       :key="toast.id"
       data-toast-item
-      class="flex w-full max-w-md min-w-0 items-center gap-3 rounded-[var(--ui-radius-popover)] border px-3.5 py-2.5 text-[13px] shadow-popover"
+      class="ui-toast-item flex w-full max-w-md min-w-0 items-center gap-3 rounded-[var(--ui-radius-popover)] border px-3.5 py-2.5 text-ui-body-sm shadow-popover"
       :class="[TONE_CLASS[toast.tone], overlayOpen ? 'pointer-events-none' : 'pointer-events-auto']"
       :role="toast.tone === 'warn' || toast.tone === 'error' ? 'alert' : 'status'"
       :aria-live="toast.tone === 'warn' || toast.tone === 'error' ? 'assertive' : 'polite'"
@@ -103,7 +105,7 @@ const TONE_ICON: Record<string, IconName> = {
       <UiIcon :name="TONE_ICON[toast.tone] ?? 'info'" :size="14" />
       <span class="min-w-0 flex-1 leading-relaxed [overflow-wrap:anywhere]">
         <strong v-if="toast.title" class="block font-semibold">{{ toast.title }}</strong>
-        <span v-if="toast.message" :class="toast.title ? 'block text-[12px] opacity-90' : ''">{{
+        <span v-if="toast.message" :class="toast.title ? 'block text-ui-small opacity-90' : ''">{{
           toast.message
         }}</span>
       </span>
@@ -111,7 +113,7 @@ const TONE_ICON: Record<string, IconName> = {
         v-if="toast.actionLabel"
         type="button"
         data-toast-action
-        class="pointer-events-auto shrink-0 cursor-pointer rounded-md border border-line bg-transparent px-2 py-0.5 text-[12px] font-semibold whitespace-nowrap text-current transition-[background-color] duration-[var(--ui-dur-fast)] ease-[var(--ui-ease-standard)] [font-family:inherit] hover:bg-ink/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+        class="pointer-events-auto shrink-0 cursor-pointer rounded-md border border-line bg-transparent px-2 py-0.5 text-ui-small font-semibold whitespace-nowrap text-current transition-[background-color] duration-[var(--ui-dur-fast)] ease-[var(--ui-ease-standard)] [font-family:inherit] hover:bg-ink/10 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
         @click="runAction(toast)"
       >
         {{ toast.actionLabel }}

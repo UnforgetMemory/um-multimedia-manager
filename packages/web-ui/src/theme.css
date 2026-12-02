@@ -96,7 +96,7 @@
    */
   --ui-brand-solid: #0066cc; /* + white 5.57:1 */
   --ui-brand-solid-hover: #0057ad; /* hover 更深：白字 7.08:1 */
-  --ui-brand-solid-ink: #ffffff;
+  --ui-brand-solid-ink: #ffffff; /* 白墨：对 solid 面 5.57:1，两套主题同值 */
   --ui-brand-soft: #e9f2ff; /* 浅蓝底：brand 文字 5.14:1 */
   /* 主操作交互面：hover 加深（对比度只升不降）、顶部高光、按压回弹 */
   --ui-brand-hover: #004f9e;
@@ -131,6 +131,12 @@
   --ui-radius-control: 10px;
   --ui-radius-popover: 12px;
   --ui-radius-panel: 16px;
+  /*
+   * 应用壳（Options / Popup / Web 页面）的内容最大宽度，与下面的密度阶梯同源。
+   * 引入前这四个值是 Tailwind 任意值直接写在模板里的（`max-w-[1920px] 6xl:max-w-[2240px] …`）：
+   * 同一个「壳宽」在 main 与 footer 各写一遍、跨 4 档共 8 处，改一次要动 8 个地方。
+   */
+  --ui-shell-max: 1920px;
 
   /* 叠层刻度（跨组件唯一权威）：sticky < 抽屉 < 对话框 < 轻提示 < 下拉面板 < 跳转链接 */
   --ui-z-sticky: 30;
@@ -156,6 +162,8 @@
   --ui-shadow-popover: 0 2px 4px rgb(0 0 0 / 7%), 0 16px 40px -12px rgb(0 0 0 / 30%);
   --ui-shadow-overlay: 0 2px 6px rgb(0 0 0 / 9%), 0 32px 80px -24px rgb(0 0 0 / 42%);
   --ui-shadow-panel: -24px 0 80px -40px rgb(0 0 0 / 42%);
+  /* 底部浮动操作栏的**向上**投影（磨砂底栏与内容之间的一层分离，几何与 panel 的左侧投影不同）。 */
+  --ui-shadow-bar-up: 0 -10px 28px -22px rgb(0 0 0 / 50%);
 
   /* 原语内部的状态阴影（主题无关；此前散落成字面量，统一收口） */
   --ui-shadow-press: inset 0 2px 5px rgb(0 0 0 / 22%);
@@ -234,6 +242,7 @@
  */
 @media (min-width: 1920px) {
   :root {
+    --ui-shell-max: 2240px;
     --ui-font-size-display: 28px;
     --ui-font-size-title-lg: 24px;
     --ui-font-size-title: 18px;
@@ -250,6 +259,7 @@
 
 @media (min-width: 2560px) {
   :root {
+    --ui-shell-max: 2560px;
     --ui-font-size-display: 32px;
     --ui-font-size-title-lg: 28px;
     --ui-font-size-title: 20px;
@@ -266,6 +276,7 @@
 
 @media (min-width: 3200px) {
   :root {
+    --ui-shell-max: 2880px;
     --ui-font-size-display: 36px;
     --ui-font-size-title-lg: 32px;
     --ui-font-size-title: 24px;
@@ -300,7 +311,6 @@
   /* 实底对：深一档蓝承载白字（#0a84ff 白字仅 3.65，不能做实底） */
   --ui-brand-solid: #0a6fdb; /* + white 4.87:1 */
   --ui-brand-solid-hover: #0060c7; /* + white 6.00:1 */
-  --ui-brand-solid-ink: #ffffff;
   --ui-brand-soft: #0b2540;
   --ui-brand-hover: #6fb4ff;
   --ui-brand-sheen: rgb(255 255 255 / 24%);
@@ -322,6 +332,7 @@
   --ui-shadow-popover: 0 2px 6px rgb(0 0 0 / 60%), 0 18px 44px -14px rgb(0 0 0 / 85%);
   --ui-shadow-overlay: 0 2px 8px rgb(0 0 0 / 60%), 0 36px 90px -28px rgb(0 0 0 / 90%);
   --ui-shadow-panel: -24px 0 90px -40px rgb(0 0 0 / 80%);
+  --ui-shadow-bar-up: 0 -10px 30px -20px rgb(0 0 0 / 72%);
 
   --ui-st-none: #98989d; /* 对 surface 5.93:1 */
   --ui-st-wish: #bf8be0;
@@ -392,6 +403,7 @@
   --shadow-popover: var(--ui-shadow-popover);
   --shadow-overlay: var(--ui-shadow-overlay);
   --shadow-panel: var(--ui-shadow-panel);
+  --shadow-bar-up: var(--ui-shadow-bar-up);
   --shadow-press: var(--ui-shadow-press);
   --shadow-press-soft: var(--ui-shadow-press-soft);
   --shadow-badge: var(--ui-shadow-badge);

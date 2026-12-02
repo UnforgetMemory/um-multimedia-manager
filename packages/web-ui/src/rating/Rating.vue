@@ -114,7 +114,9 @@ const rootClass = computed(() => [
 
 const starClass = computed(() => [
   'border-0 bg-transparent p-0 leading-none [font-family:inherit] transition-[color,transform,scale] duration-[var(--ui-dur-fast)] ease-[var(--ui-ease-standard)] hover:scale-110 active:scale-95 focus:outline-none motion-reduce:hover:scale-100 motion-reduce:active:scale-100',
-  props.size === 'sm' ? 'text-[15px]' : 'text-[17px]',
+  // 星形字形也走角色刻度（ADR-048）：字面量 15/17px 不在 iOS 刻度上，而且会在 1080p+
+  // 停止缩放——大屏正文 20px 时星星还是 17px，视觉上会“缩水”。
+  props.size === 'sm' ? 'text-ui-body' : 'text-ui-title',
 ]);
 </script>
 
@@ -150,7 +152,7 @@ const starClass = computed(() => [
         {{ n <= activeValue ? '★' : '☆' }}
       </span>
     </span>
-    <span v-if="showValue" class="text-[13px] text-muted tabular-nums">
+    <span v-if="showValue" class="text-ui-body-sm text-muted tabular-nums">
       {{ valueText || `${current} / ${maxValue}` }}
     </span>
   </div>

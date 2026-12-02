@@ -72,8 +72,8 @@ function dataAttrs(value: string): Record<string, string> {
 }
 
 const SIZE: Record<'sm' | 'md', string> = {
-  sm: 'h-6 px-3 text-xs',
-  md: 'h-7 px-3.5 text-[13px]',
+  sm: 'h-6 px-3 text-ui-small',
+  md: 'h-7 px-3.5 text-ui-body-sm',
 };
 
 const rootClass = computed(() => [

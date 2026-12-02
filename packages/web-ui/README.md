@@ -36,7 +36,7 @@ import type {
   `component-styles.css`（CSS-only / Shadow DOM 消费方不经过 SFC 编译，SFC 内联样式会丢失）；
 - 主题：`:root[data-theme='dark']` 切换，不使用系统 `prefers-color-scheme` 作为组件判据。
 - 消费方：`apps/web`（管理界面）与扩展 popup/options（经
-  `apps/extension/src/libraries/styles/webui.css`）共用同一套令牌；SPA 的遗留 shadcn 语义别名
+  `apps/extension/src/libraries/styles/webui-bridge.css`）共用同一套令牌；SPA 的遗留 shadcn 语义别名
   （`--background/--primary/--border/…`）也指向这里（ADR-033 D9），因此两端的按钮、卡片、输入
   与焦点样式是同一套 iOS 语言。
 
@@ -92,13 +92,12 @@ import type {
 字体族：`--font-display` 与 `--font-body` 均为 `system-ui / -apple-system / SF Pro /
 Segoe UI / PingFang SC` 栈（Apple 平台上即 SF Pro），展示字不再使用衬线体。
 
-**禁止**（页面与业务组件）：旧 clamp `--umm-font-*` 语义类（仅页面级浮层保留）、刻度外字号、
-任意 `text-[Npx]`、`font-medium/light/extrabold`（不在刻度）、内联 `fontSize`。
+**禁止（页面与业务组件）**：旧 clamp `--umm-font-*` 语义类（仅页面级浮层保留）、原始
+`text-xs/sm/base/lg`、刻度外字号、任意 `text-[Npx]`、`font-medium/light/extrabold`（不在刻度）、内联 `fontSize`。
 **原语内部的例外**：按钮 / 表格行 / 徽标等被探针钉死几何的控件，可使用刻度内的显式 px
 （`text-xs`=12 / `text-[13px]` / `text-[11px]`，与 `text-ui-small` / `text-ui-body-sm` /
-`text-ui-caption` 同字号）以保持原有紧凑行高；页面侧一律用 `text-ui-*` 角色类。
-**禁止**：旧 clamp `--umm-font-*` 语义类（仅页面级浮层保留）、原始 `text-xs/sm/base/lg`、
-任意 `text-[Npx]`、`font-medium/light/extrabold`（不在刻度）、内联 `fontSize`。
+`text-ui-caption` 同字号）以保持原有紧凑行高；页面侧一律用 `text-ui-*` 角色类，
+且角色类上不再叠加固定 `leading-*`（ADR-095）。
 守卫：扩展 SPA = `typography-contract.spec.ts`（静态）+ `x128-typography-scale.spec.ts`（运行时）；
 web 电影面 = `web-ui-typography.spec.ts`（运行时）。
 
@@ -273,27 +272,34 @@ SegmentedControl / Table 共用「挂载首测 + ResizeObserver + 字体就绪�
 - **动效令牌化**：`web-ui-invariants` 采样页面全部「真的在过渡」的元素，断言 `transition-duration`
   只取 `--ui-dur-fast|base|slow` 且无 `transition-all`（初始值 `all` + 0s 不算）。本轮据此发现并修掉
   应用侧三处手写 `.15s/.18s ease`。
-- **原语探针**（`apps/web/tests/probes/`，`npm run web:probes` 一键跑 22 个探针、**1070 条断言**）：
+- **原语探针**（`apps/web/tests/probes/`，`npm run web:probes` 一键跑 28 个探针、**1085 条断言**；
+  画廊实验台与结果收集在 `probes/helpers/{lab,report}.mjs`，ADR-067）：
 
   | 探针                       | 断言 | 覆盖                                                                                                                                                             |
   | -------------------------- | ---- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-  | `ui-states.mjs`            | 222  | UA 默认样式、焦点环、hover·active·disabled·loading·invalid 矩阵、文本对比度（light+dark）                                                                        |
+  | `ui-states.mjs`            | 119  | UA 默认样式、focus-visible 环、hover·active·disabled·loading·invalid 矩阵、画廊 UiKbd 尺寸/等宽/边框（light+dark）                                               |
+  | `ui-contrast-text.mjs`     | 3    | 探针与画廊全部文本节点的 WCAG 对比度（正文 4.5 / 大字 3.0，light+dark）                                                                                          |
+  | `ui-overlay-toast.mjs`     | 102  | Dialog/Drawer 内部焦点环与焦点陷阱、Toaster 关闭钮、Checkbox/Skeleton/Nav/Table 新原语                                                                           |
+  | `ui-exports-sync.mjs`      | 5    | **静态**（不启浏览器）：index.ts 导出数=32、README 计数与 API 表行、画廊演示覆盖、README 公开类型                                                                |
   | `ui-checkbox-skeleton.mjs` | 54   | 复选框三态 + Space 原生语义 + 骨架动效                                                                                                                           |
   | `ui-switch.mjs`            | 20   | 开关：role=switch/aria-checked、鼠标+Space 切换、禁用不响应、md 44×24 / sm 36×20、on=brand/off 区分、滑块 surface+位移、胶囊圆角、dark 翻转、0 console/page 错误 |
 
 | `ui-table.mjs` | 61 | 表头语义、行表头、roving tabindex、**数值列右对齐 `tabular-nums`**、**横向溢出滚动区（tabindex=0/region/名称/渐隐提示）**、几何 |
 | `ui-tabs.mjs` | 46 | tablist/tab/tabpanel 语义、roving、**auto+manual 两种激活**、指示器几何、焦点环、dark |
 | `ui-pagination.mjs` | 60 | 上/下页、**首页/尾页 + 第 X/Y 页**、**跳至页码（夹取/非数字/键盘）**、边界禁用、状态播报 |
-| `ui-overlay.mjs` | 71 | Dialog/Drawer/**ConfirmDialog**：role·aria-modal、标题·description 接线、遮罩/Escape 关闭、**焦点陷阱**、确认/取消接线（Escape=取消、取消键在前且首次 Tab 落到取消、loading 双禁用）、背景 inert + 滚动锁、焦点归还、**叠加时 Escape 只关栈顶**、限高 100dvh-24、**beforeClose 闸门**、**嵌套默认关闭浮层不偷滚动锁** |
+| `ui-overlay.mjs` | 53 | Dialog/Drawer 语义与背景 inert、滚动锁、焦点陷阱、Escape/遮罩关闭与焦点归还、右对齐、叠加栈（只关栈顶）、dark、beforeClose 闸门 |
+| `ui-overlay-nested.mjs` | 20 | 嵌套「默认关闭」浮层不偷滚动锁；UiConfirmDialog 语义/按钮顺序/确认取消/Escape/loading 闸门与忙碌播报 |
 | `ui-input.mjs` | 72 | Input/Textarea：壳与原生 UA 清理、box/pill 外形、hover 描边、**focus-within 壳环**、invalid→danger 令牌、**keydown/enter/blur 转发、原生属性与选区 API** |
 | `ui-nav.mjs` | 35 | 胶囊导航三态、roving tabindex、键盘 |
 | `ui-select.mjs` | 38 | combobox/listbox/option 语义、`aria-activedescendant`、键盘、**type-ahead**、teleport、外部点击、禁用、形状、**chevron/对勾图标存在**、选中行双指示 |
 | `ui-sidenav.mjs` | 33 | nav/ul/li 语义、唯一 `aria-current`、计数徽标、UA 清理、每项 Tab 可达、hover/选中态、空态、dark |
 | `ui-field.mjs` | 28 | label-for 接线、hint/error → aria-describedby·aria-invalid、error 覆盖 hint、卸载摘除 |
-| `ui-toast.mjs` | 52 | 同屏上限 5、**容器不套 aria-live**（防嵌套双播）、tone→polite·assertive、悬停暂停、关闭钮、几何、dark |
+| `ui-toast.mjs` | 29 | 同屏上限（顶掉最旧）、容器不套 aria-live、每条 role/aria-live 与 tone 对应、几何与文案、悬停暂停、关闭钮、深色与强制色 |
+| `ui-toast-actions.mjs` | 25 | 行动按钮（撤销）、同帧双击只执行一次、sticky 免淘汰、暂停/恢复的引用计数与剩余时间、浮层深度联动、堆叠与 320px 窄屏几何 |
 | `ui-cleanup.mjs` | 28 | 生命周期清理：Dialog 开关 ×5 / Select 开关 ×5 / **展开时卸载** / toast 推3关3 之后，`window`/`document` 监听器总账回到基线（防泄漏叠加） |
-| `ui-surfaces.mjs` | 72 | Alert 四 tone + **形状标记（✕⚠ℹ✓）** + **播报礼貌度**、Badge、Chip、EmptyState、SegmentedControl、Disclosure、Card、Separator |
-| `ui-rating.mjs` | 38 | slider 语义、step、键盘、对比度 |
+| `ui-surfaces.mjs` | 16 | UiDisclosure 键盘/ARIA/折叠与过渡、UiCard 组合结构与类契约、UiSeparator 方向与装饰/语义模式、UiButton defineExpose({ focus }) |
+| `ui-surfaces-feedback.mjs` | 58 | UiAlert 四 tone 与 role、UiBadge 品牌/中性 + 圆点、UiChip aria-pressed/count/禁用、UiEmptyState 结构 + action 插槽、UiSegmentedControl 语义与指示器几何、dark 下配色可读 |
+| `ui-rating.mjs` | 40 | slider 语义、step、键盘、对比度、**星形字号 == 角色令牌**（title/body，密度档自动跟随） |
 | `ui-icon-button.mjs` | 27 | 方形几何 30/36、aria-label/title、ghost/secondary 配色、hover/active、焦点环、disabled、dark |
 | `ui-tooltip.mjs` | 25 | hover/focus 显示、Escape 关闭且焦点不动、可移入气泡、上下翻转/水平夹取、token 颜色/圆角/字号、aria-describedby 两态、dark、0 错误 |
 | `ui-icon.mjs` | 19 | 唯一 SVG 本体：24 viewBox、尺寸刻度渲染值、描边 2/1.6、currentColor、aria-hidden/focusable、10 图标形状数、深浅主题颜色跟随 |

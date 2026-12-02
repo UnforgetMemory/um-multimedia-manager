@@ -35,6 +35,7 @@
 | 清理守卫                        | `npm run web:probes`（`ui-cleanup.mjs`）                                                                                                                                                    | 22                        | 反复开关浮层/下拉 + 展开时卸载 + toast 推关后，`window`/`document` 监听器不得累积（bite：去掉 unbind → 6 条断言精确报出泄漏数）                                                                                                                                                                                                                                                                                                             |
 | 模板静态一致性                  | `npm run test:unit`（`template-consistency.spec.ts`）                                                                                                                                       | 11                        | 组件导入 / CSS 类 / 监听事件 / 字号-行高-字距-圆角-间距-动效-字体族刻度 / 原语任意值 / 原语库无中文文案                                                                                                                                                                                                                                                                                                                                     |
 | 仓库不变量守卫                  | `npm run test:unit`（`repo-invariants.spec.ts`）                                                                                                                                            | 5                         | 探针计数四处一致；CI 脚本存在 + 关键门禁齐全 + 扩展 e2e 冒烟在；e2e 规格 ↔ QUALITY 双向登记；禁止 `.only`（`.skip` 白名单）；Node 三源一致；扩展版本双源一致 + 运行时基线（Chrome 119）                                                                                                                                                                                                                                                     |
+| 内容脚本体积棘轮                | `npm run bundle:check`（需先 `npm run build`）                                                                                                                                              | 8 个入口                  | 基线只可下调；`douban-main` 736.8 KiB（基线 740 KiB） 在册（ADR-084），超基线即失败                                                                                                                                                                                                                                                                                                                                                         |
 | 焦点归还守卫                    | `npm run web:e2e`（`web-movies.spec.ts` 焦点管理用例）                                                                                                                                      | 1                         | 进编辑聚焦首个字段；保存/取消后焦点回到「编辑」按钮（**不得落 body**）；`UiButton.focus()` 由探针覆盖                                                                                                                                                                                                                                                                                                                                       |
 | 键盘可操作性                    | `npm run web:e2e`（`web-movies-keyboard.spec.ts`）                                                                                                                                          | 1                         | 纯键盘完成行内改名：Enter 打开对话框 → Tab 到「重命名」→ Enter 激活 → 输入 → Enter 保存 → Tab 到「关闭」→ Enter，全程焦点不丢、关闭后回到触发按钮                                                                                                                                                                                                                                                                                           |
 | IDREF 完整性                    | `npm run web:e2e`（`web-ui-idrefs.spec.ts`）                                                                                                                                                | 1                         | 五个界面状态下 DOM id 唯一、`aria-labelledby/describedby/controls/owns` 与 `<label for>` 引用全部可解析（axe 抓不全、静态看不由的接线错误）                                                                                                                                                                                                                                                                                                 |
@@ -42,6 +43,10 @@
 | HTTP 安全响应头                 | `npm run test:unit`（`server-api.spec.ts`）                                                                                                                                                 | 3                         | API 与静态托管同口径：`x-content-type-options: nosniff`、`referrer-policy: no-referrer`、`x-frame-options: DENY`                                                                                                                                                                                                                                                                                                                            |
 | 标注颜色格式                    | `npm run test:unit`（domain + contracts）                                                                                                                                                   | 2                         | mark `color` 只收 hex（`#rgb`/`#rrggbb`，域 MarkDef 与 HTTP 契约同口径）：任意文本会让 CSS `color-mix` 静默失效（选中态样式消失）                                                                                                                                                                                                                                                                                                           |
 | 可访问性树语义                  | `npm run web:e2e`（`web-form-validation.spec.ts`）                                                                                                                                          | 1                         | 直接读 CDP AX 树：对话框 name/description、必填 textbox `required=true`、错误时 `invalid=true` + `description=错误文案`、焦点在首个无效字段；修正后 invalid/描述撤销而 required 保留                                                                                                                                                                                                                                                        |
+| 密度阶梯（运行时）              | `npm run test:e2e`（`x136-options-density-ladder.spec.ts`：三档壳宽/正文计算值 + 320 窄屏哨兵）                                                                                             |
+| 密度阶梯（注入层）              | `npm run test:e2e`（`x137-douban-overlay-density.spec.ts`：`--umm-page-scale` 三档 + 容器 computed 宽度 1200/1356/1680）                                                                    |
+| 注入层 CSS 就绪延迟             | `npm run test:e2e`（`x138-douban-overlay-css-timing.spec.ts`：8 个 chunk 交付窗口 ≤100ms + 样式注入 ≤2.5s，实测 2–3ms）                                                                     |
+| 密度阶梯（Web 壳宽）            | `npm run web:e2e`（`web-shell-density.spec.ts`：记录视图 `--shell-max` 三档、电影视图 `--mv-shell-max` 三档 + 4K 容器宽）                                                                   |
 | 错误态无障碍                    | `npm run web:e2e`（`web-ui-axe.spec.ts`）                                                                                                                                                   | 5                         | 创建字段错误 / 抽屉数字字段错误 / 标注空名内联错误，**浅色与深色各扫**：无 serious·critical（验证 role=alert、aria-invalid、错误文案对比度、label 接线的可访问性）                                                                                                                                                                                                                                                                          |
 | 打包体积预算                    | `npm run web:e2e`（`web-ui-invariants.spec.ts`）                                                                                                                                            | 1                         | 首屏 JS ≤340KB / CSS ≤90KB（未压缩，2026-10 基线 267/59KB）：拦「无意引入重依赖 / 重复打包」这类构建期回归                                                                                                                                                                                                                                                                                                                                  |
 | 三语布局                        | `npm run web:e2e`（`web-ui-locales-layout.spec.ts`）                                                                                                                                        | 2                         | 三语 × 1440/390 整页与顶栏/工具栏/hero 不越界、行内文字不被裁切；英文控件无中文泄漏（分页 First/Last 双向）；**窄屏表格必须横向可滚动（内容可达不裁切）、分页不越视口**                                                                                                                                                                                                                                                                     |
@@ -82,6 +87,7 @@
 | 编辑后筛选一致                  | `npm run web:e2e`（`web-filter-consistency.spec.ts`）                                                                                                                                       | 1                         | 编辑致条目不再满足当前筛选（如取消最后一个匹配标注）时必须从墙上移除——曾只原地替换导致卡片挂着、计数虚高；且详情抽屉不得因此消失（detached 兜住）                                                                                                                                                                                                                                                                                           |
 | 坏海报兜底                      | `npm run web:e2e`（`web-broken-posters.spec.ts`）                                                                                                                                           | 3                         | 海报 URL 失效必须回落文字/占位——此前 TV 季/特别篇/分集海报与详情大海报无 `@error` 处理，用户看到浏览器的破损图标（无文案、无类型提示）                                                                                                                                                                                                                                                                                                      |
 | 剧集状态一致性                  | `npm run web:e2e`（`web-tv-sync.spec.ts`）                                                                                                                                                  | 7                         | 显式季状态与逐集明细冲突：季看过但集未全看 → 反向提示 + 一键同步全部集；删除一季后展开/翻页状态按季号跟随而非索引（含 25 集分页 + 第 3 季删前删后仍展开）                                                                                                                                                                                                                                                                                   |
+| 抽屉容器查询                    | `npm run web:e2e`（`web-drawer-container.spec.ts`）                                                                                                                                         |
 | 搜索防抖卸载清理                | `npm run web:e2e`（`web-search-debounce-cleanup.spec.ts`）                                                                                                                                  | 1                         | 输入关键词后立刻切视图（组件被 `v-if` 卸载）不得残留请求——防抖定时器此前只在「下次输入」时清理，卸载后仍会触发一次 `loadEntries()`                                                                                                                                                                                                                                                                                                          |
 | 切类型清空筛选                  | `npm run web:e2e`（`web-kind-switch-filters.spec.ts`）                                                                                                                                      | 1                         | 音乐页选题材「摇滚」后切图书：请求不再带 genres、面板 chip 也未选中——否则图书页会因上一个类型的筛选而空列表，且「摇滚」chip 在新类型不存在，用户无从取消                                                                                                                                                                                                                                                                                    |
 | Web e2e                         | `npm run web:e2e`                                                                                                                                                                           | **151**                   | 业务路径：焦点环扫描、几何契约、**排版刻度**、环境偏好、强制色、地标、组合框、浮层 inert、小视口、换库、空态、错误恢复、WCAG 间距/缩放、动效令牌化、**CWV（LCP/CLS）**                                                                                                                                                                                                                                                                      | ✅ Unit Tests        |
@@ -91,30 +97,36 @@
 
 探针清单（`apps/web/tests/probes/`，runner 自起 Vite dev + 本地 API，跑完清理）：
 
-| 探针                   | 断言 | 覆盖                                                                                                                                                                                                                                                                                                                                                                                                           |
-| ---------------------- | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ui-states`            | 222  | UA 默认样式、焦点环、hover/active/disabled/loading/invalid 矩阵、文本对比度（light+dark）、**UiKbd 尺寸/等宽/边框（画廊）**、**meta：README 原语表 32 行 + 公开类型 15 项 + 画廊演示覆盖**                                                                                                                                                                                                                     |
-| `ui-checkbox-skeleton` | 54   | 复选框三态 + Space 原生语义 + 骨架动效                                                                                                                                                                                                                                                                                                                                                                         |
-| `ui-switch`            | 20   | 开关：role/aria-checked、鼠标+Space、禁用、几何两档、brand/surface 令牌、滑块位移、dark                                                                                                                                                                                                                                                                                                                        |
-| `ui-table`             | 61   | 表头/行表头语义、roving tabindex、**数值列右对齐 + tabular-nums**、加载骨架行、空态、**横向溢出滚动区（tabindex=0/region/英文默认名/右侧渐隐）**                                                                                                                                                                                                                                                               |
-| `ui-tabs`              | 46   | tablist/tab/tabpanel、roving、**auto+manual 两种激活**、指示器几何                                                                                                                                                                                                                                                                                                                                             |
-| `ui-pagination`        | 60   | 上/下页、**首页/尾页 + 第 X/Y 页**、边界禁用、状态播报                                                                                                                                                                                                                                                                                                                                                         |
-| `ui-overlay`           | 71   | Dialog/Drawer/**ConfirmDialog**：焦点陷阱、Escape、背景 inert、滚动锁、**叠加只关栈顶**、限高、确认/取消接线（**打开即聚焦取消**、loading 期间禁止关闭、**loading 期间 sr-only role=status 忙碌播报**、**overlayDepth 开关/非模态层成对计数回零**）与 loading                                                                                                                                                  |
-| `ui-input`             | 72   | Input/Textarea：壳与原生 UA 清理、hover、focus-within 壳环、invalid、disabled、v-model、原生属性/选区 API 与事件转发                                                                                                                                                                                                                                                                                           |
-| `ui-nav`               | 35   | 胶囊导航三态、roving tabindex、键盘                                                                                                                                                                                                                                                                                                                                                                            |
-| `ui-select`            | 38   | combobox/listbox/option、activedescendant、键盘、teleport、外部点击、禁用、选中行双指示（底色+字重）                                                                                                                                                                                                                                                                                                           |
-| `ui-sidenav`           | 33   | nav/ul/li 语义、唯一 `aria-current`、计数、UA 清理、每项可 Tab                                                                                                                                                                                                                                                                                                                                                 |
-| `ui-field`             | 28   | label-for 接线、hint/error → aria-describedby/aria-invalid、切换不残留、卸载摘除                                                                                                                                                                                                                                                                                                                               |
-| `ui-toast`             | 52   | 同屏上限 5、**容器不套 aria-live**、逐条 polite/assertive、悬停暂停、**浮层打开期间暂停倒计时（WCAG 2.2.1）；暂停期间新进提示同样冻结；引用计数（悬停+浮层叠加只释放一个仍暂停）；恢复按剩余时间而非重置整段、overlayDepth↔暂停集成**、**行动按钮：暗色对比 ≥4.5、强制色下保留边框、5 条堆叠不越出视口/按钮不越出条目、320px 窄屏长消息不横向溢出、**同帧双击只执行一次**、**sticky 常驻提示超上限不被顶掉**** |
-| `ui-cleanup`           | 28   | 清理/泄漏：反复开关 Dialog·Select、展开时卸载、toast 推3关3 后监听器总账归零、overlayDepth/滚动锁/toast 队列归零、**打开中卸载浮层仍释放**                                                                                                                                                                                                                                                                     |
-| `ui-tooltip`           | 25   | hover/focus 显示、Escape 关闭且焦点不移动、指针可移入气泡（WCAG 1.4.13）、顶部翻转/右缘夹取、token 外观（bg=ink/text=page/radius 12/字号 12）、`describedby` 两态、dark 翻转、0 错误                                                                                                                                                                                                                           |
-| `ui-surfaces`          | 72   | Alert 四 tone + **播报礼貌度**、Badge、Chip、EmptyState（图标锚点）、SegmentedControl、Disclosure 键盘/ARIA/折叠状态与过渡、Card 结构类契约、Separator 横竖方向与装饰/语义模式                                                                                                                                                                                                                                 |
-| `ui-rating`            | 38   | slider 语义、step、键盘、对比度；**空星刻度对比度 ≥3:1**（控件边界令牌）                                                                                                                                                                                                                                                                                                                                       |
-| `ui-icon-button`       | 27   | 图标按钮：方形 30/36、aria-label/title、ghost/secondary 两套配色、hover/active、焦点环、disabled(pointer-events)、dark                                                                                                                                                                                                                                                                                         |
-| `ui-icon`              | 19   | 唯一 SVG 本体：24 viewBox、尺寸刻度、描边 2/1.6、currentColor、装饰性、10 图标形状数量                                                                                                                                                                                                                                                                                                                         |
-| `ui-forced-states`     | 30   | 强制色状态可辨性：复选框 Highlight/HighlightText、评分 ★/☆ 形状、**选中态（chip/segmented/nav/tabs）outline**、Space 切换                                                                                                                                                                                                                                                                                      |
-| `ui-contrast-modes`    | 29   | 增强对比（`prefers-contrast: more`）实测 + **默认模式控件边界**：muted ≥4.5:1、控件边界 ≥3:1（WCAG 1.4.11），浅/深两套 + 关闭后覆盖撤销                                                                                                                                                                                                                                                                        |
-| `ui-motion-prefs`      | 10   | 减弱动效实测：Skeleton/Segmented/Button/Rating 在 reduce 下动画与过渡 ≤0.02s、iteration=1；关闭后恢复                                                                                                                                                                                                                                                                                                          |
+| 探针                   | 断言 | 覆盖                                                                                                                                                                                 |
+| ---------------------- | ---- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `ui-states`            | 119  | UA 默认样式、focus-visible 环、hover/active/disabled/loading/invalid 矩阵、**UiKbd 尺寸/等宽/边框（画廊）**（light+dark）                                                            |
+| `ui-contrast-text`     | 3    | 探针与画廊全部文本节点的 WCAG 对比度（正文 4.5 / 大字 3.0，light+dark）                                                                                                              |
+| `ui-overlay-toast`     | 102  | Dialog/Drawer 焦点环与陷阱、Toaster 关闭钮、Checkbox/Skeleton/Nav/Table 新原语（light+dark）                                                                                         |
+| `ui-exports-sync`      | 5    | **静态**：index.ts 导出数/README 计数与 API 表/画廊演示覆盖/公开类型（ADR-067 拆出的纯静态探针）                                                                                     |
+| `ui-checkbox-skeleton` | 54   | 复选框三态 + Space 原生语义 + 骨架动效                                                                                                                                               |
+| `ui-switch`            | 20   | 开关：role/aria-checked、鼠标+Space、禁用、几何两档、brand/surface 令牌、滑块位移、dark                                                                                              |
+| `ui-table`             | 61   | 表头/行表头语义、roving tabindex、**数值列右对齐 + tabular-nums**、加载骨架行、空态、**横向溢出滚动区（tabindex=0/region/英文默认名/右侧渐隐）**                                     |
+| `ui-tabs`              | 46   | tablist/tab/tabpanel、roving、**auto+manual 两种激活**、指示器几何                                                                                                                   |
+| `ui-pagination`        | 60   | 上/下页、**首页/尾页 + 第 X/Y 页**、边界禁用、状态播报                                                                                                                               |
+| `ui-overlay`           | 53   | Dialog/Drawer 语义 + inert + 滚动锁 + 焦点陷阱 + Escape/遮罩 + 焦点归还 + 叠加栈 + dark + beforeClose                                                                                |
+| `ui-overlay-nested`    | 20   | 嵌套浮层不偷滚动锁；UiConfirmDialog 语义/顺序/Escape/loading 闸门与 sr-only 忙碌播报                                                                                                 |
+| `ui-input`             | 72   | Input/Textarea：壳与原生 UA 清理、hover、focus-within 壳环、invalid、disabled、v-model、原生属性/选区 API 与事件转发                                                                 |
+| `ui-nav`               | 35   | 胶囊导航三态、roving tabindex、键盘                                                                                                                                                  |
+| `ui-select`            | 38   | combobox/listbox/option、activedescendant、键盘、teleport、外部点击、禁用、选中行双指示（底色+字重）                                                                                 |
+| `ui-sidenav`           | 33   | nav/ul/li 语义、唯一 `aria-current`、计数、UA 清理、每项可 Tab                                                                                                                       |
+| `ui-field`             | 28   | label-for 接线、hint/error → aria-describedby/aria-invalid、切换不残留、卸载摘除                                                                                                     |
+| `ui-toast`             | 29   | 同屏上限（顶掉最旧）、容器不套 aria-live、每条 role/aria-live 与 tone 对应、几何与文案、悬停暂停、关闭钮、深色与强制色                                                               |
+| `ui-toast-actions`     | 25   | 行动按钮（撤销）、同帧双击只执行一次、sticky 免淘汰、暂停/恢复的引用计数与剩余时间、浮层深度联动、堆叠与 320px 窄屏几何                                                              |
+| `ui-cleanup`           | 28   | 清理/泄漏：反复开关 Dialog·Select、展开时卸载、toast 推3关3 后监听器总账归零、overlayDepth/滚动锁/toast 队列归零、**打开中卸载浮层仍释放**                                           |
+| `ui-tooltip`           | 25   | hover/focus 显示、Escape 关闭且焦点不移动、指针可移入气泡（WCAG 1.4.13）、顶部翻转/右缘夹取、token 外观（bg=ink/text=page/radius 12/字号 12）、`describedby` 两态、dark 翻转、0 错误 |
+| `ui-surfaces`          | 16   | Disclosure 键盘/ARIA/折叠、Card 结构与类契约、Separator 方向与装饰/语义、Button 焦点归还 API                                                                                         |
+| `ui-surfaces-feedback` | 58   | Alert 四 tone/role、Badge 品牌与圆点、Chip 语义与禁用、EmptyState 结构与插槽、SegmentedControl 语义与指示器、dark 配色                                                               |
+| `ui-rating`            | 40   | slider 语义、step、键盘、对比度；**空星刻度对比度 ≥3:1**（控件边界令牌）                                                                                                             |
+| `ui-icon-button`       | 27   | 图标按钮：方形 30/36、aria-label/title、ghost/secondary 两套配色、hover/active、焦点环、disabled(pointer-events)、dark                                                               |
+| `ui-icon`              | 19   | 唯一 SVG 本体：24 viewBox、尺寸刻度、描边 2/1.6、currentColor、装饰性、10 图标形状数量                                                                                               |
+| `ui-forced-states`     | 30   | 强制色状态可辨性：复选框 Highlight/HighlightText、评分 ★/☆ 形状、**选中态（chip/segmented/nav/tabs）outline**、Space 切换                                                            |
+| `ui-contrast-modes`    | 29   | 增强对比（`prefers-contrast: more`）实测 + **默认模式控件边界**：muted ≥4.5:1、控件边界 ≥3:1（WCAG 1.4.11），浅/深两套 + 关闭后覆盖撤销                                              |
+| `ui-motion-prefs`      | 10   | 减弱动效实测：Skeleton/Segmented/Button/Rating 在 reduce 下动画与过渡 ≤0.02s、iteration=1；关闭后恢复                                                                                |
 
 ## 目标达成对照（2026-11-03，goal round 61）
 
@@ -122,18 +134,18 @@
 > 继续丰富组件库以及丰富交互以及必要的动效动画过渡等思考」。
 > 逐项对照「已交付物 → 可执行证据」，全部经本文件「交互承诺 → 证据 / 台账 ↔ 守卫映射」闭环。
 
-| 目标要点                     | 已交付                                                                                                                                                                                               | 证据                                                                                     |
-| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| 编辑保存等**二次确认 modal** | 保存/删除标注/弃改/409 冲突/创建在途等 5 类确认；确认框展示版本号或影响范围；危险键在安全侧；请求在途 loading + busyLabel；Esc/遮罩在途拦截                                                          | web:e2e `web-confirmations` / `web-async-feedback`；ui-overlay 探针                      |
-| **操作结果反馈 toast**       | 保存/删除/改名/导出/加载最新 成功反馈；**撤销+重做**（保存、改名、删除三链）；失败 toast + **重试**（含部分失败复用已建定义、幂等）；**进度 toast**（分批 + sticky + 提前关闭不中断）；暂停/积压恢复 | web:e2e（多条）；unit `web-mark-actions` / `web-media-save-actions`；ui-toast 探针 52 条 |
-| **继续丰富组件库**           | 26 个原语（最近新增 `UiKbd`、`UiSwitch`）；令牌化主题；WAI-ARIA 覆盖；画廊演示                                                                                                                       | `ui-*` 22 探针 / **1070 断言**（meta index/README=32）                                   |
-| **丰富交互**                 | 快捷键 `/`、`n`、`?`（帮助浮层）；焦点陷阱/初始焦点/焦点归还；在途关闭闸门；行动按钮键盘可达（关模态后 Tab+Enter）；三种撤销/重做                                                                    | web:e2e 151；跨引擎 smoke（FF/WK）                                                       |
-| **必要的动效动画过渡**       | 查看↔编辑 out-in、骨架→内容、浮层入场/退场对称；时长/曲线令牌（120/180/240ms）；reduce 收敛 ≤0.02s；跨引擎令牌解析                                                                                   | web-ui-motion-app / motion-prefs；跨引擎 smoke；theme.css                                |
+| 目标要点                     | 已交付                                                                                                                                                                                                                             | 证据                                                                                     |
+| ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| 编辑保存等**二次确认 modal** | 保存/删除标注/弃改/409 冲突/创建在途等 5 类确认；确认框展示版本号或影响范围；危险键在安全侧；请求在途 loading + busyLabel；Esc/遮罩在途拦截                                                                                        | web:e2e `web-confirmations` / `web-async-feedback`；ui-overlay 探针                      |
+| **操作结果反馈 toast**       | 保存/删除/改名/导出/加载最新 成功反馈；**撤销+重做**（保存、改名、删除三链）；失败 toast + **重试**（含部分失败复用已建定义、幂等）；**进度 toast**（分批 + sticky + 提前关闭不中断）；暂停/积压恢复                               | web:e2e（多条）；unit `web-mark-actions` / `web-media-save-actions`；ui-toast 探针 52 条 |
+| **继续丰富组件库**           | **32 个原语**（`packages/web-ui/src/index.ts` 的 `Ui*` 导出清单为唯一事实源；最近新增 `UiKbd`、`UiSwitch`、`UiTooltip`）；令牌化主题；WAI-ARIA 覆盖；画廊演示                                                                      | `ui-*` 25 探针 / **1085 断言**（meta index/README=32）                                   |
+| **丰富交互**                 | 快捷键 `/`、`n`、`?`（帮助浮层）；焦点陷阱/初始焦点/焦点归还；在途关闭闸门；行动按钮键盘可达（关模态后 Tab+Enter）；三种撤销/重做                                                                                                  | web:e2e 151；跨引擎 smoke（FF/WK）                                                       |
+| **必要的动效动画过渡**       | 查看↔编辑 out-in、骨架→内容、浮层入场/退场对称、**顶层视图进入淡入（out-in 先卸载旧 main，防 id 重复）**、**海报懒加载淡入（priority 不淡入保 LCP）/hover 推近**；时长/曲线令牌（120/180/240ms）；reduce 收敛 ≤1ms；跨引擎令牌解析 | web-ui-motion-app / motion-prefs / density；跨引擎 smoke；theme.css                      |
 
 **最终认证（2026-11-03）**
 
-- `npm run web:probes`：**22/22 探针、1070 断言、0 FAIL、0 重试**（本次实现后的仓库级复跑结果见交付记录）
-- `npm run test:unit`：**3670 passed**；`web:e2e`：**151 passed**（含 FF/WK）；其余门禁以本次实现后的实际命令输出为准
+- `npm run web:probes`：**28/28 探针、1085 断言、0 FAIL、0 重试**（ADR-067 拆分 `ui-states` 后重新计数）
+- `npm run test:unit`：**3774 passed**（415 files）；`web:e2e`：**160 passed**（44 spec，含 FF/WK）；其余门禁以本次实现后的实际命令输出为准
 - 未提交、未推送（按用户约束）；dev 栈保留（API 8787 / web 5180）
 
 ## 扩展覆盖达成对照（2026-11-04，扩展 UI 迁移目标）
@@ -191,13 +203,16 @@
 
 「承诺有证据」之外还需要「证据不被改名/删文件悄悄破坏」——由以下守卫兜底：
 
-| 守卫                                         | 执行的检查                                                                                  | 失负责红方式         |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------- | -------------------- |
-| `web-ui-consumption.spec.ts`（文档证据引用） | 本台账点名的 `*.spec.ts` / `*.mjs` 必须在 `apps/web/tests` 或 `apps/extension/tests` 中存在 | 断言缺失清单         |
-| `template-consistency.spec.ts`               | 探针计数四源一致、逐探针行之和 = 总数、README 行 ↔ 原语导出                                 | 计数/行断言          |
-| `repo-invariants.spec.ts`                    | 仓库级不变量（含 README 原语行数等）                                                        | 不变量断言           |
-| `ui-*` 探针套件                              | 原语态/形/对比度/ARIA/几何                                                                  | 探针 FAIL + 非零退出 |
-| `web:e2e`                                    | 业务路径（二次确认、反馈、撤销、请求在途、跨引擎）                                          | Playwright 断言      |
+| 守卫                                         | 执行的检查                                                                                     | 失负责红方式         |
+| -------------------------------------------- | ---------------------------------------------------------------------------------------------- | -------------------- |
+| `web-ui-consumption.spec.ts`（文档证据引用） | 本台账点名的 `*.spec.ts` / `*.mjs` 必须在 `apps/web/tests` 或 `apps/extension/tests` 中存在    | 断言缺失清单         |
+| `template-consistency.spec.ts`               | 探针计数四源一致、逐探针行之和 = 总数、README 行 ↔ 原语导出                                    | 计数/行断言          |
+| `repo-invariants.spec.ts`                    | 仓库级不变量（含 README 原语行数等）                                                           | 不变量断言           |
+| `ui-*` 探针套件                              | 原语态/形/对比度/ARIA/几何                                                                     | 探针 FAIL + 非零退出 |
+| `web:e2e`                                    | 业务路径（二次确认、反馈、撤销、请求在途、跨引擎）                                             | Playwright 断言      |
+| `ds:check`（ADR-046 D1/D2）                  | 密度档角色完备性（3 档 × 11 角色）+ `apps/web` 排版只走 `--ui-font-size-*`（52 声明 / 3 文件） | 门禁非零退出         |
+| `ds:check` SFC 排版（ADR-048 D2）            | 原语/应用 SFC 禁止 `text-[<n>px]`，字号必须 `text-ui-*`（52 文件 / 0 违规）                    | 门禁非零退出         |
+| `web-ui-density`（ADR-046）                  | 四档字号/墙宽/gutter/控件高/顶栏品牌 + 中间宽度 + ≤720 手机档降一档                            | Playwright 断言      |
 
 **改行为顺序**：先改测试/探针 → 更新本表证据列 → 跑对应守卫；改测试文件名必须在同一次提交里同步本表。
 
@@ -289,9 +304,9 @@
 ## 6. 一键回归
 
 ```bash
-npm run web:probes     # 22 探针 / 1070 断言（自起服务）
+npm run web:probes     # 28 探针 / 1085 断言（自起服务）
 npm run web:e2e        # 151 条业务路径（生产构建；与 unit/probes 顺序执行，勿并发压满机器）
-npm run test:unit      # 3670 条
+npm run test:unit      # 3774 条（415 files）
 npm run type-check && npm run lint && npm run format:check
 npm run arch:check && npm run ds:check && npm run scope:check && npm run naming:check
 npm run size:check && npm run doc:check && npm run orphan:check && npm run any:check
@@ -304,12 +319,34 @@ npm run isolation:check && npm run console:check && npm run cjk:check && npm run
 > 数据源：`npm run web:probes` 汇总行（`PASS  <probe>  Xms`）与结尾的
 > `总耗时 / 预算 / PROBES_SUMMARY <json>` 三段（runner 自起 Vite+API，不含启动时间）。
 
-| 指标             | 实测（两次采样）                                                                                                |
-| ---------------- | --------------------------------------------------------------------------------------------------------------- |
-| 探针数           | 22                                                                                                              |
-| 探针内部耗时合计 | **以最近一次 `npm run web:probes` 的 `PROBES_SUMMARY` 为准**                                                    |
-| 平均             | **以最近一次 `npm run web:probes` 的 `PROBES_SUMMARY` 为准**                                                    |
-| 最慢 3–4 条      | ui-states 45–49s（多主题全量扫描，已说明的例外）· ui-toast 18–20s · ui-overlay/ui-surfaces 12–15s · ui-tabs 10s |
+| 指标             | 实测（两次采样）                                                                                                                                                      |
+| ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 探针数           | 22                                                                                                                                                                    |
+| 探针内部耗时合计 | **以最近一次 `npm run web:probes` 的 `PROBES_SUMMARY` 为准**                                                                                                          |
+| 平均             | **以最近一次 `npm run web:probes` 的 `PROBES_SUMMARY` 为准**                                                                                                          |
+| 最慢 3–4 条      | ui-states 37–38s（拆分后仍是最重的一条：A–C 段 + 画廊 UiKbd；原 1499 行单文件 45–49s）· ui-toast 18–20s · ui-checkbox-skeleton 16–17s · ui-overlay/ui-surfaces 12–15s |
+
+### 拆探针 checklist（ADR-067 / 071 / 072 三次踩过的同一组坑）
+
+拆一个 ≥600 行的探针（或任何把机制下沉到 `probes/helpers/` 的重构）时，**逐条打勾**：
+
+1. **相对 URL 多退一级**：`helpers/x.mjs` 里 `new URL('../../../../packages/web-ui/src', import.meta.url)` 会解析成
+   `apps/packages/...` → `Failed to fetch dynamically imported module`。改成 `../../../../../`；
+   `SHOTS`（`test-results/probes/`）同理再退一级。
+2. **下沉的函数必须 export**：`push` / `read` / `waitDialogs` 等留在 lab 却没导出 → 探针里 `ReferenceError: x is not defined`。
+3. **探针尾部必须重写**：lab 持有 `consoleErrors` / `passes` / `failures` / `browser`，
+   探针尾统一成 `await finish()`（或 `checkNoConsoleErrors(); reporter.finish(); await browser.close(); process.exit(...)`）。
+4. **`lint --deny-warnings` 会抓未用导入与未用变量**：拆分后 `WEB_UI` / `SHOTS` 常变成多余导入；
+   只用于挂载副作用的 `const mounted` 改名或以 `_` 前缀保留。
+5. **拆完必须核对断言总数**（最关键的一条）：**自 ADR-079 起这一步已自动化**——
+   `npm run web:probes` 跑完会打印 `断言对账 ✓ 1085 条 == 文档 1085 条（28 条探针，逐探针一致）`，
+   实测与文档不符时**退出码非 0**（即使 28 条探针全绿）。ADR-071 真实发生过
+   「切片把第 57 行的契约断言夹掉了，但全绿」，正是这条对账要防的情况。
+   多出来的增量只应来自「两条探针各跑一次的挂载断言」。
+6. **四处同步计数**：`README.md` 探针表、`QUALITY.md` 探针表、`AGENTS.md`、`.github/workflows/ci.yml`；
+   `template-consistency.spec` 会校验「文档行集合 == 磁盘探针文件」且「逐行之和 == 文档总数」。
+7. **从 `size:check` 基线删掉已达标项**：`apps/extension/scripts/check-file-size.cjs` 的 `RATCHET`；
+   忘了删会报「已达标 — 请从 RATCHET 基线移除」。
 
 **约定**：单探针内部 >20s 需在改动脉络里说明原因（大扫描/多主题截图为常见理由）；
 runner 首败会重试一次并在汇总行标 `PASS*`（`PROBES_SUMMARY.retried` 可解析）；出现 FAIL 立即非零。
@@ -322,3 +359,17 @@ PROBES_SUMMARY {"probes":22,"passed":22,"totalMs":216446,"avgMs":9838,"retried":
 
 CI 的 UI Probes job 按 **≈5 min** 预算排；workflow 内把 `总耗时` 与 `PROBES_SUMMARY` 两行
 写进 **GitHub Step Summary**（缺失不失败，探针退出码才是结论），便于按次对比预算漂移。
+
+### 并发度（2026-12-01 起，CI 用 3）
+
+runner 支持 `UMM_PROBE_JOBS`（或 `npm run web:probes -- --jobs N`），默认 **1（串行，行为不变）**。
+每个探针自带 Chromium 与页面上下文，彼此不共享状态；唯一共享的是自起的 Vite dev 与本地 API。
+
+| 并发度      | 墙钟（本机三次采样）            | 结论                                   |
+| ----------- | ------------------------------- | -------------------------------------- |
+| 1           | ≈ 230s（探针内部合计 217–219s） | 默认值，用于排障（输出按顺序、不交错） |
+| **3（CI）** | **≈ 87s**（86.5 / 86.9s）       | 22/22、**0 重试**，探针内部时长不变    |
+
+- 并发时非首个尝试的探针输出被捕获，**仅在失败时回放**（避免多进程 stdout 交错）；
+- 首败重试与 `PASS*` 标记语义不变；
+- 峰值负载会上升：跑并发前先确认没有遗留 preview/runner 进程（历史上残留端口会让探针代理 502）。

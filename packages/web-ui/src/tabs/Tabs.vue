@@ -124,7 +124,7 @@ const tabClass = computed(() => [
   'relative cursor-pointer border-0 bg-transparent [font-family:inherit]',
   'transition-[color] duration-[var(--ui-dur-fast)] ease-[var(--ui-ease-standard)]',
   'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
-  props.size === 'sm' ? 'px-2.5 py-1.5 text-xs' : 'px-3 py-2 text-[13px]',
+  props.size === 'sm' ? 'px-2.5 py-1.5 text-ui-small' : 'px-3 py-2 text-ui-body-sm',
 ]);
 </script>
 

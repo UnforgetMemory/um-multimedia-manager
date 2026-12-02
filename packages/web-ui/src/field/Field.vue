@@ -79,11 +79,16 @@ onBeforeUnmount(() => {
 
 <template>
   <div ref="root" class="mb-3 flex flex-col gap-1.5">
-    <label v-if="label" :for="forId || undefined" class="text-xs font-semibold text-ink-soft">{{
-      label
-    }}</label>
+    <label
+      v-if="label"
+      :for="forId || undefined"
+      class="text-ui-small font-semibold text-ink-soft"
+      >{{ label }}</label
+    >
     <slot />
-    <p v-if="error" :id="errorId" class="m-0 text-xs text-danger-ink" role="alert">{{ error }}</p>
-    <p v-else-if="hint" :id="hintId" class="m-0 text-xs text-muted">{{ hint }}</p>
+    <p v-if="error" :id="errorId" class="m-0 text-ui-small text-danger-ink" role="alert">
+      {{ error }}
+    </p>
+    <p v-else-if="hint" :id="hintId" class="m-0 text-ui-small text-muted">{{ hint }}</p>
   </div>
 </template>

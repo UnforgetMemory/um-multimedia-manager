@@ -54,7 +54,7 @@ const computedRole = computed(() => {
 <template>
   <div
     :class="[
-      'flex items-start gap-2 rounded-[var(--ui-radius-control)] border px-3.5 py-2.5 text-[13px] leading-relaxed',
+      'flex items-start gap-2 rounded-[var(--ui-radius-control)] border px-3.5 py-2.5 text-ui-body-sm',
       TONE[tone],
     ]"
     :role="computedRole"

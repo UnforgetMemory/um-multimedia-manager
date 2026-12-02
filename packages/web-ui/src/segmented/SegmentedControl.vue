@@ -91,7 +91,7 @@ function select(option: SegmentOption): void {
       v-for="option in options"
       :key="option.value"
       type="button"
-      class="relative z-[1] h-7 shrink-0 cursor-pointer rounded-full border-0 bg-transparent px-3 text-xs whitespace-nowrap active:opacity-70 transition-[color,opacity] duration-[var(--ui-dur-fast)] ease-[var(--ui-ease-standard)] [font-family:inherit] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50"
+      class="relative z-[1] h-7 shrink-0 cursor-pointer rounded-full border-0 bg-transparent px-3 text-ui-small whitespace-nowrap active:opacity-70 transition-[color,opacity] duration-[var(--ui-dur-fast)] ease-[var(--ui-ease-standard)] [font-family:inherit] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand disabled:pointer-events-none disabled:cursor-not-allowed disabled:opacity-50"
       :class="[
         model === option.value
           ? 'font-semibold text-brand-solid-ink'

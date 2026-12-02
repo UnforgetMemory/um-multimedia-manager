@@ -103,7 +103,7 @@ function commitJump(): void {
   <nav
     :aria-label="ariaLabel"
     :aria-busy="loading || undefined"
-    class="flex w-fit flex-wrap items-center justify-start gap-3 self-start text-[13px] [font-family:inherit] max-sm:justify-center"
+    class="flex w-fit flex-wrap items-center justify-start gap-3 self-start text-ui-body-sm [font-family:inherit] max-sm:justify-center"
   >
     <template v-if="showJump">
       <UiButton size="sm" type="button" :disabled="firstDisabled" @click="emit('first')">

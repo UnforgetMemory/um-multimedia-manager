@@ -38,7 +38,7 @@ const props = withDefaults(
 
 <template>
   <nav :aria-label="label" class="flex flex-col gap-1 [font-family:inherit]">
-    <p v-if="items.length === 0 && emptyText" class="m-0 px-2.5 py-2 text-[13px] text-muted">
+    <p v-if="items.length === 0 && emptyText" class="m-0 px-2.5 py-2 text-ui-body-sm text-muted">
       {{ emptyText }}
     </p>
     <!-- 无 preflight：必须显式清掉 UA 的 disc 标记与缩进 -->
@@ -47,7 +47,7 @@ const props = withDefaults(
         <button
           type="button"
           :aria-current="item.value === model ? 'page' : undefined"
-          class="[font-family:inherit] flex w-full cursor-pointer items-center justify-between gap-2 rounded-[var(--ui-radius-control)] border px-2.5 py-2 text-left text-[13px] transition-[background-color,border-color,color] duration-[var(--ui-dur-fast)] ease-[var(--ui-ease-standard)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+          class="[font-family:inherit] flex w-full cursor-pointer items-center justify-between gap-2 rounded-[var(--ui-radius-control)] border px-2.5 py-2 text-left text-ui-body-sm transition-[background-color,border-color,color] duration-[var(--ui-dur-fast)] ease-[var(--ui-ease-standard)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
           :class="
             item.value === model
               ? 'border-line bg-surface font-semibold text-ink'
@@ -66,7 +66,7 @@ const props = withDefaults(
           </span>
           <span
             v-if="item.count !== undefined"
-            class="shrink-0 text-xs font-normal text-muted tabular-nums"
+            class="shrink-0 text-ui-small font-normal text-muted tabular-nums"
           >
             {{ item.count }}
           </span>

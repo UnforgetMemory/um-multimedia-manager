@@ -42,7 +42,7 @@ const TONE: Record<BadgeTone, string> = {
 };
 
 const classes = computed(() => [
-  'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-[11px] font-semibold backdrop-blur-sm',
+  'inline-flex items-center gap-1.5 rounded-full border px-2 py-0.5 text-ui-caption font-semibold backdrop-blur-sm',
   TONE[props.tone],
 ]);
 </script>

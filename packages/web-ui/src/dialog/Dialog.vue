@@ -70,6 +70,7 @@ const { requestClose } = useOverlay(
           ref="panel"
           role="dialog"
           aria-modal="true"
+          :data-width="width"
           :aria-labelledby="title ? titleId : undefined"
           :aria-label="title ? undefined : label || undefined"
           :aria-describedby="description ? descriptionId : undefined"
@@ -81,12 +82,12 @@ const { requestClose } = useOverlay(
           <h2
             v-if="title || $slots.title"
             :id="titleId"
-            class="m-0 font-display text-lg leading-snug"
+            class="m-0 font-display text-ui-title-lg"
             :class="description ? 'mb-2' : 'mb-4'"
           >
             <slot name="title">{{ title }}</slot>
           </h2>
-          <p v-if="description" :id="descriptionId" class="m-0 mb-4 text-xs leading-5 text-muted">
+          <p v-if="description" :id="descriptionId" class="m-0 mb-4 text-ui-small text-muted">
             {{ description }}
           </p>
           <slot />

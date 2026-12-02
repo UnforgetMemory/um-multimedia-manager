@@ -50,8 +50,8 @@ const cursorClass = computed(() => {
 const classes = computed(() => [
   'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full leading-none min-h-6 transition-[background-color,border-color,color,box-shadow,filter,transform,translate] duration-[var(--ui-dur-fast)] ease-[var(--ui-ease-standard)] [font-family:inherit] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand',
   props.size === 'sm'
-    ? 'border-0 bg-transparent px-0 py-0 text-[11px]'
-    : 'border px-2.5 py-1 text-xs',
+    ? 'border-0 bg-transparent px-0 py-0 text-ui-caption'
+    : 'border px-2.5 py-1 text-ui-small',
   cursorClass.value,
   props.size === 'sm'
     ? 'text-muted'
@@ -82,7 +82,7 @@ const classes = computed(() => [
       aria-hidden="true"
     />
     <slot />
-    <span v-if="count !== undefined" class="text-[11px] text-muted">{{ count }}</span>
+    <span v-if="count !== undefined" class="text-ui-caption text-muted">{{ count }}</span>
   </button>
   <span v-else data-ui-chip :class="classes" :style="style" :title="title || undefined">
     <span

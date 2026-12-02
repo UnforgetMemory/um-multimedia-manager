@@ -147,7 +147,7 @@ function cellText(row: TableRow, key: string): string {
       :aria-label="scrollable ? scrollLabel : undefined"
       @scroll.passive="measureScroll"
     >
-      <table class="ui-table w-full border-collapse text-[13px] [font-family:inherit]">
+      <table class="ui-table w-full border-collapse text-ui-body-sm [font-family:inherit]">
         <caption v-if="ariaLabel" class="sr-only">
           {{
             ariaLabel
@@ -160,7 +160,7 @@ function cellText(row: TableRow, key: string): string {
               :key="column.key"
               scope="col"
               :data-align="column.align === 'right' ? 'right' : undefined"
-              class="border-b border-line bg-surface-2 px-2.5 py-2 text-[11px] font-semibold tracking-wide text-ink-soft uppercase"
+              class="border-b border-line bg-surface-2 px-2.5 py-2 text-ui-caption font-semibold tracking-wide text-ink-soft uppercase"
               :class="[
                 column.align === 'right' ? 'text-right tabular-nums' : 'text-left',
                 column.nowrap ? 'whitespace-nowrap' : '',
@@ -195,7 +195,7 @@ function cellText(row: TableRow, key: string): string {
               :class="[
                 index === rows.length - 1 ? 'border-b-0' : '',
                 column.rowHeader ? 'font-normal' : '',
-                column.mono ? 'font-mono text-xs' : '',
+                column.mono ? 'font-mono text-ui-small' : '',
                 column.nowrap ? 'whitespace-nowrap' : '',
                 column.align === 'right' ? 'text-right tabular-nums' : 'text-left',
               ]"
@@ -204,7 +204,8 @@ function cellText(row: TableRow, key: string): string {
             </component>
           </tr>
           <template v-if="showLoading">
-            <!-- 骨架行：高度与数据行一致（py-2 + 20px 内容 + 1px 边框 = 37px），加载时表格不塌陷 -->
+            <!-- 骨架行：高度与数据行一致。内容高按 caption 角色行高派生（含 badge 的边框/内距），
+                 避免固定 20px 在角色行高调整后与真实行差 1px（ADR-103）。 -->
             <tr
               v-for="index in loadingRows > 0 ? loadingRows : 0"
               :key="`loading-${index}`"
@@ -212,7 +213,7 @@ function cellText(row: TableRow, key: string): string {
             >
               <td :colspan="colCount" class="border-b border-line px-2.5 py-2">
                 <span
-                  class="block h-5 animate-pulse rounded bg-line/70 motion-reduce:animate-none"
+                  class="block h-[calc(1.4*var(--ui-font-size-caption)+6px)] animate-pulse rounded bg-line/70 motion-reduce:animate-none"
                   :style="{ width: `${38 + ((index * 17) % 52)}%` }"
                 />
               </td>

@@ -91,8 +91,8 @@ const textClass = computed(() => [
       />
     </span>
     <span :class="textClass">
-      <span class="text-sm leading-5 text-ink">{{ label }}</span>
-      <span v-if="hint" :id="hintId" class="text-xs leading-4 text-muted">{{ hint }}</span>
+      <span class="text-ui-body text-ink">{{ label }}</span>
+      <span v-if="hint" :id="hintId" class="text-ui-small text-muted">{{ hint }}</span>
     </span>
   </label>
 </template>

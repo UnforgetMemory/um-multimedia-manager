@@ -40,6 +40,18 @@ export function focusableElements(root: HTMLElement): HTMLElement[] {
  *   并继续穿透嵌套 shadow（内容脚本浮层场景）。
  * 焦点逃逸出面板时返回外部元素，由 trapTab 负责拉回边界。
  */
+/** 焦点兜底窗口：100 帧 × 16ms ≈ 1.6s（起点 400ms 之后仍有约 1.2s 的复查窗口）。 */
+const FOCUS_FLOOR_MS = 1600;
+/**
+ * 连续「焦点丢失」帧数阈值：25 帧（≈400ms）。
+ *
+ * 为什么不是 1 帧：短时丢失是渲染换挡的正常中间态，而应用自己的焦点复原要等
+ * `out-in` 过渡跑完（`MovieDetail.onModeSettled`：120ms 离场 + 120ms 入场 + nextTick
+ * ≈ 250ms）。过早兜底会让它看到「焦点已在面板上」从而主动让位，最终把用户按在面板上
+ * （实测：3 帧 → 键盘用例红；25 帧 → 应用先到位，真丢的场景仍被捞回）。
+ */
+const FOCUS_FLOOR_FRAMES = 25;
+
 function activeElementIn(root: HTMLElement): Element | null {
   const active = globalThis.document?.activeElement;
   if (active && root.contains(active)) return active;
@@ -216,6 +228,31 @@ export function useOverlay(
   });
 
   /**
+   * 焦点是否「丢了」：落在 `body`、空值，或一个已经从文档移除的节点上。
+   *
+   * 第三种是真凶（删除行后焦点落在待移除按钮上）：`isConnected === false` 时浏览器把
+   * activeElement 回退成 body，但**那一帧之前**看起来一切正常——所以只能事后复查。
+   */
+  function focusIsLost(): boolean {
+    const doc = globalThis.document;
+    if (!doc) return false;
+    const active = doc.activeElement as HTMLElement | null;
+    if (active === null || active === doc.body) return true;
+    return !active.isConnected;
+  }
+
+  /** 连续「焦点丢失」帧数：连续 N 帧才算真丢（单帧空档是渲染换挡的正常现象）。 */
+  let lostStreak = 0;
+  const lostFrames = (): number => {
+    if (focusIsLost()) {
+      lostStreak += 1;
+      return lostStreak;
+    }
+    lostStreak = 0;
+    return 0;
+  };
+
+  /**
    * 关闭时「回退到下层浮层」的聚焦重试。
    *
    * 缺陷背景（X129 用 e2e 抓到）：确认框里删除行后关闭，原焦点（行按钮）已随数据
@@ -223,18 +260,54 @@ export function useOverlay(
    * 重渲染可能让面板 ref 在这一瞬间为 null，于是回退静默落空，焦点停在 `body`，
    * 后续再无补救（e2e 等 5s 也等不到）。表现为「负载下偶发、单跑必过」。
    * 改为按帧重试，与初始聚焦同一套取消语义。
+   *
+   * 第二类缺陷（2026-12-01，`web-async-feedback` 单跑必现）：`previousFocus.focus()` 当时
+   * **成功**（行按钮还在 DOM 里），但删库成功的重渲染在下一帧才移除该行，于是焦点先落到
+   * 一个将要消失的节点、随后掉到 `body`——`prevUsable` 判定为真，兜底根本没启动。
+   * 现在**不论 prevFocus 是否可用都会启动兜底**，由 `shouldFocus`（焦点是否真的丢失）
+   * 决定动作：焦点在可用元素上时本轮不动作（也不提前终结窗口，焦点可能稍后才丢）。
+   *
+   * **任何真实的焦点移动都会取消兜底**（`guardFocusFloor` 监听 `focusin`）：应用自己把焦点
+   * 交给「编辑」按钮这类场景说明有人接手了，兜底不得与之竞争。焦点「丢了」的特征恰恰是
+   * **没有** focusin —— 节点被移除时浏览器把 activeElement 静默回退成 body。
    */
   const fallbackFocusRetry = createFocusRetry({
     panel: () => overlayStack[overlayStack.length - 1]?.getPanel?.() ?? null,
     stillActive: () => overlayStack.length > 0,
+    shouldFocus: () => lostFrames() >= FOCUS_FLOOR_FRAMES,
     focus: (el) => el.focus?.(),
-    // 窗口 ≈ 1s（60 × 16ms）。原来只有 20 次 ≈ 320ms，全量高负载下下层管理框的
-    // 重渲染可能超过它，于是回退静默落空、焦点停在 body（X147 全量实测复现）。
-    // 这是在「等一个不可观测的异步过程完成」，没有干净的 API 可问，故取经验上界；
-    // 一旦面板可用就立刻 return，正常情况下第一次尝试即成功，慢路径不付代价。
-    maxAttempts: 60,
+    // Cover the full FOCUS_FLOOR_MS window (100 × 16ms = 1600ms). The old 60 × 16ms
+    // ended at 960ms while the timer kept running to 1600ms, leaving a blind gap.
+    // This waits for an unobservable async re-render, so the attempt count is derived
+    // from the window instead of duplicating it; the normal path still returns immediately.
+    maxAttempts: Math.ceil(FOCUS_FLOOR_MS / 16),
     intervalMs: 16,
   });
+
+  /**
+   * 启动焦点兜底，并在「有人接手」或窗口结束时收手。
+   *
+   * 判据只有两条：
+   * - `focusin` 发生 ⇒ 取消（应用或用户已经把焦点放到某个真实元素上）；
+   * - 窗口（FOCUS_FLOOR_MS）结束 ⇒ 取消（不无限轮询，也不越过下一次交互）。
+   */
+  function guardFocusFloor(): void {
+    const doc = globalThis.document;
+    if (!doc) return;
+    let settled = false;
+    const stop = (): void => {
+      if (settled) return;
+      settled = true;
+      doc.removeEventListener('focusin', onFocusIn, true);
+      globalThis.clearTimeout(windowTimer);
+      fallbackFocusRetry.cancel();
+    };
+    const onFocusIn = (): void => stop();
+    doc.addEventListener('focusin', onFocusIn, true);
+    lostStreak = 0;
+    const windowTimer = globalThis.setTimeout(stop, FOCUS_FLOOR_MS);
+    fallbackFocusRetry.start();
+  }
 
   function activate(): void {
     if (activated) return;
@@ -274,17 +347,17 @@ export function useOverlay(
     const prevFocus = previousFocus;
     previousFocus = null;
     const prevUsable = prevFocus !== null && prevFocus.isConnected && !prevFocus.closest('[inert]');
-    if (prevUsable) {
-      prevFocus.focus?.();
-      return;
-    }
+    if (prevUsable) prevFocus.focus?.();
     // 场景：在确认框里删除行后，上一焦点（行按钮）已随数据刷新移除，确认框关闭时
     // 原焦点不可用 → 焦点会掉到 body，模态仍开但键盘用户暂时失去焦点锚点。
     // 回退聚焦下层浮层（管理框）面板，保持「焦点始终在栈顶可用浮层内」。
     //
-    // 注意：这里**不能**只读一次面板 ref——删除行后管理框会重渲染，ref 可能瞬间为
+    // 注意**两条分支都要启动兜底**：prevFocus 此刻「可用」并不代表下一帧仍可用
+    // （删除成功的重渲染会把它移除，focus() 白落、焦点随后掉到 body）。兜底自带
+    // shouldFocus（焦点真的丢了才动作），因此可用的正常路径不会被它抢焦点。
+    // 另外这里**不能**只读一次面板 ref——删除行后管理框会重渲染，ref 可能瞬间为
     // null（e2e 抓到的偶发失败根因见 fallbackFocusRetry 注释）。
-    if (overlayStack.length > 0) void nextTick(() => fallbackFocusRetry.start());
+    if (overlayStack.length > 0) void nextTick(() => guardFocusFloor());
   }
 
   watch(open, (value) => (value ? activate() : deactivate()), { immediate: true });

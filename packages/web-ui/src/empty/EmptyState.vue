@@ -14,8 +14,8 @@ withDefaults(defineProps<{ title: string; hint?: string; compact?: boolean }>(),
     <div v-if="$slots.icon" class="mb-4 flex justify-center" aria-hidden="true">
       <slot name="icon" />
     </div>
-    <div class="mb-2 font-display text-xl text-ink">{{ title }}</div>
-    <div v-if="hint" class="text-sm">{{ hint }}</div>
-    <div v-if="$slots.action" class="mt-4"><slot name="action" /></div>
+    <div class="mb-2 font-display text-ui-title-lg text-ink" data-ui-empty-title>{{ title }}</div>
+    <div v-if="hint" class="text-ui-body" data-ui-empty-hint>{{ hint }}</div>
+    <div v-if="$slots.action" class="mt-4" data-ui-empty-action><slot name="action" /></div>
   </div>
 </template>

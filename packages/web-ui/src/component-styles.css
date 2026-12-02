@@ -45,12 +45,61 @@
   animation: ui-dialog-panel-in var(--ui-dur-base) var(--ui-ease-emphasized) backwards;
 }
 
+/*
+ * Vue Transition 的结束判定读的是**过渡根元素**的计算样式；真正的 keyframes 在
+ * 后代（scrim/panel）上，根元素本身没有时长就会被判成 0ms，入场类下一帧即被移除、
+ * 后代动画被当场取消（实测抽屉只动了一帧）。这里在根上挂一条同档 opacity 过渡作为
+ * 「时长载体」——不改变实际透明度，只让 Vue 等到 --ui-dur-* 后再收类。
+ */
+.ui-dialog-enter-active {
+  transition: opacity var(--ui-dur-base) linear;
+}
+
+.ui-dialog-leave-active {
+  transition: opacity var(--ui-dur-fast) linear;
+}
+
 .ui-dialog-leave-active .ui-dialog-scrim {
   animation: ui-dialog-scrim-out var(--ui-dur-fast) var(--ui-ease-exit) forwards;
 }
 
 .ui-dialog-leave-active .ui-dialog-panel {
   animation: ui-dialog-panel-out var(--ui-dur-fast) var(--ui-ease-exit) forwards;
+}
+
+/*
+ * 大屏对话框宽度：base 仍是 max-w-md / max-w-2xl（448 / 672）；
+ * 1080p / 1440p / 4K 字号逐档上移后按同一阶梯加宽，避免 20px 正文挤在 448px 里。
+ * data-width 由 Dialog.vue 输出；自定义 panel-class 可在消费方覆盖。
+ */
+@media (min-width: 1920px) {
+  .ui-dialog-panel[data-width='sm'] {
+    max-width: 34rem;
+  }
+
+  .ui-dialog-panel[data-width='md'] {
+    max-width: 50rem;
+  }
+}
+
+@media (min-width: 2560px) {
+  .ui-dialog-panel[data-width='sm'] {
+    max-width: 38rem;
+  }
+
+  .ui-dialog-panel[data-width='md'] {
+    max-width: 56rem;
+  }
+}
+
+@media (min-width: 3200px) {
+  .ui-dialog-panel[data-width='sm'] {
+    max-width: 42rem;
+  }
+
+  .ui-dialog-panel[data-width='md'] {
+    max-width: 62rem;
+  }
 }
 
 /*
@@ -97,6 +146,18 @@
 
 .ui-drawer-enter-active .ui-drawer-panel {
   animation: ui-drawer-panel-in var(--ui-dur-slow) var(--ui-ease-emphasized) backwards;
+}
+
+/*
+ * 同 Dialog：根元素挂时长载体（slow=240ms 入场 / base=180ms 离场），
+ * 让 Vue 等后代的 scrim/panel keyframes 播完再移除 enter/leave 类。
+ */
+.ui-drawer-enter-active {
+  transition: opacity var(--ui-dur-slow) linear;
+}
+
+.ui-drawer-leave-active {
+  transition: opacity var(--ui-dur-base) linear;
 }
 
 .ui-drawer-leave-active .ui-drawer-scrim {
@@ -203,6 +264,37 @@
 }
 
 /* ===== Toaster.vue ===== */
+
+/*
+ * token 化后 text-ui-body-sm 自带 1.5 行高，会让三条堆叠的 toast 比原基线高约 2px，
+ * 在 720p 上重新压住抽屉底部操作键（media-kinds 实测）。这里把整条行高压回 1.25：
+ * 标题仍是 13px、消息行由子级 leading-relaxed 覆盖，视觉几乎不变。
+ */
+.ui-toast-item {
+  line-height: 1.25;
+}
+
+/*
+ * 大屏 toast 宽度：base 448（max-w-md）；1080p+ 随字号阶梯加宽，避免 4K 下
+ * 18px 文案在 448px 里频繁折行。只在 token 档位跳变，不做流体宽度。
+ */
+@media (min-width: 1920px) {
+  .ui-toast-item {
+    max-width: 34rem;
+  }
+}
+
+@media (min-width: 2560px) {
+  .ui-toast-item {
+    max-width: 38rem;
+  }
+}
+
+@media (min-width: 3200px) {
+  .ui-toast-item {
+    max-width: 42rem;
+  }
+}
 
 .ui-toast-enter-active {
   transition:

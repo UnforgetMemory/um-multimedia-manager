@@ -27,7 +27,7 @@ withDefaults(
     :aria-label="ariaLabel || undefined"
     :aria-invalid="invalid || undefined"
     :disabled="disabled"
-    class="w-full resize-y rounded-[var(--ui-radius-control)] border px-3 py-2 text-[13px] text-ink transition-[border-color,box-shadow] duration-[var(--ui-dur-fast)] ease-[var(--ui-ease-standard)] [font-family:inherit] placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed"
+    class="w-full resize-y rounded-[var(--ui-radius-control)] border px-3 py-2 text-ui-body-sm text-ink transition-[border-color,box-shadow] duration-[var(--ui-dur-fast)] ease-[var(--ui-ease-standard)] [font-family:inherit] placeholder:text-muted focus-visible:outline-2 focus-visible:outline-offset-2 disabled:cursor-not-allowed"
     :class="
       disabled
         ? 'cursor-not-allowed border-line bg-surface opacity-60'

@@ -9,7 +9,7 @@ const props = withDefaults(defineProps<{ size?: 'sm' | 'md' }>(), { size: 'sm' }
 
 const classes = computed(() => [
   'inline-flex items-center justify-center rounded-[var(--ui-radius-control)] border border-line bg-surface font-mono text-ink',
-  props.size === 'md' ? 'h-7 min-w-7 px-2 text-[13px]' : 'h-5 min-w-5 px-1.5 text-[11px]',
+  props.size === 'md' ? 'h-7 min-w-7 px-2 text-ui-body-sm' : 'h-5 min-w-5 px-1.5 text-ui-caption',
 ]);
 </script>
 

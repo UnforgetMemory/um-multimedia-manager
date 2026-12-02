@@ -138,13 +138,13 @@ const wrapperClass = computed(() => [
       :aria-keyshortcuts="ariaKeyshortcuts || undefined"
       :aria-required="required || undefined"
       :disabled="disabled"
-      class="h-full w-full border-0 bg-transparent py-0 text-[13px] text-ink outline-none [font-family:inherit] placeholder:text-muted [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden disabled:cursor-not-allowed"
+      class="h-full w-full border-0 bg-transparent py-0 text-ui-body-sm text-ink outline-none [font-family:inherit] placeholder:text-muted [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden disabled:cursor-not-allowed"
       :class="inputClass"
     />
     <button
       v-if="showClear"
       type="button"
-      class="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-sm leading-none text-muted transition-[background-color,color] duration-[var(--ui-dur-fast)] ease-[var(--ui-ease-standard)] [font-family:inherit] hover:bg-surface-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
+      class="flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full border-0 bg-transparent p-0 text-ui-body leading-none text-muted transition-[background-color,color] duration-[var(--ui-dur-fast)] ease-[var(--ui-ease-standard)] [font-family:inherit] hover:bg-surface-2 hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand"
       :aria-label="clearLabel"
       @click="clear"
     >
