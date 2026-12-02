@@ -20,11 +20,7 @@ import {
 import { useMoviesShortcuts } from './shortcuts';
 import MediaHeader from './MediaHeader.vue';
 import { useI18n } from '../i18n';
-import type {
-  MediaEntryResponse,
-  MediaLibraryStats,
-  MediaSnapshot,
-} from '@umm/contracts/api-media';
+import type { MediaEntryResponse, MediaSnapshot } from '@umm/contracts/api-media';
 import type { MarkSummary } from '@umm/contracts/api-marks';
 import {
   UiAlert,
@@ -37,8 +33,6 @@ import {
 } from '@umm/web-ui';
 import { createMoviesApi, type MoviesApi } from './api';
 import { createMockMoviesApi } from './mock';
-import { mergeMediaEntries } from './load-more';
-import { createRequestGuard } from './request-guard';
 import { useMediaDeepLink } from './use-media-deep-link';
 import { countActiveFilters, useMediaFilters, type MediaFilters } from './use-media-filters';
 import { useMediaClientFilters } from './use-media-client-filters';
@@ -52,6 +46,7 @@ import type { PendingCreateOperation } from './create-operation';
 import { createDebounced } from './debounce';
 import { useDetailSelection } from './use-detail-selection';
 import { buildHeroStats, resolveWallEmptyState } from './media-wall-state';
+import { useMediaLibrary } from './use-media-library';
 import { useMediaServerFilters } from './use-media-server-filters';
 import { createMediaSaveActions } from './media-save-actions';
 
@@ -73,12 +68,6 @@ const MarksManageDialog = defineAsyncComponent(() => import('./MarksManageDialog
 const mockMode = import.meta.env.DEV && import.meta.env.VITE_MOVIES_MOCK !== '0';
 const api: MoviesApi = mockMode ? createMockMoviesApi() : createMoviesApi();
 const { t } = useI18n();
-const entries = ref<MediaEntryResponse[]>([]);
-const total = ref(0);
-/** 全库统计（server/mock 返回，忽略筛选）：hero 摘要的数据源。 */
-const libraryStats = ref<MediaLibraryStats | null>(null);
-const marks = ref<MarkSummary[]>([]);
-const loading = ref(false);
 const error = ref('');
 /** 搜索与筛选 Modal（页面只保留精简工具栏）。 */
 const filterOpen = ref(false);
@@ -91,6 +80,31 @@ const filters = reactive<MediaFilters>({
   markIds: new Set<string>(),
   genres: new Set<string>(),
   minRating: '',
+});
+
+/**
+ * 库数据装载（ADR-059）：列表/总数、追加分页、全库统计、标注清单、请求序号守卫。
+ * 抽出前这约 90 行内联在组件里，占了门禁额度的大头。
+ */
+const {
+  entries,
+  total,
+  libraryStats,
+  marks,
+  loading,
+  loadingMore,
+  canLoadMore,
+  loadEntries,
+  loadMore,
+  refreshStats: refreshLibraryStats,
+  loadMarks,
+  retry: retryLoad,
+  setLoadedHook,
+} = useMediaLibrary({
+  api,
+  filters,
+  error,
+  describe: (e) => describeError(e, t),
 });
 
 const { selectedId, route, openEntry, closeEntry, updateRoute, restoreDeepLink } = useMediaDeepLink(
@@ -113,97 +127,13 @@ const applySearch = createDebounced<string>((value) => {
 watch(searchInput, (value) => applySearch(value));
 onBeforeUnmount(() => applySearch.cancel());
 
-async function loadMarks(): Promise<void> {
-  try {
-    marks.value = (await api.fetchMarks()).marks;
-  } catch (e: unknown) {
-    error.value = describeError(e, t);
-  }
-}
-
-/** 请求序号守卫：搜索连打时丢弃过期响应（语义在 request-guard.ts，便于单测）。 */
-const guard = createRequestGuard();
-/** 错误横幅的「重试」：清掉错误后同时重拉标注与影片。 */
-function retryLoad(): void {
-  error.value = '';
-  void loadMarks();
-  void loadEntries();
-}
-
-/** 单页条数（与 /api/media 的 limit 上限一致）。 */
-const PAGE_SIZE = 200;
-/** 追加加载中（与首屏 loading 分开，避免整墙骨架闪烁）。 */
-const loadingMore = ref(false);
-/** 还有没加载完的行（按 total 判断，不靠"本页是否满 200"）。 */
-const canLoadMore = computed(
-  () => !loading.value && !loadingMore.value && entries.value.length < total.value,
-);
-
-/** 标注/题材/评分变化 → 服务端重取（过滤在 SQL 完成，见 use-media-server-filters）。 */
 const { markLoaded: markServerFiltersLoaded } = useMediaServerFilters({
   filters,
   reload: () => void loadEntries(),
 });
 
-/** `mode='append'` 时保留已加载行并追加下一页（超过 200 部的库此前会被静默截断）。 */
-async function loadEntries(mode: 'replace' | 'append' = 'replace'): Promise<void> {
-  const ticket = guard.begin();
-  if (mode === 'append') loadingMore.value = true;
-  else loading.value = true;
-  error.value = '';
-  try {
-    const markIds = [...filters.markIds];
-    const genres = [...filters.genres];
-    const result = await api.fetchMedia({
-      limit: PAGE_SIZE,
-      offset: mode === 'append' ? entries.value.length : 0,
-      sort: filters.sort,
-      ...(filters.q !== '' ? { q: filters.q } : {}),
-      ...(filters.status !== '' ? { status: Number(filters.status) } : {}),
-      ...(markIds.length > 0 ? { markIds } : {}),
-      ...(genres.length > 0 ? { genres } : {}),
-      ...(filters.minRating !== '' ? { minRating: Number(filters.minRating) } : {}),
-      kind: filters.kind,
-    });
-    if (!ticket.isCurrent()) return;
-    // offset 分页 + 并发写入可能让窗口重叠：按 id 合并（重复项取服务端新版本）
-    entries.value =
-      mode === 'append' ? mergeMediaEntries(entries.value, result.entries) : result.entries;
-    total.value = result.total;
-    libraryStats.value = result.stats;
-    markServerFiltersLoaded();
-  } catch (e: unknown) {
-    if (!ticket.isCurrent()) return;
-    error.value = describeError(e, t);
-    if (mode === 'replace') {
-      entries.value = [];
-      total.value = 0;
-      libraryStats.value = null;
-    }
-  } finally {
-    if (ticket.isCurrent()) {
-      loading.value = false;
-      loadingMore.value = false;
-    }
-  }
-}
-/**
- * 库里增删改后刷新全库统计：hero 摘要不随筛选变，但**必须随数据变**。
- * 只取 1 行（server 的 stats 是对全表算的）；失败不打断主操作（hero 短暂滞后好过错误横幅）。
- */
-async function refreshLibraryStats(): Promise<void> {
-  try {
-    const result = await api.fetchMedia({ limit: 1 });
-    libraryStats.value = result.stats;
-  } catch {
-    // 统计刷新是非关键路径：保留上一次的值，下一次成功请求会纠正
-  }
-}
-
-function loadMore(): void {
-  if (!canLoadMore.value) return;
-  void loadEntries('append');
-}
+/** 服务端筛选生效标记：取数成功后由库模块回调（避免两者循环依赖）。 */
+setLoadedHook(markServerFiltersLoaded);
 
 /** `/` 聚焦搜索框（空白处才触发，输入中让位给打字）。 */
 /** 打开筛选 Modal；/ 快捷键也走这里。 */

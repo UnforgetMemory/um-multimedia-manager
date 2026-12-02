@@ -24,7 +24,7 @@ const { t } = useI18n();
     initial-focus="first"
     @close="emit('close')"
   >
-    <p class="m-0 mb-4 text-sm text-ink-soft">{{ t('mv.unsaved.hint') }}</p>
+    <p class="m-0 mb-4 text-ui-body text-ink-soft">{{ t('mv.unsaved.hint') }}</p>
     <div class="flex justify-end gap-2">
       <UiButton variant="ghost" @click="emit('close')">{{ t('mv.unsaved.keep') }}</UiButton>
       <UiButton variant="danger" @click="emit('discard')">{{ t('mv.unsaved.discard') }}</UiButton>

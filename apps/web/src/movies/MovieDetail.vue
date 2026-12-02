@@ -2,7 +2,7 @@
 /** 电影详情抽屉：查看/编辑（CAS 冲突）+ 标注打标。 */
 import { computed, nextTick, reactive, ref, watch } from 'vue';
 import { useI18n } from '../i18n';
-import type { MediaEntryResponse, MediaSeason, MediaSnapshot } from '@umm/contracts/api-media';
+import type { MediaEntryResponse, MediaSnapshot } from '@umm/contracts/api-media';
 import type { MarkDef } from '@umm/contracts/api-marks';
 import {
   UiAlert,
@@ -29,11 +29,10 @@ import { kindIcon, kindVerb } from './media-kind-presentation';
 import { createEpisodeWatchWriter, createSeasonWatchWriter } from './episode-watch';
 import { resetMarkCreateOperation, resolveMarkCreateOperation } from './create-operation';
 import { useProductCoverAspect } from './use-product-cover-aspect';
-import { useUnsavedGuard } from './use-unsaved-guard';
+import { useMovieEditSession } from './use-movie-edit-session';
 import UnsavedChangesDialog from './UnsavedChangesDialog.vue';
-import { MediaConflictError, type MoviesApi } from './api';
+import type { MoviesApi } from './api';
 import { describeError } from '../error-text';
-import { numOrNull, runtimeValidity, yearValidity } from './media-number-fields';
 import { usePosterFailures } from './use-poster-failures';
 const props = defineProps<{
   entry: MediaEntryResponse;
@@ -58,13 +57,48 @@ const coverImg = ref<HTMLImageElement | null>(null);
 const posters = usePosterFailures();
 const { coverAspect, onCoverLoad } = useProductCoverAspect(media, coverImg);
 
-const mode = ref<'view' | 'edit'>('view');
+/**
+ * 抽屉可见态：父级用 v-if 挂载本组件，挂载时 open 已是 true——依赖 UiDrawer 的 appear
+ * 播放入场；关闭时先置 false 播放离场，afterLeave 再通知父级卸载（否则 v-if 直接跳过退场）。
+ */
+const drawerOpen = ref(true);
+function beginClose(): void {
+  if (!drawerOpen.value) return;
+  drawerOpen.value = false;
+}
 /** 季/集浏览器重挂载键：补全到位或换条目时 +1，让内部导航对齐新数据。 */
 const browserKey = ref(0);
-const saving = ref(false);
-const confirmSave = ref(false);
+
 const error = ref('');
-const conflict = ref<MediaEntryResponse | null>(null);
+
+const editButton = ref<{ focus: () => void } | null>(null);
+
+/**
+ * 退出编辑（保存/取消/放弃）后把焦点还给「编辑」按钮。
+ * 进入编辑时「编辑」按钮会被卸载，浏览器会把焦点扔回 body —— 键盘用户因此丢失位置。
+ */
+async function focusEditButton(): Promise<void> {
+  await nextTick();
+  editButton.value?.focus();
+}
+
+/** 进入编辑：焦点落到第一个字段（而不是留在已消失的按钮上）。 */
+async function focusFirstField(): Promise<void> {
+  await nextTick();
+  document.getElementById('mv-title')?.focus();
+}
+
+/**
+ * 查看/编辑切换过渡结束（out-in）后聚焦新态的第一个可操作元素：
+ * 进入编辑 → 标题字段；回到查看 → 「编辑」按钮。焦点不能掉到 body。
+ */
+function onModeSettled(): void {
+  // 只在「焦点因旧内容卸载掉到 body」时才接管；用户/测试已自行聚焦其它控件则不抢
+  const active = document.activeElement;
+  if (active && active !== document.body) return;
+  if (mode.value === 'edit') void focusFirstField();
+  else void focusEditButton();
+}
 
 watch(
   () => props.entry.media.id,
@@ -92,203 +126,51 @@ watch(
   },
 );
 
-const form = reactive({
-  title: '',
-  originalTitle: '',
-  year: '' as string,
-  runtime: '' as string,
-  genres: '',
-  seasons: [] as MediaSeason[],
-  summary: '',
-  posterUrl: '',
-  backdropUrl: '',
-  comment: '',
-  status: 0,
-  rating: 0,
-  locked: false,
-});
-
-function loadForm(): void {
-  const m = props.entry.media;
-  form.title = m.title ?? '';
-  form.originalTitle = m.originalTitle ?? '';
-  form.year = m.year == null ? '' : String(m.year);
-  form.runtime = m.runtime == null ? '' : String(m.runtime);
-  form.genres = m.genres.join('、');
-  form.seasons = (m.seasons ?? []).map((season) => ({ ...season }));
-  form.summary = m.summary ?? '';
-  form.posterUrl = m.posterUrl ?? '';
-  form.backdropUrl = m.backdropUrl ?? '';
-  form.comment = m.comment ?? '';
-  form.status = m.status;
-  form.rating = m.rating;
-  form.locked = m.locked;
-}
-
 /**
- * 编辑态才算脏：查看态 form 仍是启动时的空值，快照比较没有意义。
- * JSON 快照 + beforeunload 挂/摘 + 卸载清理统一在 useUnsavedGuard（创建对话框同源）。
+ * 编辑会话状态机（ADR-058）：查看/编辑、脏标记闸门、域校验、CAS 保存与 409 冲突恢复。
+ * 抽出前是约 175 行内联逻辑；本组件只保留焦点管理（依赖 DOM id 与视图过渡）。
  */
-const { isDirty, markClean } = useUnsavedGuard({
+const session = useMovieEditSession({
+  api: props.api,
+  getEntry: () => props.entry,
+  error,
+  t,
+  describe: (e) => describeError(e, t),
+  pushToast: (message, tone) => pushToast(message, { tone }),
+  onEnterEdit: () => void focusFirstField(),
+  onExitEdit: () => void focusEditButton(),
+  onClose: () => beginClose(),
+  onUpdated: (entry) => emit('updated', entry),
+  onSaved: (payload) => emit('saved', payload),
+});
+const {
+  mode,
   form,
-  isArmed: () => mode.value === 'edit',
-});
+  yearError,
+  runtimeError,
+  saving,
+  confirmSave,
+  pendingDiscard,
+  conflict,
+  startEdit,
+  requestClose,
+  requestCancelEdit,
+  discardChanges,
+  performSave,
+  loadConflictCurrent,
+} = session;
 
-/** 待确认的丢弃动作：close=关抽屉，cancel=退出编辑。 */
-const pendingDiscard = ref<'close' | 'cancel' | null>(null);
-
-const editButton = ref<{ focus: () => void } | null>(null);
-
-/**
- * 退出编辑（保存/取消/放弃）后把焦点还给「编辑」按钮。
- * 进入编辑时「编辑」按钮会被卸载，浏览器会把焦点扔回 body —— 键盘用户因此丢失位置。
- */
-async function focusEditButton(): Promise<void> {
-  await nextTick();
-  editButton.value?.focus();
-}
-
-/**
- * 查看/编辑切换过渡结束（out-in）后聚焦新态的第一个可操作元素：
- * 进入编辑 → 标题字段；回到查看 → 「编辑」按钮。焦点不能掉到 body。
- */
-function onModeSettled(): void {
-  // 只在「焦点因旧内容卸载掉到 body」时才接管；用户/测试已自行聚焦其它控件则不抢
-  const active = document.activeElement;
-  if (active && active !== document.body) return;
-  if (mode.value === 'edit') void focusFirstField();
-  else void focusEditButton();
-}
-
-/** 进入编辑：焦点落到第一个字段（而不是留在已消失的按钮上）。 */
-async function focusFirstField(): Promise<void> {
-  await nextTick();
-  document.getElementById('mv-title')?.focus();
-}
-
-function startEdit(): void {
-  attempted.value = false;
-  loadForm();
-  markClean();
-  error.value = '';
-  mode.value = 'edit';
-  void focusFirstField();
-}
-
-/**
- * 关闭闸门（Escape / 遮罩 / 关闭按钮共用）：编辑态且有未保存修改时不直接关闭，
- * 先弹确认框——此前会**静默丢弃**用户编辑。
- */
-function requestClose(): boolean {
-  if (mode.value === 'edit' && isDirty.value) {
-    pendingDiscard.value = 'close';
-    return false;
-  }
-  return true;
-}
-
-/** 「取消」按钮：同样先确认，避免误点丢弃。 */
-function requestCancelEdit(): void {
-  if (isDirty.value) {
-    pendingDiscard.value = 'cancel';
-    return;
-  }
-  mode.value = 'view';
-  void focusEditButton();
-}
-
-/** 确认丢弃：按来源执行关闭或退回查看态（并重置表单）。 */
-function discardChanges(): void {
-  const action = pendingDiscard.value;
-  pendingDiscard.value = null;
-  if (action === 'close') {
-    emit('close');
-    return;
-  }
-  loadForm();
-  mode.value = 'view';
-  void focusEditButton();
+/** 保存入口：校验失败时把焦点移到出错字段（焦点策略留在组件里）。 */
+function requestSave(): void {
+  const result = session.requestSave();
+  if (result === 'invalid-year') document.getElementById('mv-year')?.focus();
+  if (result === 'invalid-runtime') document.getElementById('mv-runtime')?.focus();
 }
 
 function closeFromHeader(): void {
-  if (requestClose()) emit('close');
+  if (requestClose()) beginClose();
 }
 
-/** 用户是否尝试过保存（提交后才显示校验错误，避免一进编辑态就红）。 */
-const attempted = ref(false);
-
-/**
- * 数字字段客户端校验：`type=number` 允许越界值/小数，旧实现 numOrNull 会**静默四舍五入或吞成 null**，
- * 用户以为保存成功。这里与 server zod 的范围对齐（year 1800-2200、runtime 0-10000 整数）。
- */
-const yearError = computed(() => {
-  if (!attempted.value) return '';
-  return yearValidity(form.year) === 'invalid' ? t('mv.detail.yearInvalid') : '';
-});
-const runtimeError = computed(() => {
-  if (!attempted.value) return '';
-  return runtimeValidity(form.runtime) === 'invalid' ? t('mv.detail.runtimeInvalid') : '';
-});
-
-/** 点击保存：先做域校验，再弹二次确认（携带当前记录版本），确认后才发 PATCH。 */
-function requestSave(): void {
-  attempted.value = true;
-  if (yearError.value !== '' || runtimeError.value !== '') {
-    const target = document.getElementById(yearError.value !== '' ? 'mv-year' : 'mv-runtime');
-    target?.focus();
-    return;
-  }
-  if (saving.value) return;
-  confirmSave.value = true;
-}
-
-/** PATCH（CAS）：expectedVersion = 当前读侧版本；域校验失败/冲突逐层呈现。 */
-async function performSave(): Promise<void> {
-  if (saving.value) return;
-  // 保存前快照：成功后 toast 提供「撤销」，按此快照回写
-  const before = media.value;
-  saving.value = true;
-  error.value = '';
-  try {
-    const genres = form.genres
-      .split(/[、,，]/)
-      .map((s) => s.trim())
-      .filter((s) => s !== '');
-    const updated = await props.api.updateMedia(media.value.id, {
-      expectedVersion: media.value.recordVersion,
-      title: form.title.trim() === '' ? null : form.title.trim(),
-      originalTitle: form.originalTitle.trim() === '' ? null : form.originalTitle.trim(),
-      year: numOrNull(form.year),
-      runtime: numOrNull(form.runtime),
-      genres: genres.length > 0 ? genres : null,
-      ...(media.value.kind === 'tv'
-        ? { seasons: form.seasons.map((season) => ({ ...season })) }
-        : {}),
-      summary: form.summary.trim() === '' ? null : form.summary,
-      posterUrl: form.posterUrl.trim() === '' ? null : form.posterUrl.trim(),
-      backdropUrl: form.backdropUrl.trim() === '' ? null : form.backdropUrl.trim(),
-      comment: form.comment.trim() === '' ? null : form.comment,
-      status: form.status,
-      rating: form.rating,
-      locked: form.locked,
-    });
-    mode.value = 'view';
-    confirmSave.value = false;
-    emit('updated', updated);
-    emit('saved', { before, updated });
-    void focusEditButton();
-  } catch (e: unknown) {
-    confirmSave.value = false;
-    if (e instanceof MediaConflictError) {
-      conflict.value = e.current;
-    } else {
-      error.value = describeError(e, t);
-      pushToast(t('mv.toast.saveFailed', { message: error.value }), { tone: 'error' });
-    }
-  } finally {
-    saving.value = false;
-  }
-}
 const watchDeps = {
   api: props.api,
   getEntry: () => props.entry,
@@ -307,15 +189,6 @@ const watchDeps = {
 };
 const setEpisodeStatus = createEpisodeWatchWriter(watchDeps);
 const setSeasonStatus = createSeasonWatchWriter(watchDeps);
-function loadConflictCurrent(): void {
-  if (!conflict.value) return;
-  emit('updated', conflict.value);
-  conflict.value = null;
-  mode.value = 'view';
-  pushToast(t('mv.toast.reloaded'), { tone: 'info' });
-  void focusEditButton();
-}
-
 const STATUS_CODES = [0, 1, 2, 3] as const;
 
 const currentMarkIds = computed(() => new Set(props.entry.marks.map((m) => m.id)));
@@ -405,11 +278,12 @@ async function createAndTag(): Promise<void> {
 
 <template>
   <UiDrawer
-    :open="true"
+    :open="drawerOpen"
     :label="media.title ?? media.id"
     panel-class="mv-drawer"
     :before-close="requestClose"
-    @close="emit('close')"
+    @close="beginClose"
+    @after-leave="emit('close')"
   >
     <UiAlert v-if="error" tone="error" role="alert" class="mb-3">{{ error }}</UiAlert>
     <ConflictRecovery
@@ -441,7 +315,10 @@ async function createAndTag(): Promise<void> {
             t(`mv.status.${kindVerb(media.kind)}.${media.status}`)
           }}</UiBadge>
           <UiBadge v-if="media.rating > 0">★ {{ media.rating }}</UiBadge>
-          <UiBadge v-if="media.locked">🔒</UiBadge>
+          <UiBadge v-if="media.locked" :title="t('mv.card.locked')">
+            <UiIcon name="lock" :size="12" />
+            <span class="sr-only">{{ t('mv.card.locked') }}</span>
+          </UiBadge>
         </div>
       </div>
       <UiTooltip :label="t('mv.detail.close')">

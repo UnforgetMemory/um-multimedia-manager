@@ -68,7 +68,7 @@ onBeforeUnmount(() => {
     :description="t('mv.shortcuts.description')"
     @close="closeHelp"
   >
-    <dl class="m-0 grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-sm">
+    <dl class="m-0 grid grid-cols-[auto_1fr] items-center gap-x-4 gap-y-2 text-ui-body">
       <template v-for="item in SHORTCUTS" :key="item.key">
         <dt class="m-0">
           <UiKbd>{{ item.key }}</UiKbd>

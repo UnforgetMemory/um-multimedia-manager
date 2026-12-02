@@ -5,7 +5,7 @@
  *
  * 角标与标签使用 `@umm/web-ui` 的 Badge/Chip（与本库其他页面同一视觉语义）。
  */
-import { computed, ref } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import { useI18n } from '../i18n';
 import type { MediaEntryResponse } from '@umm/contracts/api-media';
 import { UiBadge, UiChip, UiIcon } from '@umm/web-ui';
@@ -36,6 +36,20 @@ const statusLabel = computed(() =>
   t(`mv.status.${kindVerb(media.value.kind)}.${media.value.status}`),
 );
 const posterFailed = ref(false);
+/*
+ * 非 LCP 卡：图片解码完成前透明、完成后淡入（见 movies.css）。
+ * priority 卡（首屏前 4 张）直接显示，避免淡入把 LCP 绘制推迟一个过渡时长。
+ */
+const imgLoaded = ref(props.priority === true);
+function onPosterLoad(event: Event): void {
+  imgLoaded.value = true;
+  onCoverLoad(event);
+}
+onMounted(() => {
+  // 缓存命中时 load 事件可能在监听器挂载前已发生：用 complete 兜底，避免图片永久透明
+  const img = posterImg.value;
+  if (img?.complete && img.naturalWidth > 0) imgLoaded.value = true;
+});
 const kindIconName = computed(() => kindIcon(media.value.kind));
 const posterImg = ref<HTMLImageElement | null>(null);
 const { coverAspect, onCoverLoad } = useProductCoverAspect(media, posterImg);
@@ -82,7 +96,9 @@ const tvMeta = computed(() => {
         :loading="priority ? 'eager' : 'lazy'"
         :fetchpriority="priority ? 'high' : undefined"
         decoding="async"
-        @load="onCoverLoad"
+        :data-fade="priority ? 'false' : 'true'"
+        :data-loaded="imgLoaded ? 'true' : 'false'"
+        @load="onPosterLoad"
         @error="posterFailed = true"
       />
       <span v-else class="fallback">

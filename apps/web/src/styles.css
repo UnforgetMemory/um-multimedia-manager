@@ -1,5 +1,17 @@
 :root {
   color-scheme: light;
+  /*
+   * 记录视图壳的内边距（唯一事实源）：顶栏负外边距 = -(该值)，
+   * 1080p/1440p/4K 壳变宽时顶栏 bleed 与内容左缘仍对齐。
+   */
+  --shell-pad: 24px;
+  /*
+   * 记录视图壳宽（ADR-081）：三档上移的单一事实源。
+   * 之前是 6 处字面量（`.shell` 与 `.shell--wide` 各自在 1920/2560/3200 里写死），
+   * 而电影视图在 movies.css 把 `.shell--wide` 改成全铺（`max-width: none`），
+   * 那三档覆盖对电影视图根本没生效 —— 见 movies.css 的 `--mv-shell-max`。
+   */
+  --shell-max: 1100px;
   /* 全站单一调色板：旧页面变量全部指向 @umm/web-ui 语义令牌（浅/深主题只换令牌值） */
   --ink: var(--ui-ink);
   --muted: var(--ui-muted);
@@ -12,6 +24,15 @@
   box-sizing: border-box;
 }
 
+/*
+ * 吸顶顶栏会盖住「跳转/锚点/程序化 scrollIntoView」的落点。
+ * scroll-padding 让滚动定位自动留出导航条高度（WCAG 2.4.11 的滚动侧兜底）；
+ * 值跟随控件档位，1080p/1440p/4K 的顶栏变高时 padding 同步变大。
+ */
+html {
+  scroll-padding-top: calc(var(--ui-control-md) + 40px);
+}
+
 body {
   margin: 0;
   font-family:
@@ -21,6 +42,12 @@ body {
     sans-serif;
   color: var(--ink);
   background: var(--bg);
+}
+
+/* 文本选区用品牌柔和底：默认蓝紫选区与冷灰/暖白两套主题都不协调 */
+::selection {
+  background: var(--ui-brand-soft);
+  color: var(--ui-ink);
 }
 
 /*
@@ -86,9 +113,9 @@ a:hover {
 }
 
 .shell {
-  max-width: 1100px;
+  max-width: var(--shell-max);
   margin: 0 auto;
-  padding: 24px 24px 48px;
+  padding: var(--shell-pad) var(--shell-pad) 48px;
   /*
    * 顶栏 chrome 用负外边距铺到 shell 内边距之外（iOS 全宽导航条）。
    * 窄屏下这条 bleed 会比视口宽出一个内边距；`clip` 只裁切、不建立滚动容器，
@@ -107,21 +134,25 @@ a:hover {
  * 不放大字号——字号阶梯由 @umm/web-ui theme.css 的固定档位统一负责。
  */
 @media (min-width: 1920px) {
+  :root {
+    --shell-max: 1240px;
+    --shell-pad: 32px;
+  }
+
   .shell {
-    max-width: 1240px;
-    padding: 32px 32px 56px;
+    padding: var(--shell-pad) var(--shell-pad) 56px;
   }
 }
 
 @media (min-width: 2560px) {
-  .shell {
-    max-width: 1400px;
+  :root {
+    --shell-max: 1400px;
   }
 }
 
 @media (min-width: 3200px) {
-  .shell {
-    max-width: 1560px;
+  :root {
+    --shell-max: 1560px;
   }
 }
 
@@ -138,7 +169,7 @@ a:hover {
   background: var(--ui-surface);
   color: var(--ui-ink);
   padding: 8px 12px;
-  font-size: 13px;
+  font-size: var(--ui-font-size-body-sm);
   text-decoration: none;
   box-shadow: var(--ui-shadow-card);
   /* 只动 transform（合成层），时长/曲线走令牌 */
@@ -166,26 +197,38 @@ a:hover {
   display: flex;
   align-items: center;
   gap: 16px;
-  margin: 0 -24px 16px;
-  padding: 12px 24px;
+  margin: 0 calc(var(--shell-pad) * -1) 16px;
+  padding: 12px var(--shell-pad);
   background: var(--ui-material-chrome);
-  backdrop-filter: var(--ui-blur-chrome);
-  -webkit-backdrop-filter: var(--ui-blur-chrome);
+  /*
+   * Chrome 只认 unprefixed backdrop-filter，构建器又会合并同值的 -webkit-；
+   * 用变量 + @supports 各写一次，Safari 走 prefixed、Chrome 走 unprefixed。
+   */
+  --topbar-backdrop: var(--ui-blur-chrome);
+  -webkit-backdrop-filter: var(--topbar-backdrop);
   border-bottom: 1px solid var(--ui-line);
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .topbar {
+    backdrop-filter: var(--topbar-backdrop);
+  }
 }
 
 /* 用户要求减弱透明时，chrome 回到不透明页面底（内容可读性优先于材质观感） */
 @media (prefers-reduced-transparency: reduce) {
   .topbar {
+    --topbar-backdrop: none;
     background: var(--ui-page);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
   }
 }
 
 .topbar h1 {
-  font-size: 20px;
+  font-size: var(--ui-font-size-title-lg);
   margin: 0;
+  /* 品牌不参与换行：721–960 的挤压交给 nav 内部横向滚动，避免 h1 拆成两行 */
+  white-space: nowrap;
+  flex-shrink: 0;
 }
 
 /* 顶栏选择器由 UiSelect 原语负责外观与焦点；健康态由 UiBadge 负责。 */
@@ -207,15 +250,17 @@ a:hover {
   .records-title {
     margin: 0;
     font-family: var(--font-display);
-    font-size: 20px;
+    font-size: var(--ui-font-size-title-lg);
     line-height: 1.25;
     color: var(--ink);
+    text-wrap: balance;
   }
 
   .records-lead {
     margin: 4px 0 0;
-    font-size: 12px;
+    font-size: var(--ui-font-size-small);
     color: var(--muted);
+    text-wrap: pretty;
   }
   background: var(--surface);
   border: 1px solid var(--line);
@@ -229,7 +274,7 @@ a:hover {
   flex-wrap: wrap;
   gap: 16px;
   margin-bottom: 12px;
-  font-size: 13px;
+  font-size: var(--ui-font-size-body-sm);
 }
 
 /* 记录镜像过滤栏：控件外观由 @umm/web-ui 提供，这里只管栅格尺寸 */
@@ -259,7 +304,10 @@ a:hover {
 /* 记录详情（长 URL / 键 / 备注）同样禁止横向溢出。 */
 .detail-panel {
   overflow-wrap: anywhere;
-  /* 由 UiDialog 承载定位/焦点陷阱/Escape/inert，这里只保留业务尺寸与内边距 */
+  /*
+   * 宽度交给 UiDialog 的 md 档（672 → 800/896/992）；base 覆写到 720，
+   * 因为记录详情的事实表比普通表单需要更宽的标签列。
+   */
   max-width: 720px;
   max-height: 80vh;
   border-radius: var(--ui-radius-popover);
@@ -276,7 +324,7 @@ a:hover {
 
 .detail-header h3 {
   margin: 0;
-  font-size: 16px;
+  font-size: var(--ui-font-size-title);
   word-break: break-all;
 }
 
@@ -289,7 +337,7 @@ a:hover {
   grid-template-columns: 140px 1fr;
   gap: 6px 12px;
   margin: 0;
-  font-size: 13px;
+  font-size: var(--ui-font-size-body-sm);
 }
 
 .detail-grid dt {
@@ -301,6 +349,29 @@ a:hover {
   word-break: break-all;
 }
 
+/* 1080p+：记录详情跟随 md 档加宽，事实表标签列同步加深 */
+@media (min-width: 1920px) {
+  .detail-panel {
+    padding: 20px 24px 24px;
+  }
+
+  .detail-grid {
+    grid-template-columns: 160px 1fr;
+  }
+}
+
+@media (min-width: 2560px) {
+  .detail-grid {
+    grid-template-columns: 180px 1fr;
+  }
+}
+
+@media (min-width: 3200px) {
+  .detail-grid {
+    grid-template-columns: 200px 1fr;
+  }
+}
+
 .link-chip {
   display: inline-block;
   background: var(--ui-surface-2);
@@ -310,7 +381,7 @@ a:hover {
 }
 
 .lang-picker {
-  font-size: 12px;
+  font-size: var(--ui-font-size-small);
   color: var(--muted);
   white-space: nowrap;
   display: inline-flex;
@@ -325,13 +396,36 @@ a:hover {
   width: 104px;
 }
 
+/*
+ * 1080p/1440p/4K：字号逐档变大后，固定 104px 会夹住「简体中文 + 箭头」。
+ * 与 theme.css 的大屏密度阶梯同档位加宽，避免控件内部文字被裁。
+ */
+@media (min-width: 1920px) {
+  .lang-picker-select {
+    width: 120px;
+  }
+}
+
+@media (min-width: 2560px) {
+  .lang-picker-select {
+    width: 136px;
+  }
+}
+
+@media (min-width: 3200px) {
+  .lang-picker-select {
+    width: 152px;
+  }
+}
+
 .lang-picker-label {
-  font-size: 12px;
+  font-size: var(--ui-font-size-small);
 }
 
 /* 顶栏导航：窄屏改为横向滚动，项内文字不换行（英文 + dev 画廊项时避免两行挤压） */
 .topbar nav {
   max-width: 100%;
+  min-width: 0;
   overflow-x: auto;
   scrollbar-width: none;
 }
@@ -347,7 +441,8 @@ a:hover {
 
 .topbar-controls {
   display: flex;
-  flex-wrap: wrap;
+  /* 语言/主题两组保持一行；≤720 才允许组内换行 */
+  flex-wrap: nowrap;
   align-items: center;
   gap: 8px 12px;
   margin-left: auto;
@@ -362,55 +457,22 @@ a:hover {
 /* ==================== 响应式顶栏（窄屏） ==================== */
 
 /*
- * 顶栏是 flex 单行布局，窄屏下品牌/导航/健康态/语言/主题五组内容总宽超视口，
- * 会把文档撑出横向滚动（实测 390px 视口下 documentElement.scrollWidth=488）。
- * 允许换行 + 控件组右对齐；≤480 时健康态让位（离线由错误横幅兜底）。
+ * 中间宽度带（721–960）：顶栏五组内容单行放不下，但还不至于像手机那样整体换行。
+ * 健康徽章让位（离线仍由错误横幅兜底），品牌不换行，语言/主题保持一行；
+ * 记录视图同时把 220px 侧栏转成横向条，把宽度让给 5 列表格。≤720 再走完整手机布局。
  */
-@media (max-width: 720px) {
-  .shell {
-    padding: 16px 16px 40px;
-  }
-
-  .topbar {
-    flex-wrap: wrap;
-    gap: 8px 12px;
-    margin: 0 -16px 12px;
-    padding: 10px 16px;
-  }
-
-  .topbar h1 {
-    font-size: 18px;
-  }
-
-  .topbar .spacer {
-    display: none;
-  }
-
-  .topbar .lang-picker {
-    margin-left: 0;
-  }
-}
-
-@media (max-width: 480px) {
-  /* .shell--wide 下的 .health 带 display:inline-flex（特异性 0,3,0），此处必须同权覆盖 */
+@media (max-width: 1023px) {
+  /* .shell--wide 下的健康态带 display:inline-flex（特异性 0,3,0），此处必须同权覆盖 */
   .topbar .topbar-health,
   .shell.shell--wide .topbar .topbar-health {
     display: none;
   }
-}
 
-/* 侧栏作为 grid 子项必须可压缩：否则窄屏横向滚动列表会把整列撑宽（min-width:auto 的坑） */
-.stores {
-  min-width: 0;
-}
-
-/* 记录镜像页：窄屏改为上下布局，宽表格在卡片内横向滚动（不撑破文档） */
-@media (max-width: 720px) {
   .layout {
     grid-template-columns: 1fr;
   }
 
-  /* 侧栏在窄屏转为横向滚动条（UiSideNav 内部是 ul，故覆写 ul） */
+  /* 侧栏转为横向滚动条（UiSideNav 内部是 ul，故覆写 ul） */
   .stores ul {
     min-width: 0;
     flex-direction: row;
@@ -430,7 +492,73 @@ a:hover {
   .records {
     overflow-x: auto;
   }
+}
 
+/*
+ * 手机宽度（≤720）：顶栏整体允许换行 + 控件组右对齐；
+ * 语言/主题组内也允许换行（两组各占一行，不再挤压品牌/导航）。
+ */
+@media (max-width: 767px) {
+  :root {
+    --shell-pad: 16px;
+  }
+
+  .shell {
+    padding: var(--shell-pad) var(--shell-pad) 40px;
+  }
+
+  .topbar {
+    flex-wrap: wrap;
+    gap: 8px 12px;
+    margin: 0 calc(var(--shell-pad) * -1) 12px;
+    padding: 10px var(--shell-pad);
+  }
+
+  /* 手机档品牌降一档：title-lg(20) → title(16)。必须写令牌而不是字面量 18px——
+     18 不在 iOS 刻度上（guard：ds:check 的 web 排版令牌化），而且字面量会在大屏档
+     停止缩放（1080p+ 应当跟着 title-lg 阶梯上移）。 */
+  .topbar h1 {
+    font-size: var(--ui-font-size-title);
+  }
+
+  .topbar .spacer {
+    display: none;
+  }
+
+  .topbar-controls {
+    flex-wrap: wrap;
+  }
+
+  .topbar .lang-picker {
+    margin-left: 0;
+  }
+}
+
+/* ==================== 顶层视图切换（电影 / 记录镜像 / 画廊） ==================== */
+/*
+ * out-in + 只写进入过渡：旧视图先卸载（避免两个 main 的 id="main-content" 同时在 DOM），
+ * 新视图 120ms 淡入 + 4px 上浮。不写离开过渡——旧电影视图在 shell--wide 被移除的瞬间
+ * 会被挤进 1100px 容器，交叉淡出期间会看到一次明显的横向回流。
+ * 只动 opacity/transform（合成层），时长/曲线走令牌；reduce-motion 由 theme.css 全局收敛。
+ */
+.view-switch-enter-active {
+  transition:
+    opacity var(--ui-dur-fast) var(--ui-ease-standard),
+    transform var(--ui-dur-fast) var(--ui-ease-standard);
+}
+
+.view-switch-enter-from {
+  opacity: 0;
+  transform: translateY(4px);
+}
+
+/* 侧栏作为 grid 子项必须可压缩：否则窄屏横向滚动列表会把整列撑宽（min-width:auto 的坑） */
+.stores {
+  min-width: 0;
+}
+
+/* 记录详情在手机宽度改为单列表单式布局（表格/侧栏规则已在 ≤960 块） */
+@media (max-width: 767px) {
   .detail-grid {
     grid-template-columns: 1fr;
   }

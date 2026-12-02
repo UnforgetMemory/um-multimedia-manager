@@ -11,6 +11,13 @@
  */
 
 :root {
+  /*
+   * 海报墙壳宽（ADR-081）：电影视图把 `.shell--wide` 改成全铺（`max-width: none`），
+   * 所以宽度约束落在这层容器上。base 1600 与改造前完全一致；
+   * 三档用 +500 的固定偏移跟随 `--shell-max`（1920/2560/3200 各上一档），
+   * 让 4K 上「记录」与「电影」一起变宽，而不是一个宽一个卡住。
+   */
+  --mv-shell-max: 1600px;
   /* —— iOS Grouped（light）：色彩/状态/阴影全部复用 @umm/web-ui 令牌（单一事实源） —— */
   --mv-bg: var(--ui-page);
   --mv-surface: var(--ui-surface);
@@ -21,8 +28,12 @@
   --mv-line: var(--ui-line);
   --mv-line-strong: var(--ui-line-strong);
   --mv-brand: var(--ui-brand); /* systemBlue 文字档——导航/主按钮/焦点 */
+  /* 实底品牌对：承载白字的填充面（计数角标等），与文字档分开取档 */
+  --mv-brand-solid: var(--ui-brand-solid);
+  --mv-brand-solid-ink: var(--ui-brand-solid-ink);
   --mv-shadow-card: var(--ui-shadow-card);
   --mv-shadow-card-hover: var(--ui-shadow-card-hover);
+  --mv-shadow-bar-up: var(--ui-shadow-bar-up);
   /*
    * 海报兜底专用色（刻意不接语义令牌）：缺海报时的中性占位渐变，
    * 与主题的状态/品牌语义色分离；深浅两档各给一组。
@@ -73,6 +84,7 @@
   font-weight: 700;
   letter-spacing: 0;
   line-height: var(--ui-line-height-display);
+  text-wrap: balance;
 }
 
 .mv-hero p {
@@ -81,6 +93,7 @@
   color: var(--mv-muted);
   font-size: var(--ui-font-size-body);
   line-height: 1.75;
+  text-wrap: pretty;
 }
 
 .mv-hero-stats {
@@ -99,7 +112,7 @@
 
 .mv-hero-stats span {
   color: var(--mv-muted);
-  font-size: 11px;
+  font-size: var(--ui-font-size-caption);
   letter-spacing: 0.1em;
 }
 
@@ -113,7 +126,7 @@
   border-bottom: 1px solid var(--mv-line);
   background: var(--mv-surface-2);
   color: var(--mv-muted);
-  font-size: 12px;
+  font-size: var(--ui-font-size-small);
 }
 
 .mv-mock-ribbon b {
@@ -123,7 +136,7 @@
 }
 
 .mv-health {
-  font-size: 12px;
+  font-size: var(--ui-font-size-small);
   color: var(--mv-muted);
   font-variant-numeric: tabular-nums;
 }
@@ -166,7 +179,7 @@
 }
 
 .mv-filter-label {
-  font-size: 11px;
+  font-size: var(--ui-font-size-caption);
   font-weight: 600;
   letter-spacing: 0.02em;
   color: var(--mv-muted);
@@ -291,6 +304,11 @@
   box-shadow: var(--mv-shadow-card-hover);
 }
 
+/* 按压回弹：hover 抬升 → 按下只留 1px，形成「按得下去」的反馈 */
+.mv-card:active .poster {
+  transform: translateY(-1px);
+}
+
 /*
  * 键盘焦点环只留一层：卡片按钮本身不画 UA 环，视觉环由 poster 承担
  * （.mv-card:focus-visible .poster 的 2px --mv-brand）。
@@ -309,6 +327,28 @@
   height: 100%;
   object-fit: cover;
   display: block;
+  /*
+   * 图片解码完成前先保持透明，完成后 180ms 淡入，避免 Lazy 图在滚动时「啪」地出现。
+   * 只对非 LCP 卡启用（PosterCard 的 priority 卡不挂 data-fade），LCP 候选保持即时绘制。
+   */
+  transition:
+    opacity var(--ui-dur-base) var(--ui-ease-standard),
+    transform var(--ui-dur-base) var(--ui-ease-standard);
+}
+
+.mv-card .poster img[data-fade='true'] {
+  opacity: 0;
+}
+
+.mv-card .poster img[data-fade='true'][data-loaded='true'] {
+  opacity: 1;
+}
+
+/* 指针悬浮时轻微推近海报（仅在图片已就绪时），与卡片抬升共同形成层次 */
+@media (hover: hover) and (pointer: fine) {
+  .mv-card:hover .poster img[data-loaded='true'] {
+    transform: scale(1.03);
+  }
 }
 
 .mv-card .poster .fallback {
@@ -319,7 +359,7 @@
   justify-content: center;
   padding: 12px;
   font-family: var(--mv-font-display);
-  font-size: 16px;
+  font-size: var(--ui-font-size-title);
   color: var(--mv-ink-soft);
   text-align: center;
   line-height: 1.4;
@@ -338,7 +378,7 @@
 }
 
 .mv-badge {
-  font-size: 11px;
+  font-size: var(--ui-font-size-caption);
   font-weight: 600;
   padding: 3px 8px;
   border-radius: var(--mv-radius-chip);
@@ -382,7 +422,7 @@
 }
 
 .mv-card .title {
-  font-size: 14px;
+  font-size: var(--ui-font-size-body);
   font-weight: 600;
   line-height: 1.35;
   display: -webkit-box;
@@ -397,7 +437,7 @@
 }
 
 .mv-card .sub {
-  font-size: 12px;
+  font-size: var(--ui-font-size-small);
   color: var(--mv-muted);
   font-variant-numeric: tabular-nums;
   display: flex;
@@ -417,7 +457,7 @@
 .mv-card .card-marks .more {
   flex: none;
   color: var(--mv-muted);
-  font-size: 11px;
+  font-size: var(--ui-font-size-caption);
   opacity: 0.65;
   white-space: nowrap;
 }
@@ -439,8 +479,14 @@
  * 否则标题把抽屉撑出 ~2900px 横向溢出（页面 doc 不滚，但抽屉内部横向滚/裁切）。
  * 顶层规则（不限 reduce），并给标题 min-width:0 以允许收缩。
  */
+/*
+ * ADR-068：抽屉是「组件容器」，不是页面。季行等内部网格必须按抽屉宽度换行，
+ * 而不是按视口宽度——否则 1440px 视口下抽屉里的 6 列会被压成 50px 的按钮（实测）。
+ */
 .mv-drawer {
   overflow-wrap: anywhere;
+  container-type: inline-size;
+  container-name: mv-drawer;
 }
 
 .mv-drawer header h2 {
@@ -482,20 +528,21 @@
   color: var(--mv-ink-soft);
   text-align: center;
   padding: 10px;
-  font-size: 14px;
+  font-size: var(--ui-font-size-body);
 }
 
 .mv-drawer h2 {
   font-family: var(--mv-font-display);
-  font-size: 24px;
+  font-size: var(--ui-font-size-display);
   line-height: 1.25;
   margin: 0 0 4px;
   padding-right: 40px; /* 长标题不与右上关闭钮重叠（36 钮 + 4 间距，4/8 栅格） */
+  text-wrap: balance;
 }
 
 .mv-drawer .original {
   color: var(--mv-muted);
-  font-size: 13px;
+  font-size: var(--ui-font-size-body-sm);
   margin-bottom: 8px;
 }
 
@@ -505,7 +552,7 @@
 }
 
 .mv-section h3 {
-  font-size: 12px;
+  font-size: var(--ui-font-size-small);
   font-weight: 700;
   letter-spacing: 0.1em;
   text-transform: uppercase;
@@ -521,24 +568,25 @@
 }
 
 .mv-facts dt {
-  font-size: 11px;
+  font-size: var(--ui-font-size-caption);
   color: var(--mv-muted);
   margin-bottom: 2px;
 }
 
 .mv-facts dd {
   margin: 0;
-  font-size: 14px;
+  font-size: var(--ui-font-size-body);
   font-variant-numeric: tabular-nums;
 }
 
 .mv-summary {
   /* 完整外边距：只写 margin-top 会留下 UA 的 1em 下边距（无 preflight） */
   margin: 12px 0 0;
-  font-size: 14px;
+  font-size: var(--ui-font-size-body);
   line-height: 1.75;
   color: var(--mv-ink-soft);
   white-space: pre-wrap;
+  text-wrap: pretty;
 }
 
 .mv-row {
@@ -553,7 +601,7 @@
   border: 1px solid color-mix(in oklab, var(--mv-st-wish) 40%, transparent);
   border-radius: 10px;
   padding: 12px 16px;
-  font-size: 13px;
+  font-size: var(--ui-font-size-body-sm);
   margin-bottom: 16px;
   display: flex;
   flex-direction: column;
@@ -568,7 +616,7 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
-  font-size: 13px;
+  font-size: var(--ui-font-size-body-sm);
 }
 
 .mv-links .link {
@@ -585,7 +633,7 @@
 .mv-links .key {
   color: var(--mv-muted);
   font-family: var(--font-mono);
-  font-size: 12px;
+  font-size: var(--ui-font-size-mono);
 }
 
 .mv-provenance {
@@ -660,21 +708,24 @@
   padding: 14px var(--mv-gutter);
   border-bottom: 1px solid var(--ui-line);
   background: var(--ui-material-chrome);
-  backdrop-filter: var(--ui-blur-chrome);
-  -webkit-backdrop-filter: var(--ui-blur-chrome);
+  /* unprefixed 由 styles.css 的 @supports(.topbar) 统一补；变量让 reduce 偏好同步生效 */
+  -webkit-backdrop-filter: var(--topbar-backdrop);
 }
 
 @media (prefers-reduced-transparency: reduce) {
   .shell.shell--wide .topbar {
     background: var(--ui-page);
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
   }
 }
 
+/*
+ * 电影视图（宽壳）的品牌只改字族/字重/字距，**不重复声明字号**：
+ * 字号唯一源在 styles.css 的 `.topbar h1`（title-lg 阶梯 + ≤720 降一档 title）。
+ * 早先这里也写了 font-size，特异性 0,2,1 会压掉 ≤720 的媒体查询覆盖（0,1,1），
+ * 手机档品牌实际仍是 20px——同一坑在 `.topbar-health` 已经踩过一次（见 styles.css）。
+ */
 .shell.shell--wide .topbar h1 {
   font-family: var(--mv-font-display);
-  font-size: 20px;
   font-weight: 700;
   letter-spacing: 0.02em;
 }
@@ -682,7 +733,7 @@
 /* 顶栏健康态由 AppTopbar 的 UiBadge 负责；电影页保留 mock ribbon 的 .mv-health。 */
 .shell.shell--wide .lang-picker {
   color: var(--mv-muted);
-  font-size: 12px;
+  font-size: var(--ui-font-size-small);
 }
 
 /* 语言/主题由 UiSelect 原语负责几何与焦点；保留电影页自己的间距层。 */
@@ -694,7 +745,7 @@
  * 统计条占满整行、海报最小宽收 132、抽屉全宽。480 追加手机档：分段/下拉/按钮
  * 均分整行，抽屉小海报收 96，事实表两列起排。
  */
-@media (max-width: 720px) {
+@media (max-width: 767px) {
   .mv-hero {
     gap: 16px;
     padding-top: 24px;
@@ -727,7 +778,7 @@
 
 @media (max-width: 480px) {
   .mv-hero-stats b {
-    font-size: 20px;
+    font-size: var(--ui-font-size-title-lg);
   }
 
   .mv-hero-stats span {
@@ -753,7 +804,7 @@
   }
 
   .mv-drawer h2 {
-    font-size: 20px;
+    font-size: var(--ui-font-size-title-lg);
   }
 
   .mv-facts {
@@ -771,14 +822,76 @@
   bottom: 0;
   z-index: 2;
   margin-top: 8px;
-  padding: 12px 0;
-  border-top: 1px solid var(--mv-line);
+  padding: 16px 0 12px;
+  border-top: 1px solid color-mix(in oklab, var(--mv-line) 70%, transparent);
+  /*
+   * 尾部对齐（iOS 表单惯例）：主操作贴抽屉右缘。
+   * 也避开底部居中的 toast 栈——toast 的行动按钮在浮层期间仍可点，
+   * 左对齐的「编辑」会正好落在 toast 的「撤销」下方（media-kinds 实测无法点击）。
+   */
+  justify-content: flex-end;
+  /*
+   * 底部磨砂：顶部完全透明（内容透出并被 blur/saturate 磨砂）→ 30% 处 55% → 底部 94%，
+   * 形成「内容滚到底部被磨砂渐隐」的层次，而不是一条实色底栏。
+   * ::before 再把磨砂向上淡出 24px，避免 blur 区域出现硬边。
+   */
   background: linear-gradient(
     to bottom,
-    color-mix(in srgb, var(--mv-surface) 86%, transparent),
-    var(--mv-surface) 46%
+    transparent 0%,
+    color-mix(in oklab, var(--mv-surface) 55%, transparent) 30%,
+    color-mix(in oklab, var(--mv-surface) 94%, transparent) 100%
   );
-  backdrop-filter: blur(6px);
+  /*
+   * 构建器会把「与 -webkit- 同值的 unprefixed backdrop-filter」合并掉，而 Chrome
+   * 只认 unprefixed（实测 CSS.supports('-webkit-backdrop-filter')=false）。因此
+   * 用自定义属性 + @supports 各写一次，Safari 走 prefixed、Chrome 走 unprefixed。
+   */
+  --drawer-bar-backdrop: blur(24px) saturate(180%);
+  -webkit-backdrop-filter: var(--drawer-bar-backdrop);
+  /* 向上投影走令牌（ADR-046 D2：apps/web 不留字面色值） */
+  box-shadow: var(--mv-shadow-bar-up);
+}
+
+/* 磨砂向上淡出层：只负责 blur + 渐隐，点击穿透 */
+.mv-drawer-actions::before {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 100%;
+  left: 0;
+  height: 24px;
+  pointer-events: none;
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    color-mix(in oklab, var(--mv-surface) 45%, transparent) 100%
+  );
+  -webkit-backdrop-filter: blur(8px);
+  -webkit-mask-image: linear-gradient(to top, black 20%, transparent 100%);
+  mask-image: linear-gradient(to top, black 20%, transparent 100%);
+}
+
+@supports (backdrop-filter: blur(1px)) {
+  .mv-drawer-actions {
+    backdrop-filter: var(--drawer-bar-backdrop);
+  }
+
+  .mv-drawer-actions::before {
+    backdrop-filter: blur(8px);
+  }
+}
+
+/* 减弱透明偏好下回到不透明底栏（内容可读性优先于材质观感） */
+@media (prefers-reduced-transparency: reduce) {
+  .mv-drawer-actions {
+    --drawer-bar-backdrop: none;
+    background: var(--mv-surface);
+    box-shadow: none;
+  }
+
+  .mv-drawer-actions::before {
+    display: none;
+  }
 }
 
 /*
@@ -916,7 +1029,8 @@ html[data-theme='dark'] .mv-drawer .big-poster img {
 .mv-skeleton-wall,
 .mv-load-more {
   width: 100%;
-  max-width: 1600px;
+  /* ADR-081：跟随密度阶梯（base 1600 = 旧硬编码值；4K 上到 2060）。 */
+  max-width: var(--mv-shell-max);
   margin-inline: auto;
   box-sizing: border-box;
 }
@@ -954,7 +1068,7 @@ html[data-theme='dark'] .mv-drawer .big-poster img {
   background: var(--mv-surface);
   color: var(--mv-muted);
   font: inherit;
-  font-size: 14px;
+  font-size: var(--ui-font-size-body);
   text-align: left;
   cursor: pointer;
   transition:
@@ -987,15 +1101,35 @@ html[data-theme='dark'] .mv-drawer .big-poster img {
   height: 20px;
   padding: 0 6px;
   border-radius: var(--mv-radius-chip);
-  background: var(--mv-brand);
-  color: var(--mv-brand-ink);
-  font-size: 11px;
+  background: var(--mv-brand-solid);
+  color: var(--mv-brand-solid-ink);
+  font-size: var(--ui-font-size-caption);
   font-weight: 700;
 }
 
 /* 筛选 Modal：内层面板去掉页面级 margin/边框/背景 */
 .mv-filter-dialog {
-  width: min(720px, calc(100vw - 32px));
+  /* 宽度按固定档位上移：720 是设计意图（此前被 width=sm 的 max-w-md 448 截断） */
+  --mv-filter-width: 720px;
+  width: min(var(--mv-filter-width), calc(100vw - 32px));
+}
+
+@media (min-width: 1920px) {
+  .mv-filter-dialog {
+    --mv-filter-width: 800px;
+  }
+}
+
+@media (min-width: 2560px) {
+  .mv-filter-dialog {
+    --mv-filter-width: 880px;
+  }
+}
+
+@media (min-width: 3200px) {
+  .mv-filter-dialog {
+    --mv-filter-width: 960px;
+  }
 }
 
 .mv-filter-dialog .mv-filters-main {
@@ -1063,19 +1197,19 @@ html[data-theme='dark'] .mv-drawer .big-poster img {
 }
 .mv-season-special-label {
   color: var(--mv-muted);
-  font-size: 12px;
+  font-size: var(--ui-font-size-small);
   font-weight: 600;
   white-space: nowrap;
 }
 .mv-season-error {
   margin: 0 0 8px;
   color: var(--ui-danger);
-  font-size: 12px;
+  font-size: var(--ui-font-size-small);
 }
 .mv-season-note {
   margin: 0 0 8px;
   color: var(--mv-muted);
-  font-size: 12px;
+  font-size: var(--ui-font-size-small);
 }
 .mv-episode-editor {
   display: flex;
@@ -1106,12 +1240,12 @@ html[data-theme='dark'] .mv-drawer .big-poster img {
 }
 .mv-episode-page-label {
   color: var(--mv-muted);
-  font-size: 12px;
+  font-size: var(--ui-font-size-small);
   font-variant-numeric: tabular-nums;
 }
 .mv-episode-edit-number {
   color: var(--mv-muted);
-  font-size: 12px;
+  font-size: var(--ui-font-size-small);
   font-variant-numeric: tabular-nums;
 }
 .mv-season-actions {
@@ -1119,13 +1253,35 @@ html[data-theme='dark'] .mv-drawer .big-poster img {
   flex-wrap: wrap;
   gap: 8px;
 }
-@media (max-width: 480px) {
+/*
+ * 季编辑行的紧凑布局按**抽屉内容盒**切换（抽屉 560px − 左右各 20/24px 内边距 ≈ 512–520px）。
+ * 用 @container 而不是 @media：同一条规则在 1440px 与 320px 视口下都生效，
+ * 因为抽屉宽度不随视口变化（≥sm 时 560px；<sm 时全宽）。
+ */
+@container mv-drawer (max-width: 540px) {
   .mv-season-row {
     grid-template-columns: 56px minmax(0, 1fr) 72px 96px;
   }
-  .mv-season-row > button {
-    grid-column: 1 / -1;
-    justify-self: end;
+  /*
+   * 状态选择器的 `min-width: 104px` 原本是给 6 列布局用的；在 96px 轨道里它会撑出 8px
+   * （实测 rowOverflow=8，子元素诊断直接指到它）。紧凑布局下让轨道说话：宽度交给网格。
+   */
+  .mv-season-status {
+    min-width: 0;
+    width: 100%;
+  }
+  /*
+   * 两个操作按钮并排占满第二行（各两个轨道）：原先「各占一整行 + 右对齐」会让按钮
+   * 与相邻控件只有 8px 间距、且被相邻行部分遮挡——axe 的 target-size(serious) 实测：
+   * "partially obscured (smallest space is 50px by 23px)"。并排铺满后靶面 175×30、间距 8px，合规且更像 iOS 表单。
+   */
+  .mv-season-row > button:nth-last-child(2) {
+    grid-column: 1 / 3;
+    grid-row: 2;
+  }
+  .mv-season-row > button:last-child {
+    grid-column: 3 / 5;
+    grid-row: 2;
   }
 }
 
@@ -1136,7 +1292,7 @@ html[data-theme='dark'] .mv-drawer .big-poster img {
   gap: 12px;
   margin: 0 0 12px;
   color: var(--mv-muted);
-  font-size: 12px;
+  font-size: var(--ui-font-size-small);
 }
 .tv-season-grid {
   display: grid;
@@ -1192,7 +1348,7 @@ html[data-theme='dark'] .mv-drawer .big-poster img {
   align-items: center;
   justify-content: center;
   font-family: var(--mv-font-display);
-  font-size: 24px;
+  font-size: var(--ui-font-size-display);
   font-weight: 700;
   color: var(--mv-ink-soft);
 }
@@ -1208,7 +1364,7 @@ html[data-theme='dark'] .mv-drawer .big-poster img {
   min-width: 0;
 }
 .tv-season-title {
-  font-size: 14px;
+  font-size: var(--ui-font-size-body);
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -1216,12 +1372,12 @@ html[data-theme='dark'] .mv-drawer .big-poster img {
 }
 .tv-season-sub {
   color: var(--mv-muted);
-  font-size: 12px;
+  font-size: var(--ui-font-size-small);
   font-variant-numeric: tabular-nums;
 }
 .tv-special-title {
   margin: 20px 0 8px;
-  font-size: 14px;
+  font-size: var(--ui-font-size-body);
   font-weight: 600;
   color: var(--mv-ink-soft);
 }
@@ -1235,7 +1391,7 @@ html[data-theme='dark'] .mv-drawer .big-poster img {
 .tv-episode-progress {
   margin-left: auto;
   color: var(--mv-muted);
-  font-size: 12px;
+  font-size: var(--ui-font-size-small);
   font-variant-numeric: tabular-nums;
 }
 .tv-episode-sync {
@@ -1248,7 +1404,7 @@ html[data-theme='dark'] .mv-drawer .big-poster img {
   border-radius: var(--ui-radius-control);
   background: var(--ui-surface-2);
   color: var(--mv-ink-soft);
-  font-size: 12px;
+  font-size: var(--ui-font-size-small);
 }
 .tv-episode-grid {
   display: grid;
@@ -1306,11 +1462,11 @@ html[data-theme='dark'] .mv-drawer .big-poster img {
   justify-content: center;
   font-family: var(--mv-font-display);
   color: var(--mv-ink-soft);
-  font-size: 16px;
+  font-size: var(--ui-font-size-title);
   font-weight: 600;
 }
 .tv-episode-title {
-  font-size: 13px;
+  font-size: var(--ui-font-size-body-sm);
   font-weight: 600;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -1319,7 +1475,7 @@ html[data-theme='dark'] .mv-drawer .big-poster img {
 .tv-series-empty {
   margin: 0;
   color: var(--mv-muted);
-  font-size: 13px;
+  font-size: var(--ui-font-size-body-sm);
 }
 
 /* ==================== 大屏密度（720p → 2160p） ====================
@@ -1331,16 +1487,7 @@ html[data-theme='dark'] .mv-drawer .big-poster img {
 @media (min-width: 1920px) {
   :root {
     --mv-gutter: 48px;
-  }
-
-  .mv-hero,
-  .mv-kind-tabs,
-  .mv-toolbar,
-  .mv-banner-slot,
-  .mv-wall,
-  .mv-skeleton-wall,
-  .mv-load-more {
-    max-width: 1840px;
+    --mv-shell-max: 1840px;
   }
 
   .mv-wall,
@@ -1352,16 +1499,7 @@ html[data-theme='dark'] .mv-drawer .big-poster img {
 @media (min-width: 2560px) {
   :root {
     --mv-gutter: 56px;
-  }
-
-  .mv-hero,
-  .mv-kind-tabs,
-  .mv-toolbar,
-  .mv-banner-slot,
-  .mv-wall,
-  .mv-skeleton-wall,
-  .mv-load-more {
-    max-width: 2080px;
+    --mv-shell-max: 2080px;
   }
 
   .mv-wall,
@@ -1373,20 +1511,85 @@ html[data-theme='dark'] .mv-drawer .big-poster img {
 @media (min-width: 3200px) {
   :root {
     --mv-gutter: 64px;
-  }
-
-  .mv-hero,
-  .mv-kind-tabs,
-  .mv-toolbar,
-  .mv-banner-slot,
-  .mv-wall,
-  .mv-skeleton-wall,
-  .mv-load-more {
-    max-width: 2320px;
+    --mv-shell-max: 2320px;
   }
 
   .mv-wall,
   .mv-skeleton-wall {
     grid-template-columns: repeat(auto-fill, minmax(216px, 1fr));
+  }
+}
+
+/* ==================== 720p 高度档（1280×720 / 1366×768 笔记本） ====================
+ * 宽度断点只管字号与列宽；矮视口还要收紧垂直节奏，否则首屏只剩半行海报。
+ * 只在桌面宽度生效，避免手机横屏被误伤。
+ */
+@media (min-width: 1024px) and (max-height: 820px) {
+  .mv-hero {
+    padding-top: 20px;
+    gap: 16px;
+  }
+
+  .mv-hero h2 {
+    margin-bottom: 8px;
+  }
+
+  .mv-kind-tabs {
+    margin: 8px auto;
+  }
+
+  .mv-toolbar {
+    padding-bottom: 12px;
+  }
+
+  .mv-wall,
+  .mv-skeleton-wall {
+    padding-top: 12px;
+  }
+}
+
+/* ==================== 大屏抽屉（1080p / 1440p / 4K） ====================
+ * 详情抽屉宽度固定 560px 时，字号上移一档后正文会显得拥挤；按同一断点阶梯加宽，
+ * 同时放大大海报与事实表最小列宽，保持「图 - 文」比例。
+ */
+@media (min-width: 1920px) {
+  .mv-drawer {
+    max-width: 640px;
+  }
+
+  .mv-drawer .big-poster {
+    width: 148px;
+  }
+
+  .mv-facts {
+    grid-template-columns: repeat(auto-fit, minmax(136px, 1fr));
+  }
+}
+
+@media (min-width: 2560px) {
+  .mv-drawer {
+    max-width: 720px;
+  }
+
+  .mv-drawer .big-poster {
+    width: 168px;
+  }
+
+  .mv-facts {
+    grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
+  }
+}
+
+@media (min-width: 3200px) {
+  .mv-drawer {
+    max-width: 800px;
+  }
+
+  .mv-drawer .big-poster {
+    width: 192px;
+  }
+
+  .mv-facts {
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
   }
 }

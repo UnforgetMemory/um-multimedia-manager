@@ -35,19 +35,29 @@ export interface RecordsViewData {
   loadRecordsData: () => Promise<void>;
 }
 
-/** 记录视图的取数编排（依赖注入，单测用假 refs 即可）。 */
-export function createRecordsViewData(deps: RecordsViewDataDeps): RecordsViewData {
-  async function bootstrap(): Promise<void> {
-    deps.clearError();
-    try {
-      deps.health.value = await deps.fetchHealth();
-    } catch (e: unknown) {
-      deps.onHealthFailure(e);
-    }
-    // 默认视图是电影墙：库列表/记录只在真正进入记录视图时取（此前无条件取，首屏白付两份请求）。
-    if (deps.view.value === 'records') await loadRecordsData();
-  }
+/**
+ * 记录视图的**数据**编排（不含健康探针）。
+ *
+ * ADR-062 把记录视图整体搬到 `records/RecordsView.vue` 后，`/health` 归 App（顶栏徽章），
+ * 记录视图只关心「库列表 + 首库记录」，因此单独开一个无 health 依赖的工厂：
+ * 记录视图挂载时调 `loadRecordsData()` 即可，不必为了取库列表去付一次 health 请求。
+ */
+export interface RecordsDataDeps {
+  readonly stores: { value: StoreSummary[] };
+  readonly activeStore: { value: string };
+  fetchStores: () => Promise<{ stores: StoreSummary[] }>;
+  /** 取当前库记录（由调用方 watch 驱动的同一函数）。 */
+  refreshRecords: () => Promise<void>;
+  clearError: () => void;
+  onFailure: (error: unknown) => void;
+}
 
+export interface RecordsData {
+  /** 库列表 + 首库记录（首库记录经 activeStore 触发 watch，不重复取）。 */
+  loadRecordsData: () => Promise<void>;
+}
+
+export function createRecordsData(deps: RecordsDataDeps): RecordsData {
   async function loadRecordsData(): Promise<void> {
     deps.clearError();
     try {
@@ -63,6 +73,27 @@ export function createRecordsViewData(deps: RecordsViewDataDeps): RecordsViewDat
     } catch (e: unknown) {
       deps.onFailure(e);
     }
+  }
+
+  return { loadRecordsData };
+}
+
+/**
+ * 记录视图 + 健康探针的取数编排（保留给「一个入口同时要 health 与记录」的调用方；
+ * 当前 App 与 RecordsView 已拆开，各自只取自己需要的）。
+ */
+export function createRecordsViewData(deps: RecordsViewDataDeps): RecordsViewData {
+  const { loadRecordsData } = createRecordsData(deps);
+
+  async function bootstrap(): Promise<void> {
+    deps.clearError();
+    try {
+      deps.health.value = await deps.fetchHealth();
+    } catch (e: unknown) {
+      deps.onHealthFailure(e);
+    }
+    // 默认视图是电影墙：库列表/记录只在真正进入记录视图时取（此前无条件取，首屏白付两份请求）。
+    if (deps.view.value === 'records') await loadRecordsData();
   }
 
   return { bootstrap, loadRecordsData };

@@ -256,7 +256,7 @@ function pagerTotalLast(): void {
       </h3>
       <div class="mb-3 flex flex-wrap items-center gap-2">
         <UiChip :pressed="true" color="#6d28d9"
-          >诺兰导演<span class="text-[11px] opacity-70">4</span></UiChip
+          >诺兰导演<span class="text-ui-caption opacity-70">4</span></UiChip
         >
         <UiChip color="#047857">高分经典</UiChip>
         <UiChip :interactive="false" :dot="false">title · tmdb</UiChip>
@@ -434,7 +434,7 @@ function pagerTotalLast(): void {
           aria-label="加载骨架示例"
         />
         <div
-          class="max-w-[320px] overflow-x-auto rounded-lg border border-dashed border-line-strong p-1"
+          class="max-w-80 overflow-x-auto rounded-lg border border-dashed border-line-strong p-1"
         >
           <UiTable
             :columns="tableColumns"

@@ -51,6 +51,7 @@ const { t } = useI18n();
   <UiDialog
     :open="open"
     :title="t('mv.filters.panel')"
+    width="md"
     panel-class="mv-filter-dialog"
     initial-focus="first"
     @close="emit('close')"
