@@ -2,14 +2,13 @@
 
 :host {
   /* ADR-034 P2：success 族回归 design-tokens 语义层（iOS 派生）；rating 走语义别名 */
-  --umm-overlay-bg: rgba(0, 0, 0, 0.5);
+  --umm-overlay-bg: rgb(0 0 0 / 0.5);
   --umm-rating-score: var(--umm-rating-gold-text);
 }
 
 :host(.umm-theme--dark) {
   --umm-accent: var(--umm-static-ios-brand-dark);
-  --umm-overlay-bg: rgba(0, 0, 0, 0.7);
-  --umm-rating-score: var(--umm-rating-gold-text);
+  --umm-overlay-bg: rgb(0 0 0 / 0.7);
 }
 
 /* ---- Page layout ---- */
@@ -68,9 +67,9 @@
   color: var(--umm-text-secondary);
   cursor: pointer;
   transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease;
+    background-color var(--umm-dur-fast) ease,
+    border-color var(--umm-dur-fast) ease,
+    color var(--umm-dur-fast) ease;
   border: 1px solid transparent;
 }
 
@@ -82,7 +81,7 @@
 
 .umm-filter-tab--active {
   color: var(--umm-accent);
-  background: rgba(99, 102, 241, 0.08);
+  background: rgb(99 102 241 / 0.08);
   border-color: var(--umm-accent);
   font-weight: 600;
 }
@@ -119,9 +118,9 @@
   font-weight: 500;
   cursor: pointer;
   transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease;
+    background-color var(--umm-dur-fast) ease,
+    border-color var(--umm-dur-fast) ease,
+    color var(--umm-dur-fast) ease;
   text-decoration: none;
   line-height: 1.4;
 }
@@ -273,18 +272,14 @@
   background: var(--umm-card-bg);
   border: 1px solid var(--umm-card-border);
   transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease;
+    transform var(--umm-dur-base) ease,
+    box-shadow var(--umm-dur-base) ease;
   cursor: pointer;
 }
 
 .umm-photo-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
-}
-
-:host(.umm-theme--dark) .umm-photo-card:hover {
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--umm-shadow-card-hover);
 }
 
 .umm-photo-cover {
@@ -296,7 +291,7 @@
 .umm-photo-cover .umm-image-img {
   will-change: transform;
   backface-visibility: hidden;
-  transition: transform 0.4s cubic-bezier(0.22, 0.61, 0.36, 1);
+  transition: transform 0.4s var(--umm-ease-out-soft);
 }
 
 .umm-photo-card:hover .umm-image-img {
@@ -342,10 +337,10 @@
   appearance: none;
   cursor: pointer;
   border-radius: 50%;
-  background: rgba(0, 0, 0, 0.55);
+  background: rgb(0 0 0 / 0.55);
   color: var(--umm-static-neutral-00);
   opacity: 0;
-  transition: opacity 0.2s ease;
+  transition: opacity var(--umm-dur-base) ease;
   z-index: var(--umm-z-floating, 100);
 }
 
@@ -354,7 +349,7 @@
 }
 
 .umm-dl-btn:hover {
-  background: rgba(0, 0, 0, 0.75);
+  background: rgb(0 0 0 / 0.75);
 }
 
 /* ---- Sidebar nav buttons (all_photos page) ---- */
@@ -377,8 +372,8 @@
   color: var(--umm-text-primary);
   cursor: pointer;
   transition:
-    background 0.15s,
-    border-color 0.15s;
+    background var(--umm-dur-fast),
+    border-color var(--umm-dur-fast);
   font-family: inherit;
   line-height: 1.4;
 }
@@ -394,7 +389,7 @@
   position: fixed;
   inset: 0;
   z-index: var(--umm-z-overlay, 300);
-  background: rgba(0, 0, 0, 0.92);
+  background: rgb(0 0 0 / 0.92);
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -409,12 +404,12 @@
   z-index: var(--umm-z-overlay, 300);
   background: none;
   border: none;
-  color: rgba(255, 255, 255, 0.8);
+  color: rgb(255 255 255 / 0.8);
   font-size: var(--umm-font-xl);
   line-height: 1;
   cursor: pointer;
   padding: 4px 8px;
-  transition: color 0.15s ease;
+  transition: color var(--umm-dur-fast) ease;
 }
 
 .umm-gallery-close:hover {
@@ -432,13 +427,13 @@
   align-items: center;
   justify-content: space-between;
   padding: 14px 24px;
-  background: linear-gradient(to top, rgba(0, 0, 0, 0.6), transparent);
+  background: linear-gradient(to top, rgb(0 0 0 / 0.6), transparent);
   pointer-events: none;
 }
 
 .umm-gallery-res {
   min-width: 140px;
-  color: rgba(255, 255, 255, 0.5);
+  color: rgb(255 255 255 / 0.5);
   font-size: var(--umm-font-sm);
   font-weight: 400;
   white-space: nowrap;
@@ -456,7 +451,7 @@
   align-items: center;
   justify-content: flex-end;
   min-width: 100px;
-  color: rgba(255, 255, 255, 0.8);
+  color: rgb(255 255 255 / 0.8);
   font-size: var(--umm-font-base);
   font-weight: 500;
   white-space: nowrap;
@@ -465,18 +460,18 @@
 .umm-gallery-counter-num {
   display: inline-block;
   transition:
-    opacity 0.15s ease,
-    transform 0.15s ease;
+    opacity var(--umm-dur-fast) ease,
+    transform var(--umm-dur-fast) ease;
 }
 
 .umm-gallery-counter-total {
-  color: rgba(255, 255, 255, 0.4);
+  color: rgb(255 255 255 / 0.4);
 }
 
 .counter-num-enter-active,
 .counter-num-leave-active {
   transition:
-    opacity 0.15s ease,
+    opacity var(--umm-dur-fast) ease,
     transform 0.12s ease;
 }
 .counter-num-enter-from {
@@ -493,18 +488,18 @@
   top: 16px;
   left: 20px;
   z-index: var(--umm-z-overlay, 300);
-  background: rgba(255, 255, 255, 0.12);
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  color: rgba(255, 255, 255, 0.85);
+  background: rgb(255 255 255 / 0.12);
+  border: 1px solid rgb(255 255 255 / 0.2);
+  color: rgb(255 255 255 / 0.85);
   font-size: var(--umm-font-sm);
   padding: 5px 14px;
   border-radius: var(--umm-radius-sm);
   cursor: pointer;
-  transition: background 0.15s ease;
+  transition: background var(--umm-dur-fast) ease;
 }
 
 .umm-gallery-dl:hover {
-  background: rgba(255, 255, 255, 0.2);
+  background: rgb(255 255 255 / 0.2);
   color: var(--umm-static-neutral-00);
 }
 
@@ -539,9 +534,9 @@
   top: 50%;
   transform: translateY(-50%);
   z-index: var(--umm-z-tooltip, 150);
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  color: rgba(255, 255, 255, 0.8);
+  background: rgb(255 255 255 / 0.08);
+  border: 1px solid rgb(255 255 255 / 0.15);
+  color: rgb(255 255 255 / 0.8);
   font-size: var(--umm-font-xl);
   width: 48px;
   height: 48px;
@@ -551,13 +546,13 @@
   align-items: center;
   justify-content: center;
   transition:
-    background 0.15s ease,
-    color 0.15s ease;
+    background var(--umm-dur-fast) ease,
+    color var(--umm-dur-fast) ease;
   line-height: 1;
 }
 
 .umm-gallery-nav:hover {
-  background: rgba(255, 255, 255, 0.18);
+  background: rgb(255 255 255 / 0.18);
   color: var(--umm-static-neutral-00);
 }
 
@@ -575,8 +570,8 @@
   left: 50%;
   transform: translateX(-50%);
   z-index: var(--umm-z-overlay, 300);
-  background: rgba(255, 255, 255, 0.12);
-  color: rgba(255, 255, 255, 0.85);
+  background: rgb(255 255 255 / 0.12);
+  color: rgb(255 255 255 / 0.85);
   font-size: var(--umm-font-sm);
   font-weight: 500;
   padding: 6px 16px;

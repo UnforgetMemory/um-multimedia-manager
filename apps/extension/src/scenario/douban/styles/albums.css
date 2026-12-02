@@ -2,7 +2,7 @@
 
 .umm-albums-root {
   padding: 24px 24px 64px;
-  max-width: 960px;
+  max-width: var(--umm-page-max-narrow);
   margin: 0 auto;
   animation: umm-fade-in 0.35s ease;
 }
@@ -45,8 +45,8 @@
   text-decoration: none;
   color: inherit;
   transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease;
+    transform var(--umm-dur-base) ease,
+    box-shadow var(--umm-dur-base) ease;
   border: 1px solid var(--umm-border);
   border-left: 3px solid var(--umm-border);
   box-sizing: border-box;
@@ -54,7 +54,7 @@
 
 .umm-album-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--umm-shadow-card);
   border-color: var(--umm-border);
 }
 

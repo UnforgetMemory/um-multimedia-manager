@@ -90,8 +90,8 @@ defineProps<{
   padding: 1px 4px;
   border-radius: 4px;
   transition:
-    color 0.15s,
-    background 0.15s;
+    color var(--umm-dur-fast),
+    background var(--umm-dur-fast);
 }
 .umm-userbar-navlink:hover {
   color: var(--umm-link, #3a55ec);

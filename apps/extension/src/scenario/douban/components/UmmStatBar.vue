@@ -96,9 +96,9 @@ function preventUnsafeNavigation(event: MouseEvent, item: StatBarItem): void {
   background: var(--umm-bg-secondary);
   border: 1px solid var(--umm-border);
   transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease;
+    background-color var(--umm-dur-fast) ease,
+    border-color var(--umm-dur-fast) ease,
+    color var(--umm-dur-fast) ease;
   cursor: default;
   line-height: 1.4;
 }
@@ -117,7 +117,7 @@ function preventUnsafeNavigation(event: MouseEvent, item: StatBarItem): void {
   font-weight: 700;
   color: var(--umm-brand-accent, #3a55ec);
   line-height: 1.2;
-  transition: color 0.15s;
+  transition: color var(--umm-dur-fast);
   white-space: nowrap;
 }
 
@@ -129,7 +129,7 @@ function preventUnsafeNavigation(event: MouseEvent, item: StatBarItem): void {
   font-size: var(--umm-font-xs, 0.7rem);
   color: var(--umm-text-muted);
   line-height: 1.2;
-  transition: color 0.15s;
+  transition: color var(--umm-dur-fast);
   white-space: nowrap;
 }
 </style>

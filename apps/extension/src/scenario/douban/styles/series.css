@@ -16,7 +16,6 @@
   --s-accent-bg: color-mix(in srgb, var(--umm-link, var(--umm-static-blue-400)) 12%, transparent);
   --s-card-bg: var(--umm-card-bg, var(--umm-static-neutral-800));
   --s-card-border: var(--umm-card-border, var(--umm-static-neutral-700));
-  --s-rating-color: var(--umm-rating-gold-high);
 }
 
 /* ── Root container ── */
@@ -85,7 +84,7 @@
   text-decoration: none;
   cursor: pointer;
   font-family: inherit;
-  transition: background-color 0.15s ease;
+  transition: background-color var(--umm-dur-fast) ease;
 }
 
 .umm-series-collect-btn:hover {
@@ -144,9 +143,9 @@
   cursor: pointer;
   font-family: inherit;
   transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease;
+    background-color var(--umm-dur-fast) ease,
+    border-color var(--umm-dur-fast) ease,
+    color var(--umm-dur-fast) ease;
 }
 
 .umm-series-sort-link:hover {
@@ -181,13 +180,13 @@
   border: 1px solid var(--s-card-border);
   border-radius: var(--umm-radius-lg, 12px);
   transition:
-    box-shadow 0.15s ease,
-    border-color 0.15s ease;
+    box-shadow var(--umm-dur-fast) ease,
+    border-color var(--umm-dur-fast) ease;
 }
 
 .umm-series-item:hover {
   border-color: var(--s-accent);
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 2px 12px rgb(0 0 0 / 0.08);
 }
 
 .umm-series-item-cover {
@@ -324,7 +323,7 @@
    vars) — translucent dark-amber fill x bright amber ink, same pattern as
    personage-creations dark badge--do. */
 :host(.umm-theme--dark) .umm-series-status--doing {
-  background: rgba(66, 32, 6, 0.92);
+  background: rgb(66 32 6 / 0.92);
   color: var(--umm-static-amber-300);
 }
 
@@ -354,9 +353,9 @@
   cursor: pointer;
   font-family: inherit;
   transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease;
+    background-color var(--umm-dur-fast) ease,
+    border-color var(--umm-dur-fast) ease,
+    color var(--umm-dur-fast) ease;
 }
 
 .umm-series-page-btn:hover {

@@ -12,14 +12,13 @@
   --umm-personage-accent: var(--umm-static-rose-400);
   --umm-personage-card-border: var(--umm-static-neutral-700);
   --umm-personage-section-border: var(--umm-static-neutral-700);
-  --umm-rating-score: var(--umm-rating-gold-text);
   --umm-creations-bg-hover: var(--umm-static-neutral-800);
 }
 
 /* ===== Root layout ===== */
 
 .umm-personage-root {
-  max-width: 1400px;
+  max-width: var(--umm-page-max-wide);
   margin: 0 auto;
   padding: var(--umm-space-md, 16px) clamp(16px, 4vw, 64px) var(--umm-space-lg, 24px);
 }
@@ -69,8 +68,8 @@
   cursor: pointer;
   border-radius: var(--umm-radius-sm);
   transition:
-    background-color 0.15s ease,
-    color 0.15s ease;
+    background-color var(--umm-dur-fast) ease,
+    color var(--umm-dur-fast) ease;
 }
 
 .umm-creations-tab:hover {
@@ -107,9 +106,9 @@
   cursor: pointer;
   border-radius: var(--umm-radius-sm);
   transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease;
+    background-color var(--umm-dur-fast) ease,
+    border-color var(--umm-dur-fast) ease,
+    color var(--umm-dur-fast) ease;
 }
 
 .umm-creations-sort-btn:hover {
@@ -161,9 +160,9 @@
   cursor: pointer;
   text-decoration: none;
   transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease;
+    background-color var(--umm-dur-fast) ease,
+    border-color var(--umm-dur-fast) ease,
+    color var(--umm-dur-fast) ease;
   line-height: 1.5;
 }
 
@@ -199,18 +198,18 @@
   border-radius: var(--umm-card-radius, 10px);
   background: var(--umm-card-bg, var(--umm-static-neutral-00));
   transition:
-    transform 0.15s ease,
-    box-shadow 0.15s ease;
+    transform var(--umm-dur-fast) ease,
+    box-shadow var(--umm-dur-fast) ease;
   position: relative;
 }
 
 .umm-creation-card:hover {
   transform: translateY(-1px);
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 2px 12px rgb(0 0 0 / 0.08);
 }
 
 :host(.umm-theme--dark) .umm-creation-card:hover {
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 2px 12px rgb(0 0 0 / 0.25);
 }
 
 /* ===== Poster ===== */
@@ -224,7 +223,7 @@
   background-position: center;
   background-color: var(--umm-bg-secondary, var(--umm-static-neutral-100));
   cursor: pointer;
-  transition: transform 0.15s ease;
+  transition: transform var(--umm-dur-fast) ease;
 }
 
 .umm-creation-poster:hover {
@@ -336,17 +335,17 @@
 }
 
 .umm-creation-badge--wish {
-  background: rgba(219, 234, 254, 0.92);
+  background: rgb(219 234 254 / 0.92);
   color: var(--umm-static-blue-700);
 }
 
 .umm-creation-badge--do {
-  background: rgba(254, 243, 199, 0.92);
+  background: rgb(254 243 199 / 0.92);
   color: var(--umm-static-amber-700);
 }
 
 .umm-creation-badge--collect {
-  background: rgba(209, 250, 229, 0.92);
+  background: rgb(209 250 229 / 0.92);
   color: var(--umm-static-green-700);
 }
 
@@ -376,9 +375,9 @@
   font-weight: 500;
   cursor: pointer;
   transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease;
+    background-color var(--umm-dur-fast) ease,
+    border-color var(--umm-dur-fast) ease,
+    color var(--umm-dur-fast) ease;
   font-family: inherit;
 }
 
@@ -431,15 +430,15 @@
 }
 /* Dark theme: bright text tiers on deep tint fills (ADR-020 D3/D4) */
 :host(.umm-theme--dark) .umm-creation-badge--wish {
-  background: rgba(23, 37, 84, 0.92);
+  background: rgb(23 37 84 / 0.92);
   color: var(--umm-static-blue-300);
 }
 :host(.umm-theme--dark) .umm-creation-badge--do {
-  background: rgba(66, 32, 6, 0.92);
+  background: rgb(66 32 6 / 0.92);
   color: var(--umm-static-amber-300);
 }
 :host(.umm-theme--dark) .umm-creation-badge--collect {
-  background: rgba(6, 78, 59, 0.92);
+  background: rgb(6 78 59 / 0.92);
   color: var(--umm-static-green-300);
 }
 :host(.umm-theme--dark) .umm-creation-status {

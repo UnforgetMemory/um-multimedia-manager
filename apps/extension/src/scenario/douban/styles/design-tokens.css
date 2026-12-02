@@ -124,6 +124,39 @@
   --umm-radius-md: 10px;
   --umm-radius-lg: 16px;
 
+  /*
+   * === Elevation tokens — ADR-063：卡片/磁贴的悬停阴影此前在 19 个页面样式里逐处写死，
+   * 且每个页面还要再写一遍 `:host(.umm-theme--dark) …` 覆盖（同几何、更强 alpha）。
+   * 现在按语义收成 4 个令牌，深色值在下面的 dark 块里翻转，页面样式只写 `var(...)`。
+   * 颜色一律由 Tier-1 静态令牌派生（`color-mix` 到 transparent），令牌层不放原始 rgb 字面量
+   * ——这是 ds:check 对 design-tokens.css 的既有约束。
+   */
+  --umm-shadow-card: 0 4px 16px color-mix(in srgb, var(--umm-static-neutral-1000) 8%, transparent);
+  --umm-shadow-card-hover: 0 4px 16px
+    color-mix(in srgb, var(--umm-static-neutral-1000) 10%, transparent);
+  --umm-shadow-tile: 0 2px 8px color-mix(in srgb, var(--umm-static-neutral-1000) 6%, transparent);
+  --umm-shadow-tile-hover: 0 2px 8px
+    color-mix(in srgb, var(--umm-static-neutral-1000) 8%, transparent);
+
+  /*
+   * === Motion tokens — ADR-064：四档过渡时长（与 legacy 注入层 THEME_VARS 同值）。
+   * 时长与主题无关，只在这里定义一次；页面样式写 `transition: color var(--umm-dur-fast)`。
+   */
+  --umm-dur-fast: 150ms;
+  --umm-dur-base: 200ms;
+  --umm-dur-slow: 250ms;
+  --umm-dur-slower: 300ms;
+
+  /*
+   * === Easing tokens — ADR-065：注入层的 11 条自造 `cubic-bezier` 曲线收成 3 档。
+   * `--umm-ease-standard` 等于 CSS 关键字 `ease`（= cubic-bezier(0.25, 0.1, 0.25, 1)），
+   * 因此页面里写 `ease` 的 284 处**不强制改写**；只有自定义曲线必须走令牌。
+   */
+  --umm-ease-standard: ease;
+  --umm-ease-emphasized: cubic-bezier(0.4, 0, 0.2, 1);
+  --umm-ease-out-soft: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --umm-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
   /* === Z-index scale === */
   --umm-z-backdrop: 10;
   --umm-z-sticky: 50;
@@ -136,9 +169,9 @@
   background: var(--umm-color-surface);
   color: var(--umm-color-text-primary);
   transition:
-    background-color 0.3s ease,
-    color 0.3s ease,
-    border-color 0.3s ease;
+    background-color var(--umm-dur-slower) ease,
+    color var(--umm-dur-slower) ease,
+    border-color var(--umm-dur-slower) ease;
 }
 
 /* ---- Dark theme — macOS Vibrancy (STYLEKIT macos-vibrancy) ---- */
@@ -153,8 +186,6 @@
 
   /* Dark filled controls keep the fill-dark solid so white ink stays at 4.87:1. */
   --umm-color-brand-fill: var(--umm-static-ios-brand-fill-dark);
-  --umm-color-brand-fill-strong: var(--umm-static-ios-brand-strong);
-  --umm-color-on-brand-fill: var(--umm-static-neutral-00);
 
   /* === Surface — Vibrancy three-depth: page deepest, panels mid, tops light.
      Borders are 1px white-alpha per stylekit; no hue tint on panels. === */
@@ -196,7 +227,6 @@
   /* === Extended surfaces & text (dark) === */
   --umm-accent-hover: var(--umm-static-apple-blue-bright);
   --umm-bg-tertiary: var(--umm-static-vibrancy-2);
-  --umm-text-tertiary: color-mix(in srgb, var(--umm-color-text-secondary) 85%, transparent);
   --umm-info: var(--umm-static-ios-brand-dark);
   --umm-info-bg: var(--umm-static-ios-brand-soft-dark);
 
@@ -235,4 +265,16 @@
     color-mix(in srgb, var(--umm-static-neutral-1000) 30%, transparent);
   --umm-neodb-open-shadow: 0 1px 2px
     color-mix(in srgb, var(--umm-static-neutral-1000) 30%, transparent);
+
+  /*
+   * === Elevation (dark) — ADR-063：深色下阴影不透光，同几何需要更高 alpha 才读得出层次。
+   * 这 4 个值取自原先各页面 hand-written 的 `:host(.umm-theme--dark)` 覆盖（0.25/0.3/0.2/0.25），
+   * 现在由令牌统一翻转，页面里的 dark 覆盖规则已删除。
+   */
+  --umm-shadow-card: 0 4px 16px color-mix(in srgb, var(--umm-static-neutral-1000) 25%, transparent);
+  --umm-shadow-card-hover: 0 4px 16px
+    color-mix(in srgb, var(--umm-static-neutral-1000) 30%, transparent);
+  --umm-shadow-tile: 0 2px 8px color-mix(in srgb, var(--umm-static-neutral-1000) 20%, transparent);
+  --umm-shadow-tile-hover: 0 2px 8px
+    color-mix(in srgb, var(--umm-static-neutral-1000) 25%, transparent);
 }

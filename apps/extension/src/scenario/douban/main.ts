@@ -122,6 +122,9 @@ export async function mountDoubanMain(): Promise<void> {
     // Keep html[data-umm-theme] live for ALL light-DOM dark rules
     // (search badges / status chips / NeoDB buttons) — overlay or not.
     startThemeAttrSync();
+    // web-ui 浮层 CSS 由构建产物单独发为 asset（?url），在挂载前拉取一次：
+    // 不再把 45 KiB 的 Tailwind 输出塞进每个页面的 JS（ADR-115）。
+    await loadWebuiShadowCss();
     initEventBus();
     chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
       if (sender.id !== chrome.runtime.id) return false;
@@ -164,8 +167,32 @@ export async function mountDoubanMain(): Promise<void> {
     console.warn('[UMM] mountDoubanMain error:', err);
   }
 }
-import webuiShadowCss from '@/libraries/styles/webui-shadow.css?inline';
+import webuiShadowUrl from '@/libraries/styles/webui-shadow.css?url';
 import { setWebuiShadowCss } from './overlay/webui-shadow';
 
-// web-ui 浮层样式：main bundle 提供 ?inline 文本，mount-app 统一注入每个 shadow root。
-setWebuiShadowCss(webuiShadowCss);
+// `?url` 让构建器把 Tailwind 输出发到 content-scripts/douban-main.css；
+// 但内容脚本没有 document.currentScript，Vite 生成的 `new URL(..., baseURI)` 会指到宿主页。
+// 因此保留 import 触发发射，运行时用稳定的扩展内路径读取（bundle:check 钉住该文件）。
+void webuiShadowUrl;
+const WEBUI_SHADOW_CSS_PATH = 'content-scripts/douban-main.css';
+
+let webuiShadowLoad: Promise<void> | null = null;
+
+/** 拉取一次 web-ui 浮层 CSS；失败清空缓存，下一次挂载可重试。 */
+function loadWebuiShadowCss(): Promise<void> {
+  if (!webuiShadowLoad) {
+    webuiShadowLoad = (async () => {
+      const response = await fetch(chrome.runtime.getURL(WEBUI_SHADOW_CSS_PATH));
+      if (!response.ok) {
+        throw new Error(`webui shadow css HTTP ${response.status} (asset: ${webuiShadowUrl})`);
+      }
+      const css = await response.text();
+      if (!css.trim()) throw new Error('webui shadow css is empty');
+      setWebuiShadowCss(css);
+    })().catch((error: unknown) => {
+      webuiShadowLoad = null;
+      throw error;
+    });
+  }
+  return webuiShadowLoad;
+}

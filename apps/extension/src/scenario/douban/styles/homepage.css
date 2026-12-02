@@ -14,7 +14,6 @@
 
 :host(.umm-theme--dark) {
   --umm-border-light: var(--umm-static-neutral-800);
-  --umm-card-bg: transparent;
   --umm-mask-from: var(--umm-color-surface, var(--umm-static-neutral-900));
 }
 
@@ -120,8 +119,8 @@
   border: none;
   outline: none;
   transition:
-    transform 0.3s cubic-bezier(0.4, 0, 0.2, 1),
-    box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transform var(--umm-dur-slower) var(--umm-ease-emphasized),
+    box-shadow var(--umm-dur-slower) var(--umm-ease-emphasized);
 }
 
 .umm-card:link,
@@ -141,7 +140,7 @@
 }
 
 .umm-card:hover {
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--umm-shadow-card);
 }
 
 .umm-card:active {
@@ -158,15 +157,15 @@
   flex-shrink: 0;
   background: var(--umm-bg-secondary);
   transition:
-    transform 0.3s cubic-bezier(0.4, 0, 0.2, 1),
-    box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    transform var(--umm-dur-slower) var(--umm-ease-emphasized),
+    box-shadow var(--umm-dur-slower) var(--umm-ease-emphasized);
   will-change: transform;
 }
 
 .umm-card-cover > .umm-image-container > .umm-image-img {
   will-change: transform;
   backface-visibility: hidden;
-  transition: transform 0.4s cubic-bezier(0.22, 0.61, 0.36, 1);
+  transition: transform 0.4s var(--umm-ease-out-soft);
 }
 
 .umm-card-cover:hover > .umm-image-container > .umm-image-img {
@@ -176,8 +175,8 @@
 .umm-card:hover .umm-card-cover {
   transform: translateY(-6px);
   box-shadow:
-    0 8px 24px rgba(0, 0, 0, 0.12),
-    0 2px 8px rgba(0, 0, 0, 0.08);
+    0 8px 24px rgb(0 0 0 / 0.12),
+    0 2px 8px rgb(0 0 0 / 0.08);
 }
 
 .umm-card-title {
@@ -216,11 +215,11 @@
   border-left: 3px solid var(--umm-border-light);
   box-sizing: border-box;
   transition:
-    background-color 0.3s cubic-bezier(0.4, 0, 0.2, 1),
-    border-color 0.3s cubic-bezier(0.4, 0, 0.2, 1),
-    box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1),
-    color 0.3s cubic-bezier(0.4, 0, 0.2, 1),
-    transform 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+    background-color var(--umm-dur-slower) var(--umm-ease-emphasized),
+    border-color var(--umm-dur-slower) var(--umm-ease-emphasized),
+    box-shadow var(--umm-dur-slower) var(--umm-ease-emphasized),
+    color var(--umm-dur-slower) var(--umm-ease-emphasized),
+    transform var(--umm-dur-slower) var(--umm-ease-emphasized);
   position: relative;
 }
 /* Left accent stripe by rank */
@@ -266,7 +265,7 @@
 .umm-billboard-card:hover {
   background: var(--umm-bg);
   border-color: var(--umm-border);
-  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.08);
   transform: translateY(-2px);
 }
 
@@ -290,8 +289,8 @@
   line-height: 1;
   flex-shrink: 0;
   transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease;
+    transform var(--umm-dur-base) ease,
+    box-shadow var(--umm-dur-base) ease;
   color: var(--umm-static-neutral-00);
   background: var(--umm-text-muted);
 }
@@ -311,15 +310,15 @@
     var(--umm-static-gold-700) 100%
   );
   box-shadow:
-    0 0 8px rgba(255, 215, 0, 0.5),
-    0 2px 6px rgba(0, 0, 0, 0.2);
+    0 0 8px rgb(255 215 0 / 0.5),
+    0 2px 6px rgb(0 0 0 / 0.2);
   color: var(--umm-static-neutral-1000);
   font-size: var(--umm-font-sm);
 }
 .umm-billboard-card:hover .umm-billboard-order--gold {
   box-shadow:
-    0 0 16px rgba(255, 215, 0, 0.7),
-    0 4px 12px rgba(0, 0, 0, 0.25);
+    0 0 16px rgb(255 215 0 / 0.7),
+    0 4px 12px rgb(0 0 0 / 0.25);
 }
 
 /* Silver medal — #2 */
@@ -330,13 +329,13 @@
     var(--umm-static-neutral-300) 50%,
     var(--umm-static-neutral-400) 100%
   );
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.15);
   color: var(--umm-static-neutral-1000);
 }
 .umm-billboard-card:hover .umm-billboard-order--silver {
   box-shadow:
-    0 0 12px rgba(192, 192, 192, 0.6),
-    0 4px 12px rgba(0, 0, 0, 0.2);
+    0 0 12px rgb(192 192 192 / 0.6),
+    0 4px 12px rgb(0 0 0 / 0.2);
 }
 
 /* Bronze medal — #3 */
@@ -347,13 +346,13 @@
     var(--umm-static-gold-600) 50%,
     var(--umm-static-amber-600) 100%
   );
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.15);
   color: var(--umm-static-neutral-1000);
 }
 .umm-billboard-card:hover .umm-billboard-order--bronze {
   box-shadow:
-    0 0 12px rgba(205, 127, 50, 0.6),
-    0 4px 12px rgba(0, 0, 0, 0.2);
+    0 0 12px rgb(205 127 50 / 0.6),
+    0 4px 12px rgb(0 0 0 / 0.2);
 }
 
 /* Dark theme — adjust left accent and medal glow.
@@ -395,7 +394,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
   min-width: 0;
-  transition: color 0.2s ease;
+  transition: color var(--umm-dur-base) ease;
   max-width: 220px;
 }
 
@@ -409,7 +408,7 @@
   font-size: var(--umm-font-xs);
   font-weight: 600;
   color: var(--umm-static-neutral-00);
-  background: rgba(0, 0, 0, 0.6);
+  background: rgb(0 0 0 / 0.6);
 }
 
 /* ---- Hide original Douban elements ---- */

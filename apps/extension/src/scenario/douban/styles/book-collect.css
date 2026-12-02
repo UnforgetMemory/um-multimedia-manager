@@ -5,7 +5,7 @@
 }
 
 .umm-bc-root {
-  max-width: 1200px;
+  max-width: var(--umm-page-max);
   margin: 0 auto;
   padding: var(--umm-space-lg, 24px) clamp(16px, 3vw, 48px) var(--umm-space-2xl, 48px);
   animation: umm-fade-in 0.35s ease;
@@ -30,8 +30,8 @@
   color: var(--umm-text-secondary);
   text-decoration: none;
   transition:
-    background-color 0.15s ease,
-    color 0.15s ease;
+    background-color var(--umm-dur-fast) ease,
+    color var(--umm-dur-fast) ease;
 }
 .umm-bc-opt:hover {
   background: var(--umm-bg);
@@ -56,15 +56,12 @@
   border-radius: var(--umm-card-radius, 10px);
   background: var(--umm-bg-secondary);
   transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease;
+    transform var(--umm-dur-base) ease,
+    box-shadow var(--umm-dur-base) ease;
 }
 .umm-bc-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-}
-:host(.umm-theme--dark) .umm-bc-card:hover {
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.25);
+  box-shadow: var(--umm-shadow-card);
 }
 
 .umm-bc-cover-link {

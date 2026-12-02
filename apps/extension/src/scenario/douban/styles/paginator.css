@@ -35,8 +35,8 @@
   color: var(--umm-text-secondary);
   text-decoration: none;
   transition:
-    background 0.15s ease,
-    color 0.15s ease;
+    background var(--umm-dur-fast) ease,
+    color var(--umm-dur-fast) ease;
 }
 .umm-paginator-btn:hover:not(:disabled),
 .umm-reviews-page:hover {

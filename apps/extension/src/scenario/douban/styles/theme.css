@@ -23,12 +23,4 @@
 }
 
 :host(.umm-theme--dark) {
-  --umm-bg: var(--umm-color-surface);
-  --umm-bg-secondary: var(--umm-color-surface-secondary);
-  --umm-text-primary: var(--umm-color-text-primary);
-  --umm-text-secondary: var(--umm-color-text-secondary);
-  --umm-text-muted: var(--umm-color-text-muted);
-  --umm-border: var(--umm-color-border);
-  --umm-link: var(--umm-color-link);
-  --umm-link-hover: var(--umm-color-link-hover);
 }

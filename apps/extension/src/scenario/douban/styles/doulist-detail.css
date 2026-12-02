@@ -17,7 +17,6 @@
   --dd-accent-bg: color-mix(in srgb, var(--umm-link, var(--umm-static-blue-400)) 12%, transparent);
   --dd-card-bg: var(--umm-card-bg, var(--umm-static-neutral-800));
   --dd-card-border: var(--umm-card-border, var(--umm-static-neutral-700));
-  --dd-rating-color: var(--umm-rating-gold-high);
 }
 
 /* ── Root container ── */
@@ -192,9 +191,9 @@
   cursor: pointer;
   font-family: inherit;
   transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease;
+    background-color var(--umm-dur-fast) ease,
+    border-color var(--umm-dur-fast) ease,
+    color var(--umm-dur-fast) ease;
 }
 
 .umm-dlist-filter-btn:hover {
@@ -229,13 +228,13 @@
   border: 1px solid var(--dd-card-border);
   border-radius: var(--umm-radius-lg, 12px);
   transition:
-    box-shadow 0.15s ease,
-    border-color 0.15s ease;
+    box-shadow var(--umm-dur-fast) ease,
+    border-color var(--umm-dur-fast) ease;
 }
 
 .umm-dlist-item:hover {
   border-color: var(--dd-accent);
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 2px 12px rgb(0 0 0 / 0.08);
 }
 
 .umm-dlist-item-poster {
@@ -363,9 +362,9 @@
   cursor: pointer;
   font-family: inherit;
   transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease;
+    background-color var(--umm-dur-fast) ease,
+    border-color var(--umm-dur-fast) ease,
+    color var(--umm-dur-fast) ease;
 }
 
 .umm-dlist-page-btn:hover {

@@ -118,6 +118,39 @@ export function getRegisteredCssPresets(): PageType['type'][] {
  * Selects the correct shared + page-specific chunks from the preset, plus any
  * extra chunks passed by the caller.
  */
+/**
+ * Async variant (ADR-086): load this page's chunks, then join them.
+ *
+ * Failure policy (ADR-091): a missing **shared** chunk (design tokens, theme, base…)
+ * throws, so `runPageMount` tears the shell down and offers a retry that recomposes
+ * from scratch. A missing page-specific chunk only degrades that page's extras and is
+ * reported through `onMissing` — a site-wide unstyled overlay is never acceptable.
+ */
+export async function composeStylesForPageLazy(
+  pageType: PageType['type'],
+  loadChunks: (
+    names: readonly string[],
+  ) => Promise<{ chunks: Record<string, string>; missing: string[] }>,
+  options: { extra?: CssChunk[]; onMissing?: (missing: string[]) => void } = {},
+): Promise<string> {
+  const preset = PAGE_CSS_PRESETS[pageType];
+  const names = [...preset.shared, ...preset.page];
+  const { chunks: loaded, missing } = await loadChunks(names);
+  const missingShared = preset.shared.filter((name) => missing.includes(name));
+  if (missingShared.length > 0) {
+    throw new Error(`Overlay CSS shared chunks missing: ${missingShared.join(', ')}`);
+  }
+  const missingPage = missing.filter((name) => !preset.shared.includes(name));
+  if (missingPage.length > 0) options.onMissing?.(missingPage);
+  const chunks: CssChunk[] = [];
+  for (const name of names) {
+    const css = loaded[name];
+    if (css !== undefined) chunks.push({ name, css });
+  }
+  if (options.extra) chunks.push(...options.extra);
+  return composeStyles(...chunks);
+}
+
 export function composeStylesForPage(
   pageType: PageType['type'],
   cssMap: Record<string, string>,

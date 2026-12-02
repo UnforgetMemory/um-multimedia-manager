@@ -8,7 +8,7 @@
 
   /* Brand — detail-specific (indigo-700 × white = 7.90, Primer dark-solid) */
   --umm-accent: var(--umm-static-ios-brand);
-  --umm-overlay-bg: rgba(0, 0, 0, 0.5);
+  --umm-overlay-bg: rgb(0 0 0 / 0.5);
   /* ADR-034 P2：success/status 族回归 design-tokens 语义层（iOS 派生），页级覆写删除；
      rating 别名只指向语义层（score=文字档 / bar=fill 档），不再持页级色值。 */
   --umm-rating-score: var(--umm-rating-gold-text);
@@ -31,14 +31,12 @@
      (--umm-on-accent is deep in dark; the trigger button pairs accent with
      an explicit white ink instead — see .umm-dl-trigger dark rule below.) */
   --umm-accent: var(--umm-static-ios-brand-dark);
-  --umm-overlay-bg: rgba(0, 0, 0, 0.7);
-  --umm-rating-score: var(--umm-rating-gold-text);
-  --umm-rating-bar: var(--umm-rating-gold-high);
+  --umm-overlay-bg: rgb(0 0 0 / 0.7);
   --umm-wish-bg: var(--umm-static-ios-st-wish-soft-dark);
 }
 
 .umm-detail-root {
-  max-width: 1200px;
+  max-width: var(--umm-page-max);
   min-width: 0;
   margin: 0 auto;
   padding: var(--umm-space-md, 16px) var(--umm-space-md, 16px) var(--umm-space-lg, 24px);
@@ -174,7 +172,7 @@
 .umm-poster .umm-image-img {
   will-change: transform;
   backface-visibility: hidden;
-  transition: transform 0.4s cubic-bezier(0.22, 0.61, 0.36, 1);
+  transition: transform 0.4s var(--umm-ease-out-soft);
 }
 .umm-poster:hover .umm-image-img {
   transform: scale(1.05);
@@ -182,7 +180,7 @@
 .umm-celeb-item .umm-image-img {
   will-change: transform;
   backface-visibility: hidden;
-  transition: transform 0.4s cubic-bezier(0.22, 0.61, 0.36, 1);
+  transition: transform 0.4s var(--umm-ease-out-soft);
 }
 .umm-celeb-item:hover .umm-image-img {
   transform: scale(1.05);
@@ -190,7 +188,7 @@
 .umm-photo-item .umm-image-img {
   will-change: transform;
   backface-visibility: hidden;
-  transition: transform 0.4s cubic-bezier(0.22, 0.61, 0.36, 1);
+  transition: transform 0.4s var(--umm-ease-out-soft);
 }
 .umm-photo-item:hover .umm-image-img {
   transform: scale(1.08);
@@ -198,7 +196,7 @@
 .umm-rec-cover .umm-image-img {
   will-change: transform;
   backface-visibility: hidden;
-  transition: transform 0.4s cubic-bezier(0.22, 0.61, 0.36, 1);
+  transition: transform 0.4s var(--umm-ease-out-soft);
 }
 .umm-rec-cover:hover .umm-image-img {
   transform: scale(1.08);
@@ -374,7 +372,7 @@
 .umm-meta-value a {
   color: var(--umm-link);
   text-decoration: none;
-  transition: color 0.15s;
+  transition: color var(--umm-dur-fast);
 }
 .umm-meta-value a:hover {
   color: var(--umm-link-hover);
@@ -394,7 +392,7 @@
 .umm-meta-chip a {
   color: inherit;
   text-decoration: none;
-  transition: opacity 0.15s;
+  transition: opacity var(--umm-dur-fast);
 }
 .umm-meta-chip a:hover {
   opacity: 0.75;
@@ -451,7 +449,7 @@
   padding: 10px 12px;
   border-radius: var(--umm-radius-md);
   background: var(--umm-bg-tertiary);
-  transition: background 0.15s;
+  transition: background var(--umm-dur-fast);
 }
 .umm-award-item:hover {
   background: var(--umm-active-bg);
@@ -492,7 +490,7 @@
   color: var(--umm-text-primary);
   text-decoration: none;
   border-bottom: 1px solid var(--umm-card-border);
-  transition: border-color 0.15s;
+  transition: border-color var(--umm-dur-fast);
 }
 .umm-award-nominee a:hover {
   border-color: var(--umm-text-muted);
@@ -685,7 +683,7 @@
   color: inherit;
   padding: 8px 4px;
   border-radius: var(--umm-radius-md);
-  transition: background 0.15s;
+  transition: background var(--umm-dur-fast);
   min-width: 0;
 }
 .umm-celeb-item:hover {
@@ -801,7 +799,7 @@
   color: inherit;
   border-radius: var(--umm-card-radius, 8px);
   overflow: hidden;
-  transition: transform 0.15s ease;
+  transition: transform var(--umm-dur-fast) ease;
 }
 .umm-rec-item:hover {
   transform: translateY(-2px);
@@ -977,7 +975,7 @@
   background: var(--umm-accent);
   color: var(--umm-on-accent);
   transition:
-    opacity 0.15s,
+    opacity var(--umm-dur-fast),
     transform 0.1s;
   flex-shrink: 0;
 }
@@ -1002,8 +1000,8 @@
   text-decoration: none;
   cursor: pointer;
   transition:
-    background-color 0.15s ease,
-    opacity 0.15s ease;
+    background-color var(--umm-dur-fast) ease,
+    opacity var(--umm-dur-fast) ease;
   border: none;
   font-family: inherit;
 }

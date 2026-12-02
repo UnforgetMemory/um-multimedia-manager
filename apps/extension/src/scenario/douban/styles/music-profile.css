@@ -12,7 +12,7 @@
 
 /* ===== Root ===== */
 .umm-mp-root {
-  max-width: 1200px;
+  max-width: var(--umm-page-max);
   margin: 0 auto;
   padding: var(--umm-space-lg, 24px) clamp(16px, 3vw, 48px) var(--umm-space-2xl, 48px);
   animation: umm-fade-in 0.35s ease;
@@ -101,7 +101,7 @@
   text-decoration: none;
   border-radius: var(--umm-card-radius, 10px);
   overflow: hidden;
-  transition: transform 0.25s cubic-bezier(0.34, 1.56, 0.64, 1);
+  transition: transform var(--umm-dur-slow) var(--umm-ease-spring);
 }
 .umm-mp-card:hover {
   transform: translateY(-3px);
@@ -114,17 +114,14 @@
   background-position: center;
   background-repeat: no-repeat;
   background-color: var(--umm-bg-secondary);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.06);
-  transition: box-shadow 0.25s ease;
+  box-shadow: var(--umm-shadow-tile);
+  transition: box-shadow var(--umm-dur-slow) ease;
 }
 .umm-mp-card:hover .umm-mp-card-cover {
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.12);
-}
-:host(.umm-theme--dark) .umm-mp-card-cover {
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.2);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.12);
 }
 :host(.umm-theme--dark) .umm-mp-card:hover .umm-mp-card-cover {
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.35);
 }
 .umm-mp-card-title {
   font-size: var(--umm-font-xs, 0.65rem);
@@ -152,8 +149,8 @@
   background: var(--umm-mp-accent-soft);
   text-decoration: none;
   transition:
-    background 0.15s,
-    color 0.15s;
+    background var(--umm-dur-fast),
+    color var(--umm-dur-fast);
 }
 .umm-mp-musician:hover {
   background: var(--umm-mp-accent);
@@ -174,7 +171,7 @@
   border-radius: var(--umm-card-radius, 8px);
   background: var(--umm-bg-secondary);
   text-decoration: none;
-  transition: background 0.15s;
+  transition: background var(--umm-dur-fast);
 }
 .umm-mp-doulist-item:hover {
   background: var(--umm-bg-tertiary);

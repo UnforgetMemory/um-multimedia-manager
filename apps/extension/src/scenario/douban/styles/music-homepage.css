@@ -13,7 +13,6 @@
 
 :host(.umm-theme--dark) {
   --umm-border-light: var(--umm-static-neutral-800);
-  --umm-card-bg: transparent;
   --umm-mask-from: var(--umm-color-surface, var(--umm-static-neutral-900));
 }
 
@@ -81,7 +80,7 @@
     grid-template-columns: repeat(5, 1fr);
   }
 }
-@media (min-width: 1440px) {
+@media (min-width: 1536px) {
   .umm-album-grid {
     grid-template-columns: repeat(6, 1fr);
   }
@@ -155,8 +154,8 @@
   padding: var(--umm-space-sm, 8px);
   border-radius: var(--umm-radius-md, 10px);
   transition:
-    background 0.15s,
-    transform 0.15s;
+    background var(--umm-dur-fast),
+    transform var(--umm-dur-fast);
   cursor: pointer;
 }
 
@@ -208,8 +207,8 @@
   border-radius: var(--umm-radius-lg, 12px);
   text-decoration: none;
   transition:
-    background 0.15s,
-    color 0.15s;
+    background var(--umm-dur-fast),
+    color var(--umm-dur-fast);
   cursor: pointer;
 }
 

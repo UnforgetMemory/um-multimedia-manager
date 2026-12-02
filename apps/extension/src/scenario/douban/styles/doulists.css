@@ -17,7 +17,7 @@
 /* ===== Root layout ===== */
 
 .umm-doulists-root {
-  max-width: 1400px;
+  max-width: var(--umm-page-max-wide);
   margin: 0 auto;
   padding: var(--umm-space-lg) clamp(16px, 4vw, 64px) var(--umm-space-2xl);
 }
@@ -47,8 +47,8 @@
   text-decoration: none;
   white-space: nowrap;
   transition:
-    color 0.15s ease,
-    background 0.15s ease;
+    color var(--umm-dur-fast) ease,
+    background var(--umm-dur-fast) ease;
   border: 1px solid transparent;
 }
 
@@ -117,7 +117,7 @@
   transform: scaleX(0);
   transform-origin: center;
   transition: transform var(--umm-static-duration-fast, 200ms)
-    var(--umm-static-ease-standard, cubic-bezier(0.4, 0, 0.2, 1));
+    var(--umm-static-ease-standard, var(--umm-ease-emphasized));
 }
 .umm-doulist-tab:hover::after {
   transform: scaleX(1);
@@ -174,7 +174,7 @@
     gap: var(--umm-space-lg);
   }
 }
-@media (min-width: 1400px) {
+@media (min-width: 1536px) {
   .umm-doulist-grid {
     gap: var(--umm-space-xl);
   }
@@ -203,18 +203,18 @@
   text-decoration: none;
   color: inherit;
   transition:
-    transform 0.25s cubic-bezier(0.23, 1, 0.32, 1),
-    box-shadow 0.25s cubic-bezier(0.23, 1, 0.32, 1);
+    transform var(--umm-dur-slow) cubic-bezier(0.23, 1, 0.32, 1),
+    box-shadow var(--umm-dur-slow) cubic-bezier(0.23, 1, 0.32, 1);
   will-change: transform;
 }
 
 .umm-doulist-card:hover {
   transform: translateY(-4px);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.1);
 }
 
 :host(.umm-theme--dark) .umm-doulist-card:hover {
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.45);
 }
 
 /* ===== Layer 1: Title (header) ===== */
@@ -287,40 +287,40 @@
   pointer-events: none;
   backdrop-filter: blur(4px);
   -webkit-backdrop-filter: blur(4px);
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
 }
 
 .umm-doulist-cat--movie {
-  background: rgba(238, 242, 255, 0.92);
+  background: rgb(238 242 255 / 0.92);
   color: var(--umm-static-ios-brand);
 }
 .umm-doulist-cat--music {
-  background: rgba(243, 232, 255, 0.92);
+  background: rgb(243 232 255 / 0.92);
   color: var(--umm-static-violet-600);
 }
 .umm-doulist-cat--book {
-  background: rgba(254, 243, 199, 0.92);
+  background: rgb(254 243 199 / 0.92);
   color: var(--umm-static-amber-700);
 }
 .umm-doulist-cat--thing_place {
-  background: rgba(219, 234, 254, 0.92);
+  background: rgb(219 234 254 / 0.92);
   color: var(--umm-static-blue-700);
 }
 
 :host(.umm-theme--dark) .umm-doulist-cat--movie {
-  background: rgba(30, 27, 75, 0.92);
+  background: rgb(30 27 75 / 0.92);
   color: var(--umm-static-ios-brand-dark);
 }
 :host(.umm-theme--dark) .umm-doulist-cat--music {
-  background: rgba(46, 16, 101, 0.92);
+  background: rgb(46 16 101 / 0.92);
   color: var(--umm-static-violet-300);
 }
 :host(.umm-theme--dark) .umm-doulist-cat--book {
-  background: rgba(66, 32, 6, 0.92);
+  background: rgb(66 32 6 / 0.92);
   color: var(--umm-static-amber-400);
 }
 :host(.umm-theme--dark) .umm-doulist-cat--thing_place {
-  background: rgba(23, 37, 84, 0.92);
+  background: rgb(23 37 84 / 0.92);
   color: var(--umm-static-blue-400);
 }
 

@@ -16,7 +16,7 @@ export interface PageMountPlan<T> {
   /** Id of the overlay shell created at document_start. */
   overlayId: string;
   /** Compose this page's CSS; throwing (e.g. unknown preset) counts as failure. */
-  composeCss: () => string;
+  composeCss: () => Promise<string>;
   /** Load the page's root component; may reject. */
   loadComponent: () => Promise<Component>;
   /** Wrap the loaded component into a Vue app instance. */
@@ -54,7 +54,7 @@ export async function runPageMount<T>(plan: PageMountPlan<T>, deps: PageMountDep
     let css = '';
     let root: Component;
     try {
-      css = plan.composeCss();
+      css = await plan.composeCss();
       root = await plan.loadComponent();
     } catch (error: unknown) {
       deps.onBootstrapFailure(error);

@@ -32,7 +32,7 @@
   background-size: cover;
   background-position: center;
   background-color: var(--umm-bg-secondary);
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08);
+  box-shadow: 0 1px 4px rgb(0 0 0 / 0.08);
 }
 .umm-rd-author-info {
   display: flex;

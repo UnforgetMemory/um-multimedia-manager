@@ -5,7 +5,7 @@
   min-width: 0;
   box-sizing: border-box;
   padding: 24px 24px 64px;
-  max-width: 1200px;
+  max-width: var(--umm-page-max);
   margin: 0 auto;
   animation: umm-fade-in 0.35s ease;
 }
@@ -61,8 +61,8 @@
   background: transparent;
   cursor: pointer;
   transition:
-    background-color 0.2s ease,
-    color 0.2s ease;
+    background-color var(--umm-dur-base) ease,
+    color var(--umm-dur-base) ease;
   font-family: inherit;
   white-space: nowrap;
 }
@@ -101,8 +101,8 @@
   text-decoration: none;
   color: inherit;
   transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease;
+    transform var(--umm-dur-base) ease,
+    box-shadow var(--umm-dur-base) ease;
   border: 1px solid var(--umm-border);
   border-left: 3px solid var(--umm-border);
   box-sizing: border-box;
@@ -110,7 +110,7 @@
 
 .umm-search-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+  box-shadow: var(--umm-shadow-card);
   border-color: var(--umm-border);
 }
 
@@ -148,7 +148,7 @@
 .umm-search-card-cover > .umm-image-container > .umm-image-img {
   will-change: transform;
   backface-visibility: hidden;
-  transition: transform 0.4s cubic-bezier(0.22, 0.61, 0.36, 1);
+  transition: transform 0.4s var(--umm-ease-out-soft);
 }
 
 .umm-search-card-cover:hover > .umm-image-container > .umm-image-img {
@@ -163,7 +163,7 @@
   border-radius: var(--umm-radius-sm);
   font-size: var(--umm-font-xs);
   font-weight: 600;
-  background: rgba(0, 0, 0, 0.65);
+  background: rgb(0 0 0 / 0.65);
   color: var(--umm-static-neutral-00);
 }
 
@@ -295,13 +295,13 @@
   font-weight: 500;
   line-height: 1.4;
   color: var(--umm-static-amber-800);
-  background: rgba(231, 163, 62, 0.12);
-  border: 1px solid rgba(231, 163, 62, 0.3);
+  background: rgb(231 163 62 / 0.12);
+  border: 1px solid rgb(231 163 62 / 0.3);
   border-radius: var(--umm-radius-lg, 12px);
   text-decoration: none;
   transition:
-    background 0.15s ease,
-    color 0.15s ease;
+    background var(--umm-dur-fast) ease,
+    color var(--umm-dur-fast) ease;
 }
 :host(.umm-theme--dark) .umm-search-imdb {
   color: var(--umm-static-amber-300);
@@ -337,9 +337,9 @@
   border: 1px solid var(--umm-border);
   text-decoration: none;
   transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease;
+    background-color var(--umm-dur-fast) ease,
+    border-color var(--umm-dur-fast) ease,
+    color var(--umm-dur-fast) ease;
   cursor: pointer;
 }
 
@@ -403,9 +403,9 @@
   cursor: pointer;
   font-family: inherit;
   transition:
-    background-color 0.15s,
-    border-color 0.15s,
-    color 0.15s;
+    background-color var(--umm-dur-fast),
+    border-color var(--umm-dur-fast),
+    color var(--umm-dur-fast);
 }
 
 .umm-page-go:hover {

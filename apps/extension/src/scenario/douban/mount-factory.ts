@@ -34,8 +34,9 @@ import {
   removeOverlayShell,
   showMountFailure,
 } from './overlay';
-import { composeStylesForPage } from './css-composer';
-import { cssMap } from './css-map';
+import { warnLog } from '@/libraries/utils/logger';
+import { composeStylesForPageLazy } from './css-composer';
+import { loadCssChunks } from './css-assets';
 import { sanitizePageData } from '@/libraries/utils/safe-url';
 import { runPageMount } from './mount-plan';
 
@@ -122,7 +123,11 @@ export function definePageMount<T = undefined>(config: PageMountConfig<T>): () =
     runPageMount<T>(
       {
         overlayId: config.overlayId,
-        composeCss: () => composeStylesForPage(config.cssPreset, cssMap),
+        composeCss: () =>
+          composeStylesForPageLazy(config.cssPreset, loadCssChunks, {
+            // Aggregate warning only; the real assertion is the e2e reading computed styles.
+            onMissing: (missing) => warnLog('[UMM] CSS chunks missing:', missing.join(', ')),
+          }),
         loadComponent: async () => (await config.importApp()).default,
         createApp: (root, data) => config.createApp(root, data as T),
         ...(config.beforeMount ? { beforeMount: config.beforeMount } : {}),

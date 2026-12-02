@@ -14,7 +14,7 @@
 /* ===== Root ===== */
 
 .umm-user-profile-root {
-  max-width: 1200px;
+  max-width: var(--umm-page-max);
   margin: 0 auto;
   padding: var(--umm-space-lg, 24px) clamp(16px, 4vw, 48px) var(--umm-space-2xl, 48px);
   animation: umm-fade-in 0.35s ease;
@@ -157,8 +157,8 @@
   border-radius: var(--umm-card-radius, 8px);
   overflow: hidden;
   transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease;
+    transform var(--umm-dur-base) ease,
+    box-shadow var(--umm-dur-base) ease;
 }
 
 .umm-dash-card:hover {
@@ -173,20 +173,16 @@
   background-position: center;
   background-repeat: no-repeat;
   background-color: var(--umm-bg-secondary);
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-  transition: box-shadow 0.2s ease;
+  box-shadow: var(--umm-shadow-tile-hover);
+  transition: box-shadow var(--umm-dur-base) ease;
 }
 
 .umm-dash-card:hover .umm-dash-card-cover {
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.15);
-}
-
-:host(.umm-theme--dark) .umm-dash-card-cover {
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.15);
 }
 
 :host(.umm-theme--dark) .umm-dash-card:hover .umm-dash-card-cover {
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.4);
 }
 
 .umm-dash-card-title {
@@ -223,8 +219,8 @@
   text-decoration: none;
   font-size: var(--umm-font-xs, 0.8rem);
   transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease;
+    background-color var(--umm-dur-fast) ease,
+    border-color var(--umm-dur-fast) ease;
 }
 
 .umm-doulist-item:hover {
@@ -263,7 +259,7 @@
   padding: var(--umm-space-sm, 10px);
   border-radius: var(--umm-card-radius, 8px);
   text-decoration: none;
-  transition: background-color 0.15s ease;
+  transition: background-color var(--umm-dur-fast) ease;
 }
 
 .umm-friend-card:hover {

@@ -47,7 +47,7 @@
     grid-template-columns: repeat(7, 1fr);
   }
 }
-@media (min-width: 1440px) {
+@media (min-width: 1536px) {
   .umm-artist-grid {
     grid-template-columns: repeat(8, 1fr);
   }
@@ -63,8 +63,8 @@
   padding: var(--umm-space-sm, 8px);
   border-radius: var(--umm-radius-md, 10px);
   transition:
-    background 0.15s,
-    transform 0.15s;
+    background var(--umm-dur-fast),
+    transform var(--umm-dur-fast);
   cursor: pointer;
 }
 
@@ -107,7 +107,7 @@
   border-radius: var(--umm-radius-md, 8px);
   text-decoration: none;
   color: inherit;
-  transition: background 0.15s;
+  transition: background var(--umm-dur-fast);
   cursor: pointer;
 }
 

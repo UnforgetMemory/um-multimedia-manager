@@ -133,8 +133,8 @@
   background: var(--umm-celebrity-card-bg);
   border: 1px solid var(--umm-celebrity-card-border);
   transition:
-    transform 0.2s ease,
-    box-shadow 0.2s ease;
+    transform var(--umm-dur-base) ease,
+    box-shadow var(--umm-dur-base) ease;
   cursor: pointer;
   text-decoration: none;
   color: inherit;
@@ -142,11 +142,7 @@
 
 .umm-celebrity-card:hover {
   transform: translateY(-2px);
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.1);
-}
-
-:host(.umm-theme--dark) .umm-celebrity-card:hover {
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  box-shadow: var(--umm-shadow-card-hover);
 }
 
 /* ===== Avatar (2/3 aspect ratio) ===== */
@@ -211,7 +207,7 @@
   border-radius: var(--umm-card-radius, 4px);
   background: var(--umm-bg-secondary);
   color: var(--umm-text-tertiary);
-  transition: color 0.15s;
+  transition: color var(--umm-dur-fast);
   text-decoration: none;
   cursor: pointer;
 }

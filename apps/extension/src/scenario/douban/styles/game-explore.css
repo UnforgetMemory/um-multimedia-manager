@@ -69,9 +69,9 @@
   cursor: pointer;
   font-family: inherit;
   transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease;
+    background-color var(--umm-dur-fast) ease,
+    border-color var(--umm-dur-fast) ease,
+    color var(--umm-dur-fast) ease;
   white-space: nowrap;
 }
 
@@ -111,9 +111,9 @@
   cursor: pointer;
   font-family: inherit;
   transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease;
+    background-color var(--umm-dur-fast) ease,
+    border-color var(--umm-dur-fast) ease,
+    color var(--umm-dur-fast) ease;
 }
 
 .umm-game-sort-btn:hover {
@@ -144,14 +144,14 @@
   text-decoration: none;
   color: inherit;
   transition:
-    transform 0.15s ease,
-    box-shadow 0.15s ease;
+    transform var(--umm-dur-fast) ease,
+    box-shadow var(--umm-dur-fast) ease;
   border: 1px solid var(--umm-border);
 }
 
 .umm-game-list-item:hover {
   transform: translateY(-1px);
-  box-shadow: 0 3px 12px rgba(0, 0, 0, 0.06);
+  box-shadow: 0 3px 12px rgb(0 0 0 / 0.06);
 }
 
 /* Poster */
@@ -273,10 +273,10 @@
   cursor: pointer;
   font-family: inherit;
   transition:
-    background-color 0.15s ease,
-    border-color 0.15s ease,
-    color 0.15s ease,
-    opacity 0.15s ease;
+    background-color var(--umm-dur-fast) ease,
+    border-color var(--umm-dur-fast) ease,
+    color var(--umm-dur-fast) ease,
+    opacity var(--umm-dur-fast) ease;
 }
 
 .umm-game-load-btn:hover {

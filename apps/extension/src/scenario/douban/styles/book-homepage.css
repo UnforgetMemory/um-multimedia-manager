@@ -13,7 +13,6 @@
 
 :host(.umm-theme--dark) {
   --umm-border-light: var(--umm-static-neutral-800);
-  --umm-card-bg: transparent;
   --umm-mask-from: var(--umm-color-surface, var(--umm-static-neutral-900));
 }
 
@@ -76,7 +75,7 @@
     grid-template-columns: repeat(3, 1fr);
   }
 }
-@media (min-width: 1440px) {
+@media (min-width: 1536px) {
   .umm-activity-grid {
     grid-template-columns: repeat(4, 1fr);
   }
@@ -92,8 +91,8 @@
   min-height: 200px;
   position: relative;
   transition:
-    transform 0.25s cubic-bezier(0.4, 0, 0.2, 1),
-    box-shadow 0.25s cubic-bezier(0.4, 0, 0.2, 1);
+    transform var(--umm-dur-slow) var(--umm-ease-emphasized),
+    box-shadow var(--umm-dur-slow) var(--umm-ease-emphasized);
 }
 
 .umm-activity-card:link,
@@ -106,7 +105,7 @@
 
 .umm-activity-card:hover {
   transform: translateY(-4px);
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.15);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.15);
 }
 
 .umm-activity-bg {
@@ -114,7 +113,7 @@
   inset: 0;
   background-size: cover;
   background-position: center;
-  transition: transform 0.35s cubic-bezier(0.22, 0.61, 0.36, 1);
+  transition: transform 0.35s var(--umm-ease-out-soft);
 }
 
 .umm-activity-card:hover .umm-activity-bg {
@@ -126,9 +125,9 @@
   inset: 0;
   background: linear-gradient(
     to top,
-    rgba(0, 0, 0, 0.85) 0%,
-    rgba(0, 0, 0, 0.4) 40%,
-    rgba(0, 0, 0, 0.15) 70%,
+    rgb(0 0 0 / 0.85) 0%,
+    rgb(0 0 0 / 0.4) 40%,
+    rgb(0 0 0 / 0.15) 70%,
     transparent 100%
   );
 }
@@ -151,7 +150,7 @@
   font-size: var(--umm-font-xs);
   font-weight: 600;
   color: var(--umm-static-neutral-00);
-  background: rgba(255, 255, 255, 0.2);
+  background: rgb(255 255 255 / 0.2);
   border-radius: var(--umm-radius-lg, 12px);
   margin-bottom: auto;
   backdrop-filter: blur(4px);
@@ -173,7 +172,7 @@
 
 .umm-activity-date {
   font-size: var(--umm-font-xs);
-  color: rgba(255, 255, 255, 0.7);
+  color: rgb(255 255 255 / 0.7);
   margin-top: 4px;
 }
 
@@ -195,8 +194,8 @@
   color: inherit;
   background: var(--umm-bg-secondary);
   transition:
-    background 0.15s,
-    transform 0.15s;
+    background var(--umm-dur-fast),
+    transform var(--umm-dur-fast);
 }
 
 .umm-ranking-item:hover {

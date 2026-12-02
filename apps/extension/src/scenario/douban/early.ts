@@ -9,10 +9,18 @@
  *   createDoubanEarlyOverlay()
  */
 
-import { createOverlay } from './overlay';
-import type { OverlayOptions } from './overlay';
+import { createOverlay } from './overlay/create-overlay';
+import type { OverlayOptions } from './overlay/create-overlay';
 import { detectPageType } from './shared/url-detector';
-import { initI18n, initI18nSync, t } from '@/entrypoints/content/i18n';
+import {
+  isEarlyLocale,
+  resolveEarlyLocale,
+  type EarlyLocale,
+} from '@/libraries/utils/early-locale';
+import { subtitleFor } from '@/entrypoints/content/i18n/early-subtitles';
+
+/** 必须与 `STORAGE_KEYS.LANGUAGE` 一致；early-subtitles.spec 钉住该等值。 */
+const LANGUAGE_STORAGE_KEY = 'language';
 
 /**
  * Early-shell subtitles → i18n keys (not hardcoded copy).
@@ -57,7 +65,9 @@ const SUBTITLE_KEY: Record<string, string> = {
 
 const DEFAULT_SUBTITLE_KEY = 'douban.loading.default';
 
-function getOverlayConfig(): { options: OverlayOptions; subtitleKey: string } | null {
+function getOverlayConfig(
+  locale: EarlyLocale,
+): { options: OverlayOptions; subtitleKey: string } | null {
   const pageType = detectPageType();
   if (!pageType) return null;
 
@@ -83,7 +93,7 @@ function getOverlayConfig(): { options: OverlayOptions; subtitleKey: string } | 
 
   const subtitleKey = SUBTITLE_KEY[pageType.type] ?? DEFAULT_SUBTITLE_KEY;
   return {
-    options: { overlayId, subtitle: t(subtitleKey) },
+    options: { overlayId, subtitle: subtitleFor(locale, subtitleKey) },
     subtitleKey,
   };
 }
@@ -97,9 +107,10 @@ function getOverlayConfig(): { options: OverlayOptions; subtitleKey: string } | 
  */
 async function upgradeShellSubtitle(overlay: HTMLElement, subtitleKey: string): Promise<void> {
   try {
-    await initI18n();
+    const stored = (await chrome.storage.local.get(LANGUAGE_STORAGE_KEY))[LANGUAGE_STORAGE_KEY];
+    if (!isEarlyLocale(stored)) return;
     const node = overlay.shadowRoot?.querySelector('.ov-subtitle');
-    if (node && overlay.isConnected) node.textContent = t(subtitleKey);
+    if (node && overlay.isConnected) node.textContent = subtitleFor(stored, subtitleKey);
   } catch {
     // Storage unavailable → keep the synchronously resolved copy
   }
@@ -111,13 +122,10 @@ async function upgradeShellSubtitle(overlay: HTMLElement, subtitleKey: string): 
  * Returns null if the page type does not need an overlay.
  */
 export function createDoubanEarlyOverlay(): HTMLElement | null {
-  // Synchronous locale: `t()` reads module-level currentLocale (default
-  // zh-CN). The early shell must not defer mounting the mask waiting on
-  // chrome.storage (async IPC), so it only trusts synchronously available
-  // localStorage → navigator.language — same first-frame cost as before
-  // (zero await).
-  initI18nSync();
-  const config = getOverlayConfig();
+  // Synchronous locale: the early shell must not defer mounting the mask waiting
+  // on chrome.storage (async IPC), so only localStorage → navigator.language is
+  // trusted for the first frame (zero await); storage upgrades the subtitle later.
+  const config = getOverlayConfig(resolveEarlyLocale());
   if (!config) return null;
   const overlay = createOverlay(config.options);
   void upgradeShellSubtitle(overlay, config.subtitleKey);
