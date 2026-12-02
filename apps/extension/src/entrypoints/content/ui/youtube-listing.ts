@@ -98,7 +98,7 @@ export function buildListingDimmerCss(): string {
         [data-umm-yt-dimmed] {
           opacity: 0.35 !important;
           filter: grayscale(80%) !important;
-          transition: opacity 0.3s ease-in-out, filter 0.3s ease-in-out !important;
+          transition: opacity var(--umm-dur-slower) ease-in-out, filter var(--umm-dur-slower) ease-in-out !important;
         }
         [${LISTING_VIEWED_ATTR}="true"]:hover,
         [data-umm-yt-dimmed]:hover {
@@ -112,16 +112,16 @@ export function buildListingDimmerCss(): string {
           z-index: 10 !important;
           padding: 2px 8px !important;
           border-radius: 6px !important;
-          font-size: 11px !important;
+          font-size: var(--umm-status-badge-font-size, 11px) !important;
           font-weight: 700 !important;
           font-family: inherit !important;
-          color: #fff !important;
+          color: var(--umm-ink-on-fill, #ffffff) !important;
           line-height: 1.5 !important;
           user-select: none !important;
-          box-shadow: 0 2px 6px rgba(0,0,0,0.25) !important;
+          box-shadow: 0 2px 6px rgb(0 0 0 / 0.25) !important;
           cursor: default !important;
         }
-        /* Reduced-motion (P-E wave): the dim reveal is an opacity/filter fade — kill it. */
+
         @media (prefers-reduced-motion: reduce) {
           [${LISTING_VIEWED_ATTR}="true"],
           [data-umm-yt-dimmed] {

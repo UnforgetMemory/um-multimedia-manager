@@ -200,7 +200,7 @@ export async function runSehuatangSearchApp(): Promise<void> {
   // 宽容处理——站点空结果时二者通常至少其一在场）。
   const results = extractSearchResults();
   const meta = extractSearchMeta();
-  const overlay = attachSehuatangOverlay();
+  const overlay = await attachSehuatangOverlay();
   if (!document.getElementById('threadlist') && !meta) {
     overlay?.dismiss();
     return;

@@ -414,7 +414,7 @@ export async function runSehuatangOverlayApp(): Promise<void> {
   // Forumdisplay 列表页 DOM 守卫：帖子表格是唯一标记。早期入口仅凭 URL
   // 建壳；详情/搜索等 URL 形态已被 url.ts 排除，此处兜底 DOM 复核。
   const threadList = document.getElementById('threadlisttableid');
-  const overlay = attachSehuatangOverlay();
+  const overlay = await attachSehuatangOverlay();
   if (!threadList) {
     // 非法页兜底：连同上一轮遗留的观察器/加载器/订阅一起拆掉，不留悬挂资源。
     releasePageResources();

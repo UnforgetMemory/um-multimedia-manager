@@ -39,13 +39,13 @@ function el(tag: string, className: string, text?: string): HTMLElement {
  * 自建 shadow host（无 early 壳的路径兜底）：共享 createOverlay 提供
  * page-lock + spinner + startThemeSync，attach 拿 handle 注入 overlay CSS。
  */
-function createDetachedOverlay(): SehuatangOverlayHandle {
+async function createDetachedOverlay(): Promise<SehuatangOverlayHandle> {
   createOverlay({
     overlayId: SEHUATANG_OVERLAY_ID,
     subtitle: LOADING_SUBTITLE[resolveEarlyLocale()],
     zIndex: SEHUATANG_OVERLAY_Z_INDEX,
   });
-  const handle = attachSehuatangOverlay();
+  const handle = await attachSehuatangOverlay();
   if (!handle) throw new Error('[UMM] Sehuatang risk overlay host missing after create');
   return handle;
 }
@@ -87,7 +87,7 @@ export function buildEnterButton(
 export async function runSehuatangRiskApp(): Promise<void> {
   console.log('[UMM] Sehuatang risk gate activated');
 
-  const overlay = attachSehuatangOverlay() ?? createDetachedOverlay();
+  const overlay = (await attachSehuatangOverlay()) ?? (await createDetachedOverlay());
   try {
     const gate = extractRiskGate(document);
     // 进入按钮是风控页的核心功能；缺失 = DOM 漂移，重建无意义。

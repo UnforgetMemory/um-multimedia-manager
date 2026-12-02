@@ -11,8 +11,9 @@
  * 是 shadow 样式表的双主题开关）。
  */
 
-import { SEHUATANG_OVERLAY_CSS } from './styles';
+import { uslVarsForHost } from './styles';
 import { SEHUATANG_OVERLAY_ID } from './constants';
+import { warnLog } from '@/libraries/utils/logger';
 
 export { SEHUATANG_OVERLAY_ID } from './constants';
 
@@ -32,10 +33,48 @@ const STYLE_ATTR = 'data-umm-sht-style';
 let activeThemeObserver: MutationObserver | null = null;
 let activeContentRoot: HTMLElement | null = null;
 
-export function attachSehuatangOverlay(): SehuatangOverlayHandle | null {
+const OVERLAY_CSS_PATH = 'sehuatang-css/overlay.css';
+let overlayCssPromise: Promise<string> | null = null;
+let testOverlayCss: string | null = null;
+
+/** jsdom 单测注入 CSS（生产不调用；测试无 chrome.runtime/fetch）。 */
+export function __injectSehuatangOverlayCss(css?: string): void {
+  testOverlayCss = css ?? null;
+}
+
+/** 拉取静态 overlay CSS（构建前由 copy-sehuatang-css.mjs 写入 publicDir）。 */
+function loadOverlayCss(): Promise<string> {
+  if (testOverlayCss !== null) return Promise.resolve(testOverlayCss);
+  if (!overlayCssPromise) {
+    overlayCssPromise = (async () => {
+      const response = await fetch(chrome.runtime.getURL(OVERLAY_CSS_PATH));
+      if (!response.ok) throw new Error(`sehuatang overlay css HTTP ${response.status}`);
+      const css = await response.text();
+      if (!css.trim()) throw new Error('sehuatang overlay css is empty');
+      return css;
+    })().catch((error: unknown) => {
+      overlayCssPromise = null;
+      throw error;
+    });
+  }
+  return overlayCssPromise;
+}
+
+export async function attachSehuatangOverlay(): Promise<SehuatangOverlayHandle | null> {
   const host = document.getElementById(SEHUATANG_OVERLAY_ID);
   if (!host?.shadowRoot) return null;
   const shadow = host.shadowRoot;
+
+  let overlayCss: string;
+  try {
+    overlayCss = await loadOverlayCss();
+  } catch (error) {
+    // Fail closed: a host without styles is worse than the original page.
+    warnLog('[UMM] Sehuatang overlay CSS unavailable, restoring page:', error);
+    host.remove();
+    document.getElementById(`${SEHUATANG_OVERLAY_ID}-page-style`)?.remove();
+    return null;
+  }
 
   // 幂等清理上一轮挂载遗留（重入场景：软导航 / dev 重载）。
   activeThemeObserver?.disconnect();
@@ -46,7 +85,7 @@ export function attachSehuatangOverlay(): SehuatangOverlayHandle | null {
 
   const style = document.createElement('style');
   style.setAttribute(STYLE_ATTR, '');
-  style.textContent = SEHUATANG_OVERLAY_CSS;
+  style.textContent = `${uslVarsForHost()}\n${overlayCss}`;
   shadow.appendChild(style);
 
   const syncThemeClass = () => {

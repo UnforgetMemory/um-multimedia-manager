@@ -62,6 +62,35 @@ export default defineConfig({
     // 见 src/libraries/utils/dev-version.ts）+ 完整时间戳 version_name。
     const devFlavored = isDevBuild || env.command === 'serve' || env.mode === 'development';
     return {
+      /*
+       * ADR-086：注入层 CSS 已从 bundle 迁到 douban-css/*.css（构建前由
+       * scripts/copy-douban-css.mjs 同步到 publicDir），content script 要 fetch 它们必须在这里放行。
+       * 只放行 CSS 与豆瓣 5 个 host，不扩大可探测面。
+       */
+      web_accessible_resources: [
+        {
+          // `content-scripts/*.css` = Vite `?url` 发出的 web-ui 浮层样式（ADR-115）；
+          // 仍只对豆瓣 5 个 host 放行，不扩大第三方可探测面。
+          resources: ['douban-css/*.css', 'content-scripts/*.css'],
+          matches: [
+            '*://movie.douban.com/*',
+            '*://music.douban.com/*',
+            '*://book.douban.com/*',
+            '*://search.douban.com/*',
+            '*://www.douban.com/*',
+          ],
+        },
+        {
+          // 色花堂 overlay CSS 由 copy-sehuatang-css.mjs 生成（ADR-116），只对 4 个站点 host 放行。
+          resources: ['sehuatang-css/*.css'],
+          matches: [
+            '*://www.sehuatang.net/*',
+            '*://www.sehuatang.org/*',
+            '*://sehuatang.net/*',
+            '*://sehuatang.org/*',
+          ],
+        },
+      ],
       name: devFlavored ? DEV_NAME : PROD_NAME,
       version: devFlavored ? `${VERSION}.${devVersionSegment(new Date())}` : VERSION,
       // chrome://extensions displays version_name instead of version when

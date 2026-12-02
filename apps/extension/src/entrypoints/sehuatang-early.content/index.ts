@@ -1,7 +1,7 @@
 import { defineContentScript } from 'wxt/utils/define-content-script';
 import { subscribeTheme } from '@/scenario/douban/overlay/theme-sync';
 import { createOverlay } from '@/scenario/douban/overlay/create-overlay';
-import { paintSehuatangBackground } from '@/entrypoints/content/handlers/sehuatang-controls';
+import { paintSehuatangBackground } from '@/scenario/sehuatang/background';
 import { isOverlayPage, classifyPage } from '@/scenario/sehuatang/url';
 import {
   SEHUATANG_OVERLAY_ID,

@@ -170,7 +170,7 @@ export async function runSehuatangIndexApp(): Promise<void> {
   await initI18n();
   console.log('[UMM] Sehuatang index app activated');
 
-  const overlay = attachSehuatangOverlay();
+  const overlay = await attachSehuatangOverlay();
   try {
     // DOM 守卫：必须存在至少一个 category_ 容器，否则视为非首页。
     const categories = extractIndexCategories();
