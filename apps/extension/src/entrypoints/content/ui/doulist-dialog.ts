@@ -134,7 +134,7 @@ export function buildThemedDialog(
     `#umm-dl-modal ::-webkit-scrollbar-thumb{background:${theme.scrollThumb}!important;border-radius:4px!important}`,
     `#umm-dl-modal ::-webkit-scrollbar-track{background:transparent!important}`,
     '@keyframes umm-dl-spin{to{transform:rotate(360deg)}}',
-    '.umm-dl-spinner{display:inline-block;width:14px;height:14px;border:2px solid rgba(128,128,128,0.25);border-top-color:currentColor;border-radius:50%;animation:umm-dl-spin .6s linear infinite;vertical-align:middle}',
+    '.umm-dl-spinner{display:inline-block;width:14px;height:14px;border:2px solid rgb(128 128 128 / 0.25);border-top-color:currentColor;border-radius:50%;animation:umm-dl-spin .6s linear infinite;vertical-align:middle}',
   ].join('');
   overlay.appendChild(rStyle);
   const header = document.createElement('div');

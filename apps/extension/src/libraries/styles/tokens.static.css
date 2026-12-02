@@ -284,7 +284,7 @@
     'Microsoft YaHei', sans-serif;
 
   /* ===== Motion (DSH-aligned curves) ===== */
-  --umm-static-ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --umm-static-ease-standard: var(--umm-ease-emphasized);
   --umm-static-ease-emphasized: cubic-bezier(0.16, 1, 0.3, 1);
   /* Duration scale (StyleKit animations reference): micro / state / enter */
   --umm-static-duration-fast: 200ms;

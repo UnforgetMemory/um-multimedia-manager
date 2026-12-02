@@ -116,8 +116,8 @@ const STATUS_MENU_STYLE = [
   'border-radius:8px',
   'background:Canvas',
   'color:CanvasText',
-  'border:1px solid rgba(128,128,128,0.35)',
-  'box-shadow:0 10px 24px rgba(15,23,42,0.18)',
+  'border:1px solid rgb(128 128 128 / 0.35)',
+  'box-shadow:0 10px 24px rgb(15 23 42 / 0.18)',
 ].join(';');
 
 /** 菜单选项内联样式；current 高亮当前状态。 */
@@ -134,8 +134,8 @@ function statusOptionStyle(current: boolean): string {
     'background:transparent',
   ];
   if (current) {
-    base.push('background:rgba(99,102,241,0.16)');
-    base.push('box-shadow:inset 0 0 0 1px rgba(99,102,241,0.6)');
+    base.push('background:rgb(99 102 241 / 0.16)');
+    base.push('box-shadow:inset 0 0 0 1px rgb(99 102 241 / 0.6)');
   }
   return base.join(';');
 }

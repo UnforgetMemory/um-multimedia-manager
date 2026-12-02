@@ -38,12 +38,12 @@ function injectMenuStyles(doc: Document): void {
   const style = doc.createElement('style');
   style.id = MENU_STYLE_ID;
   style.textContent = `
-.umm-sht-menu-panel { background: var(--umm-surface-raised); border-color: var(--umm-overlay-border); color: var(--umm-overlay-text-primary); transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease; }
-.umm-sht-menu-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--umm-overlay-border); transition: border-color 0.3s ease; }
+.umm-sht-menu-panel { background: var(--umm-surface-raised); border-color: var(--umm-overlay-border); color: var(--umm-overlay-text-primary); transition: background-color var(--umm-dur-slower) ease, border-color var(--umm-dur-slower) ease, color var(--umm-dur-slower) ease; }
+.umm-sht-menu-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-bottom: 10px; border-bottom: 1px solid var(--umm-overlay-border); transition: border-color var(--umm-dur-slower) ease; }
 .umm-sht-menu-title { margin: 0; font-size: 16px; font-weight: 600; color: var(--umm-overlay-text-primary); }
-.umm-sht-menu-close { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 10px; background: none; border: none; color: var(--umm-overlay-text-muted); font-size: 18px; cursor: pointer; line-height: 1; flex-shrink: 0; transition: background-color 0.15s ease, color 0.15s ease; }
+.umm-sht-menu-close { display: inline-flex; align-items: center; justify-content: center; width: 30px; height: 30px; border-radius: 10px; background: none; border: none; color: var(--umm-overlay-text-muted); font-size: 18px; cursor: pointer; line-height: 1; flex-shrink: 0; transition: background-color var(--umm-dur-fast) ease, color var(--umm-dur-fast) ease; }
 .umm-sht-menu-close:hover, .umm-sht-menu-close:focus-visible { background: var(--umm-surface-hover); color: var(--umm-overlay-text-primary); outline: none; }
-.umm-sht-menu-item { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 7px 12px; border-radius: 10px; border: 1px solid var(--umm-border-strong); background: var(--umm-surface); color: var(--umm-overlay-text-primary); font-size: 14px; cursor: pointer; text-align: left; transition: border-color 0.15s ease, background-color 0.15s ease, color 0.15s ease; }
+.umm-sht-menu-item { display: flex; align-items: center; gap: 8px; width: 100%; min-height: 36px; padding: 7px 12px; border-radius: 10px; border: 1px solid var(--umm-border-strong); background: var(--umm-surface); color: var(--umm-overlay-text-primary); font-size: 14px; cursor: pointer; text-align: left; transition: border-color var(--umm-dur-fast) ease, background-color var(--umm-dur-fast) ease, color var(--umm-dur-fast) ease; }
 .umm-sht-menu-item:hover, .umm-sht-menu-item:focus-visible { border-color: var(--umm-accent); outline: none; }
 .umm-sht-menu-item--active { border-color: var(--umm-accent); background: var(--umm-surface-hover); }
 `;

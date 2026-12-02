@@ -34,9 +34,9 @@ export const STATUS_CHIP_STYLES = `
   position: relative;
   isolation: isolate;
   mix-blend-mode: normal;
-  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.24);
+  text-shadow: 0 1px 1px rgb(0 0 0 / 0.24);
   -webkit-text-fill-color: currentColor;
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  transition: transform var(--umm-dur-base) ease, box-shadow var(--umm-dur-base) ease;
 }
 .umm-status-chip,
 .umm-status-chip > span,
@@ -75,7 +75,7 @@ export const STATUS_CHIP_STYLES = `
   color: var(--umm-rating-ink) !important;
   font-weight: 800;
   text-shadow: none;
-  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.1);
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.1);
   -webkit-text-fill-color: var(--umm-rating-ink);
 }
 .umm-status-chip .umm-note {

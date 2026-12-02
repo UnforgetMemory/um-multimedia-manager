@@ -158,7 +158,7 @@ async function saveRating() {
       :jav-source-options="JAV_SOURCE_OPTIONS"
     />
 
-    <div class="flex flex-col gap-2 min-h-[40px]">
+    <div class="flex flex-col gap-2 min-h-10">
       <!-- Parse result -->
       <Transition name="fade" mode="out-in">
         <UiAlert

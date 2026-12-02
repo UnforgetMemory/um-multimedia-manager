@@ -40,7 +40,7 @@ export function sBtnFloat(_t: ThemeVars, s: number, fontFamily: string): string 
     'height:var(--umm-status-fab-size,clamp(44px,calc(40px + 0.55vw),56px))',
     'border-radius:var(--umm-status-control-radius,12px)',
     'background:' + COLORS[s],
-    'color:#fff',
+    'color:var(--umm-ink-on-fill,#fff)',
     'display:flex',
     'flex-direction:column',
     'align-items:center',
@@ -53,8 +53,8 @@ export function sBtnFloat(_t: ThemeVars, s: number, fontFamily: string): string 
     'font-family:' + fontFamily,
     'box-shadow:' +
       (s > 0
-        ? '0 4px 16px ' + COLORS[s] + '66,0 2px 6px rgba(0,0,0,0.2)'
-        : '0 3px 14px rgba(0,0,0,0.25)'),
+        ? '0 4px 16px ' + COLORS[s] + '66,0 2px 6px rgb(0 0 0 / 0.2)'
+        : '0 3px 14px rgb(0 0 0 / 0.25)'),
     'transition:background 240ms cubic-bezier(0.25,0.1,0.25,1),transform 180ms cubic-bezier(0.25,0.1,0.25,1),box-shadow 240ms cubic-bezier(0.25,0.1,0.25,1)',
     'user-select:none',
     'line-height:1.2',
@@ -75,7 +75,7 @@ export function sBadge(t: ThemeVars, s: number, isDark: boolean): string {
     'font-size:var(--umm-status-badge-font-size,11px)',
     'font-weight:' + (isDark ? '700' : '800'),
     'line-height:18px',
-    'box-shadow:0 1px 4px rgba(0,0,0,0.2)',
+    'box-shadow:0 1px 4px rgb(0 0 0 / 0.2)',
     'border:1.5px solid ' + statusColor,
   ]);
 }
@@ -103,7 +103,7 @@ export function sCard(t: ThemeVars): string {
     'max-height:calc(100vh - 24px)',
     'overflow:auto',
     'box-sizing:border-box',
-    'box-shadow:0 8px 32px rgba(0,0,0,0.25)',
+    'box-shadow:0 8px 32px rgb(0 0 0 / 0.25)',
     'color:' + t.fg,
   ]);
 }
@@ -132,7 +132,7 @@ export function sStatusBtn(idx: number, cur: number, isDark: boolean): string {
     'font-family:inherit',
     'transition:background-color 120ms,color 120ms,opacity 120ms',
     'background:' + (active ? COLORS[idx] : 'transparent'),
-    'color:' + (active ? '#fff' : accent),
+    'color:' + (active ? 'var(--umm-ink-on-fill,#fff)' : accent),
     'opacity:' + (active ? '1' : '0.85'),
   ]);
 }
@@ -157,7 +157,7 @@ export function sRatingBtn(t: ThemeVars, v: number, cur: number): string {
     'font-weight:700',
     'font-family:inherit',
     'background:' + (active ? COLORS[2] : t.ratingBtnBg),
-    'color:' + (active ? '#fff' : t.ratingBtnFg),
+    'color:' + (active ? 'var(--umm-ink-on-fill,#fff)' : t.ratingBtnFg),
     'transition:background-color 0.1s,color 0.1s,opacity 0.1s',
     'opacity:' + (active ? '1' : '0.85'),
   ]);
@@ -192,7 +192,7 @@ export function sSaveBtn(s: number): string {
     'font-size:14px',
     'font-weight:600',
     'font-family:inherit',
-    'color:#fff',
+    'color:var(--umm-ink-on-fill,#fff)',
     'background:' + COLORS[s],
   ]);
 }

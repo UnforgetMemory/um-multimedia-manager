@@ -53,7 +53,7 @@ function decorateRecommendations(
       'position:absolute;top:var(--umm-status-list-padding-block,4px);left:var(--umm-status-list-padding-block,4px);z-index:10;font-size:var(--umm-status-badge-font-size,11px);font-weight:700;' +
       'background:' +
       COLORS[st] +
-      ';color:#fff;padding:var(--umm-status-list-padding-block,1px) var(--umm-status-badge-padding-inline,5px);border-radius:var(--umm-status-badge-radius,6px);' +
+      ';color:var(--umm-ink-on-fill,#fff);padding:var(--umm-status-list-padding-block,1px) var(--umm-status-badge-padding-inline,5px);border-radius:var(--umm-status-badge-radius,6px);' +
       'font-family:' +
       fontFamily +
       ';line-height:1.4;cursor:default';

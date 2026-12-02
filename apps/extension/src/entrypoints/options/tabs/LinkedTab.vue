@@ -176,7 +176,7 @@ function getStatusText(s: number, type: string): string {
       search-description=""
     />
 
-    <div class="min-h-[60px]">
+    <div class="min-h-15">
       <Transition name="fade" mode="out-in">
         <!-- Querying state -->
         <UiAlert v-if="isLinkedQuerying" key="querying" tone="info">

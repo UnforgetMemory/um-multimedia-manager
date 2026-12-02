@@ -139,35 +139,45 @@ html[data-umm-theme="dark"] {
    ============================================================ */
 export const THEME_VARS = `
 html {
-  /* Default ink on colored fills */
+
+  --umm-dur-fast: 150ms;
+  --umm-dur-base: 200ms;
+  --umm-dur-slow: 250ms;
+  --umm-dur-slower: 300ms;
+
+  --umm-ease-standard: ease;
+  --umm-ease-emphasized: cubic-bezier(0.4, 0, 0.2, 1);
+  --umm-ease-out-soft: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --umm-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
   --umm-ink-on-fill: #ffffff;
-  /* Primary (brand gradient) */
+
   --umm-fill-primary: linear-gradient(180deg, ${COLOR_PRIMARY_START} 0%, ${COLOR_PRIMARY_END} 100%);
   --umm-shadow-primary: 0 2px 4px ${COLOR_PRIMARY_SHADOW};
-  /* Wish (violet x white ink; ADR-036 P2) */
+
   --umm-fill-wish: linear-gradient(180deg, ${COLOR_WISH_START}, ${COLOR_WISH_END});
   --umm-ink-wish: ${COLOR_WISH_TEXT};
   --umm-border-wish: ${COLOR_WISH_BORDER};
   --umm-shadow-wish: 0 2px 4px ${COLOR_WISH_SHADOW};
-  /* Doing (blue) */
+
   --umm-fill-doing: linear-gradient(180deg, ${COLOR_DOING_START}, ${COLOR_DOING_END});
   --umm-ink-doing: ${COLOR_DOING_TEXT};
   --umm-border-doing: ${COLOR_DOING_BORDER};
   --umm-shadow-doing: 0 2px 4px ${COLOR_DOING_SHADOW};
-  /* Done (green) */
+
   --umm-fill-done: linear-gradient(180deg, ${COLOR_DONE_START}, ${COLOR_DONE_END});
   --umm-ink-done: ${COLOR_DONE_TEXT};
   --umm-border-done: ${COLOR_DONE_BORDER};
   --umm-shadow-done: 0 2px 4px ${COLOR_DONE_SHADOW};
-  /* None (red) */
+
   --umm-fill-none: linear-gradient(180deg, ${COLOR_NONE_START}, ${COLOR_NONE_END});
   --umm-ink-none: ${COLOR_NONE_TEXT};
   --umm-border-none: ${COLOR_NONE_BORDER};
   --umm-shadow-none: 0 2px 4px ${COLOR_NONE_SHADOW};
-  /* Rating chip */
+
   --umm-rating-bg: ${COLOR_RATING_BG};
   --umm-rating-ink: ${COLOR_RATING_TEXT};
-  /* NeoDB buttons: solid 700-tier fills x white ink (AA >= 5.02) */
+
   --umm-neodb-minus: ${COLOR_MINUS_END};
   --umm-neodb-plus: ${COLOR_PLUS_END};
   --umm-neodb-original: ${COLOR_ORIGINAL_END};
@@ -177,12 +187,11 @@ html {
   --umm-ink-neodb-original: #ffffff;
   --umm-ink-neodb-open: #ffffff;
   --umm-neodb-border: transparent;
-  --umm-neodb-open-hover-shadow: 0 4px 8px rgba(109,40,217,0.4);
+  --umm-neodb-open-hover-shadow: 0 4px 8px rgb(109 40 217 / 0.4);
   --umm-shadow-neodb-minus: 0 2px 4px ${COLOR_MINUS_SHADOW};
   --umm-shadow-neodb-plus: 0 2px 4px ${COLOR_PLUS_SHADOW};
   --umm-shadow-neodb-original: 0 2px 4px ${COLOR_ORIGINAL_SHADOW};
-  /* Overlay surfaces (light-DOM overlay shells: sehuatang etc.)
-     ADR-037：light 走 iOS Grouped（page/surface/surface-2），dark 走 vibrancy-0 + iOS 中性 surface-2。 */
+
   --umm-surface: ${COLOR_OVERLAY_SURFACE};
   --umm-surface-raised: ${COLOR_OVERLAY_SURFACE_RAISED};
   --umm-surface-hover: ${COLOR_OVERLAY_SURFACE_HOVER};
@@ -194,7 +203,7 @@ html {
   --umm-accent: ${COLOR_OVERLAY_ACCENT};
   --umm-text-done: ${COLOR_STATUS_TEXT_DONE};
   --umm-text-none: ${COLOR_STATUS_TEXT_NONE};
-  /* Status geometry is shared by legacy markers and shadow hosts. */
+
   ${STATUS_GEOMETRY_CSS}
 }
 `;
@@ -220,9 +229,7 @@ html[data-umm-theme="dark"] {
   --umm-shadow-none: 0 2px 4px ${COLOR_NONE_SHADOW_DARK};
   --umm-rating-bg: ${COLOR_RATING_BG_DARK};
   --umm-rating-ink: ${COLOR_RATING_TEXT_DARK};
-  /* Dark NeoDB = GitHub Primer convention: white ink x desaturated fills
-     (amber=attention-emphasis #9e6a03, green=#238636, Radix indigo9/violet9)
-     +1px light border. Measured 4.68/4.64/5.21/5.39. No ink text in dark. */
+
   --umm-shadow-neodb-minus: 0 2px 4px ${COLOR_MINUS_SHADOW_DARK};
   --umm-shadow-neodb-plus: 0 2px 4px ${COLOR_PLUS_SHADOW_DARK};
   --umm-shadow-neodb-original: 0 2px 4px ${COLOR_ORIGINAL_SHADOW_DARK};
@@ -234,9 +241,9 @@ html[data-umm-theme="dark"] {
   --umm-ink-neodb-plus: #ffffff;
   --umm-ink-neodb-original: #ffffff;
   --umm-ink-neodb-open: #ffffff;
-  --umm-neodb-border: rgba(240, 246, 252, 0.12);
-  --umm-neodb-open-hover-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
-  /* Overlay surfaces — dark flips */
+  --umm-neodb-border: rgb(240 246 252 / 0.12);
+  --umm-neodb-open-hover-shadow: 0 2px 4px rgb(0 0 0 / 0.3);
+
   --umm-surface: ${COLOR_OVERLAY_SURFACE_DARK};
   --umm-surface-raised: ${COLOR_OVERLAY_SURFACE_RAISED_DARK};
   --umm-surface-hover: ${COLOR_OVERLAY_SURFACE_HOVER_DARK};

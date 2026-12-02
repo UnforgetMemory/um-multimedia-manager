@@ -72,12 +72,12 @@ function onNavChange(value: string): void {
 
 <template vapor>
   <!--
-    布局：内容区 + 底部品牌/版本/链接 footer + 底部悬浮「灵动岛」导航。
-    底部预留 pb-28 给固定导航岛，避免遮挡 footer 与页面最后一行内容。
-  -->
+  布局：内容区 + 底部品牌/版本/链接 footer + 底部悬浮「灵动岛」导航。
+  底部预留 pb-28 给固定导航岛，避免遮挡 footer 与页面最后一行内容。
+ -->
   <div class="flex min-h-screen flex-col bg-page text-ink">
     <main
-      class="mx-auto w-full max-w-[1920px] flex-1 px-6 pt-6 max-sm:px-3 max-sm:pt-4 6xl:max-w-[2240px] 6xl:px-10 7xl:max-w-[2560px] 7xl:px-12 8xl:max-w-[2880px] 8xl:px-16"
+      class="mx-auto w-full max-w-[var(--ui-shell-max)] flex-1 px-6 pt-6 max-sm:px-3 max-sm:pt-4 6xl:px-10 7xl:px-12 8xl:px-16"
     >
       <!-- KeepAlive：切 tab 后回来保留表单输入与内部滚动（避免「正常的交互丢失」）。 -->
       <RouterView v-slot="{ Component }">
@@ -89,7 +89,7 @@ function onNavChange(value: string): void {
 
     <footer
       data-umm-footer
-      class="mx-auto flex w-full max-w-[1920px] flex-wrap items-center justify-center gap-x-3 gap-y-1.5 px-6 pt-8 pb-28 text-ui-caption text-muted max-sm:px-3 max-sm:pb-24 6xl:max-w-[2240px] 6xl:px-10 7xl:max-w-[2560px] 7xl:px-12 8xl:max-w-[2880px] 8xl:px-16"
+      class="mx-auto flex w-full max-w-[var(--ui-shell-max)] flex-wrap items-center justify-center gap-x-3 gap-y-1.5 px-6 pt-8 pb-28 text-ui-caption text-muted max-sm:px-3 max-sm:pb-24 6xl:px-10 7xl:px-12 8xl:px-16"
     >
       <span class="font-semibold text-ink-soft">{{ t('app.brand') }}</span>
       <span class="tabular-nums">v{{ appVersion }}</span>

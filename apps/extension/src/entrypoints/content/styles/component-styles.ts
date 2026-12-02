@@ -28,7 +28,7 @@ export const NEODB_BUTTON_STYLES = `
   background: var(--umm-fill-primary);
   color: var(--umm-ink-on-fill);
   cursor: pointer;
-  transition: opacity 0.15s, transform 0.15s;
+  transition: opacity var(--umm-dur-fast), transform var(--umm-dur-fast);
   user-select: none;
   position: relative;
   z-index: 1;
@@ -79,9 +79,9 @@ export const NEODB_BUTTON_STYLES = `
   to {
     color: ${COLOR_NEOGLOW_BRIGHT};
     text-shadow:
-      0 0 15px rgba(52, 211, 153, 0.5),
-      0 0 30px rgba(52, 211, 153, 0.35),
-      0 0 45px rgba(52, 211, 153, 0.25);
+      0 0 15px rgb(52 211 153 / 0.5),
+      0 0 30px rgb(52 211 153 / 0.35),
+      0 0 45px rgb(52 211 153 / 0.25);
   }
 }
 @media (prefers-reduced-motion: reduce) {
@@ -127,7 +127,7 @@ export const HOMEPAGE_BADGE_STYLES = `
   line-height: 1;
   color: white;
   pointer-events: none;
-  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.25);
 }
 .umm-homepage-badge[data-status="done"] {
   background: var(--umm-fill-done);
@@ -159,9 +159,9 @@ export const UI_COMPONENT_STYLES = `
   background: var(--umm-surface-raised, var(--umm-bg, #ffffff));
   border: 1px solid var(--umm-overlay-border, var(--umm-border, #d1d1d6));
   border-radius: 16px;
-  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.08), 0 18px 44px -14px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 2px 6px rgb(0 0 0 / 0.08), 0 18px 44px -14px rgb(0 0 0 / 0.45);
   color: var(--umm-overlay-text-primary, var(--umm-text-primary, #1c1c1e));
-  transition: background-color 0.3s ease, border-color 0.3s ease, color 0.3s ease;
+  transition: background-color var(--umm-dur-slower) ease, border-color var(--umm-dur-slower) ease, color var(--umm-dur-slower) ease;
 }
 .umm-overlay {
   position: fixed;
@@ -169,10 +169,10 @@ export const UI_COMPONENT_STYLES = `
   left: 0;
   width: 100%;
   height: 100%;
-  background: rgba(0, 0, 0, 0.55);
+  background: rgb(0 0 0 / 0.55);
   -webkit-backdrop-filter: saturate(140%) blur(2px);
   backdrop-filter: saturate(140%) blur(2px);
-  /* Must clear the sehuatang floating pill (z 2147483000) — modals top everything. */
+
   z-index: 2147483001;
   display: flex;
   justify-content: center;
@@ -212,7 +212,7 @@ export const UI_COMPONENT_STYLES = `
   box-sizing: border-box;
   font: inherit;
   font-size: 13px;
-  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  transition: background-color var(--umm-dur-base) ease, border-color var(--umm-dur-base) ease, color var(--umm-dur-base) ease;
 }
 .umm-input:hover {
   border-color: var(--umm-accent, var(--umm-link, #0062cc));
@@ -231,11 +231,11 @@ export const UI_COMPONENT_STYLES = `
   font-weight: 600;
   line-height: 1;
   transition:
-    background-color 0.2s ease,
-    border-color 0.2s ease,
-    color 0.2s ease,
-    box-shadow 0.2s ease,
-    transform 0.2s ease;
+    background-color var(--umm-dur-base) ease,
+    border-color var(--umm-dur-base) ease,
+    color var(--umm-dur-base) ease,
+    box-shadow var(--umm-dur-base) ease,
+    transform var(--umm-dur-base) ease;
 }
 .umm-btn:active {
   transform: translateY(1px);
@@ -245,8 +245,7 @@ export const UI_COMPONENT_STYLES = `
   border-color: var(--umm-fill-primary, var(--umm-link, #0062cc));
   color: var(--umm-ink-on-fill, var(--umm-bg, #ffffff));
 }
-/* ADR-037 补正: hover 改「抬升」而非提亮实底——brightness(1.06) 在暗色 fill 上
-   把白字压到 4.40:1（<4.5）。阴影不改变墨/底组合，双主题恒 AA。 */
+
 .umm-btn--primary:hover {
   box-shadow: var(--umm-shadow-primary);
 }
@@ -263,7 +262,7 @@ export const UI_COMPONENT_STYLES = `
   font-size: 13px;
   color: var(--umm-overlay-text-muted, var(--umm-text-muted, #636366));
 }
-/* 0–10 评分分段单选（手动添加面板）：替代原生 <select>，无系统弹层。 */
+
 .umm-rating-pick {
   display: grid;
   grid-template-columns: repeat(11, minmax(0, 1fr));
@@ -280,7 +279,7 @@ export const UI_COMPONENT_STYLES = `
   font-size: 13px;
   font-weight: 500;
   cursor: pointer;
-  transition: background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+  transition: background-color var(--umm-dur-base) ease, border-color var(--umm-dur-base) ease, color var(--umm-dur-base) ease;
 }
 .umm-rating-pick__item:hover {
   background: var(--umm-surface-hover, var(--umm-bg-secondary, #f0f0f5));
@@ -360,16 +359,16 @@ export const SCROLLBAR_STYLES = `
 }
 
 [class*="umm-"]::-webkit-scrollbar-thumb {
-  background: var(--umm-border, rgba(0, 0, 0, 0.1));
+  background: var(--umm-border, rgb(0 0 0 / 0.1));
   border-radius: 3px;
 }
 
 [class*="umm-"]::-webkit-scrollbar-thumb:hover {
-  background: var(--umm-border-hover, rgba(0, 0, 0, 0.2));
+  background: var(--umm-border-hover, rgb(0 0 0 / 0.2));
 }
 
 [class*="umm-"] {
   scrollbar-width: thin;
-  scrollbar-color: var(--umm-border, rgba(0, 0, 0, 0.1)) transparent;
+  scrollbar-color: var(--umm-border, rgb(0 0 0 / 0.1)) transparent;
 }
 `;

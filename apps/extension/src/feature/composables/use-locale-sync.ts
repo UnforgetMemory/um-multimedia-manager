@@ -10,6 +10,17 @@ import { resolveSpaLocale, type Locale } from '@/libraries/locales';
 export function useLocaleSync(): void {
   const { locale } = useI18n();
 
+  /**
+   * WCAG 3.1.1: `<html lang>` must describe the rendered language. The popup and
+   * options HTML ship a static `lang="zh-CN"`, so switching to English/Traditional
+   * without this would make screen readers announce the wrong language.
+   */
+  const applyDocumentLang = (): void => {
+    if (typeof document !== 'undefined' && document.documentElement) {
+      document.documentElement.lang = locale.value;
+    }
+  };
+
   const onChange = (changes: Record<string, chrome.storage.StorageChange>, area: string) => {
     if (area !== 'local') return;
     const langChange = changes[STORAGE_KEYS.LANGUAGE];
@@ -24,10 +35,12 @@ export function useLocaleSync(): void {
       // locale 'en').
       const resolved = typeof next === 'string' ? resolveSpaLocale(next) : undefined;
       locale.value = resolved ?? (next as Locale);
+      applyDocumentLang();
     }
   };
 
   onMounted(() => {
+    applyDocumentLang();
     chrome.storage.onChanged.addListener(onChange);
   });
 

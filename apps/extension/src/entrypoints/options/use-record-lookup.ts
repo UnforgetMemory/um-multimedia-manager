@@ -12,7 +12,7 @@
 import { ref, watch, type Ref } from 'vue';
 import type { Domain } from '@/libraries/config';
 import { autoDetectPlatform } from '@/provider/adult-av/auto-detect';
-import { useDebouncedQuery } from '@/feature/composables/use-debounced-query';
+import { useDebouncedQuery } from './use-debounced-query';
 import { parseRecordInput, type ParseResult, type RecordProvider } from './record-input-parser';
 
 /** 校验通过后的查库目标（失败/无效输入不会进入 query 回调）。 */

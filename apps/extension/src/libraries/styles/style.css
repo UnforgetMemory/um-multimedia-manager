@@ -69,64 +69,35 @@
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-ring: var(--sidebar-ring);
 
+  /*
+   * ADR-064：过渡时长刻度（四档，与浮层/注入层同值）。
+   * SPA 也可用 web-ui 的 `--ui-dur-*`，但那套是 120/200/300ms 的另一根刻度；
+   * 这里保留注入层的 4 档常量，保证「同一个 0.15s」在三个层里都指向 150ms。
+   */
+  --umm-dur-fast: 150ms;
+  --umm-dur-base: 200ms;
+  --umm-dur-slow: 250ms;
+  --umm-dur-slower: 300ms;
+  /* ADR-065：缓动曲线（三层同值；`--umm-ease-standard` 即 CSS `ease`） */
+  --umm-ease-standard: ease;
+  --umm-ease-emphasized: cubic-bezier(0.4, 0, 0.2, 1);
+  --umm-ease-out-soft: cubic-bezier(0.22, 0.61, 0.36, 1);
+  --umm-ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+
   /* Radius system */
   --radius-lg: var(--radius);
   --radius-md: calc(var(--radius) - 2px);
   --radius-sm: calc(var(--radius) - 4px);
 
-  /* Animation system */
-  --animate-accordion-down: accordion-down 0.2s ease-out;
-  --animate-accordion-up: accordion-up 0.2s ease-out;
-  --animate-fade-in: fade-in 0.3s ease-out;
-  --animate-slide-up: slide-up 0.3s ease-out;
-  --animate-scale-in: scale-in 0.2s ease-out;
-  --animate-in: umm-enter 150ms cubic-bezier(0.16, 1, 0.3, 1);
-  --animate-out: umm-exit 150ms cubic-bezier(0.16, 1, 0.3, 1);
-
-  @keyframes accordion-down {
-    from {
-      height: 0;
-    }
-    to {
-      height: var(--reka-accordion-content-height);
-    }
-  }
-  @keyframes accordion-up {
-    from {
-      height: var(--reka-accordion-content-height);
-    }
-    to {
-      height: 0;
-    }
-  }
-  @keyframes fade-in {
-    from {
-      opacity: 0;
-    }
-    to {
-      opacity: 1;
-    }
-  }
-  @keyframes slide-up {
-    from {
-      opacity: 0;
-      transform: translateY(10px);
-    }
-    to {
-      opacity: 1;
-      transform: translateY(0);
-    }
-  }
-  @keyframes scale-in {
-    from {
-      opacity: 0;
-      transform: scale(0.95);
-    }
-    to {
-      opacity: 1;
-      transform: scale(1);
-    }
-  }
+  /*
+   * ADR-060：旧的 shadcn/Tailwind 动画层已删除（`--animate-*` 7 个主题变量 + 5 个 keyframes）。
+   *
+ * 它们只服务于 `.animate-in` / `.animate-out` / `.fade-in-…` / `.zoom-…` / `.slide-in-from-…`
+ * 这套 shadcn 工具类，
+   * 而那套类在 SPA 里**零引用**（实测 `class="…animate-in…"` 命中 0）。SPA 的动效一律走
+   * Vue `<Transition>` + `--ui-dur-*` / `--ui-ease-*`（web-ui 原语同源），所以整块删除。
+   * 守卫：`ds:check` 的「SPA 禁 shadcn 动画工具类」。
+   */
 
   /* ===== UMM semantic extensions (shared names with design-tokens.css) ===== */
 
@@ -226,7 +197,7 @@
     --success-on: var(--umm-static-neutral-00);
     --success-text: var(--umm-static-green-700);
     --warning: var(--umm-static-amber-400);
-    --warning-on: var(--umm-static-neutral-1000);
+    --warning-on: var(--umm-static-neutral-00);
     --warning-text: var(--umm-static-amber-700);
     --error: var(--umm-static-red-600);
     --error-on: var(--umm-static-neutral-00);
@@ -268,48 +239,15 @@
     --umm-section-gap: clamp(16px, 12px + 1vw, 56px);
     --umm-popup-max-width: clamp(320px, 280px + 8vw, 800px);
 
-    /* Responsive page breakpoints (13-level, see DESIGN_GUIDE §3.4) */
-    --breakpoint-xs: 0px;
-    --breakpoint-sm: 320px;
-    --breakpoint-md: 375px;
-    --breakpoint-lg: 480px;
-    --breakpoint-xl: 640px;
-    --breakpoint-2xl: 768px;
-    --breakpoint-3xl: 1024px;
-    --breakpoint-4xl: 1280px;
-    --breakpoint-5xl: 1536px;
-    --breakpoint-6xl: 1920px;
-    --breakpoint-7xl: 2560px;
-    --breakpoint-8xl: 3200px;
-
-    /* Typography Scale — responsive via clamp() */
-    --umm-font-display-size: clamp(2rem, 1.5rem + 1.5vw, 4rem);
-    --umm-font-display-weight: 700;
-    --umm-font-display-line-height: 1.1;
-
-    --umm-font-h1-size: clamp(1.25rem, 1rem + 0.75vw, 2.25rem);
-    --umm-font-h1-weight: 600;
-    --umm-font-h1-line-height: 1.3;
-
-    --umm-font-h2-size: clamp(1rem, 0.875rem + 0.375vw, 1.5rem);
-    --umm-font-h2-weight: 600;
-    --umm-font-h2-line-height: 1.4;
-
-    --umm-font-h3-size: clamp(0.875rem, 0.75rem + 0.375vw, 1.25rem);
-    --umm-font-h3-weight: 600;
-    --umm-font-h3-line-height: 1.4;
-
-    --umm-font-body-size: clamp(0.875rem, 0.75rem + 0.375vw, 1.25rem);
-    --umm-font-body-weight: 400;
-    --umm-font-body-line-height: 1.6;
-
-    --umm-font-caption-size: clamp(0.75rem, 0.625rem + 0.375vw, 1rem);
-    --umm-font-caption-weight: 400;
-    --umm-font-caption-line-height: 1.5;
-
-    --umm-font-mono-size: clamp(0.75rem, 0.625rem + 0.375vw, 1rem);
-    --umm-font-mono-weight: 400;
-    --umm-font-mono-line-height: 1.5;
+    /*
+     * 排版刻度（ADR-054）：SPA 与 web-ui / web 共用**固定刻度**，唯一来源是
+     * `@umm/web-ui/theme.css` 的 `--ui-font-size-*`（本文件第 7 行已 @import）与
+     * 角色类 `text-ui-*`；大屏按 1920 / 2560 / 3200 三档整体上移（ADR-046 D1）。
+     *
+     * 旧的 21 个 `--umm-font-*-{size,weight,line-height}` 流式令牌（clamp + vw）已删除：
+     * 它们只被同一文件里零引用的 `.umm-font-*` 工具类使用。
+     * 守卫：`ds:check`（libraries/styles 禁 flow 字号）+ `typography-contract.spec.ts`。
+     */
   }
 
   /* ============================================================
@@ -323,7 +261,6 @@
        glass, not shadow. Popover stays near-opaque for menu readability. */
 
     --chart-1: var(--umm-static-brand-400);
-    --chart-2: var(--umm-static-teal-500);
     --chart-3: var(--umm-static-amber-400);
     --chart-4: var(--umm-static-violet-400);
     --chart-5: var(--umm-static-rose-400);
@@ -332,8 +269,6 @@
     --success: var(--umm-static-green-400);
     --success-on: var(--umm-static-neutral-1000);
     --success-text: var(--umm-static-green-300);
-    --warning: var(--umm-static-amber-400);
-    --warning-on: var(--umm-static-neutral-1000);
     --warning-text: var(--umm-static-amber-300);
     --error: var(--umm-static-red-400);
     --error-on: var(--umm-static-neutral-1000);
@@ -346,9 +281,6 @@
     --umm-color-status-unwatched: var(--umm-static-neutral-500);
     --umm-color-error: var(--umm-static-red-400);
 
-    --umm-color-surface: var(--background);
-    --umm-color-text-primary: var(--foreground);
-    --umm-color-text-secondary: var(--muted-foreground);
     --umm-color-text-disabled: color-mix(in srgb, var(--umm-static-white-a58) 55%, transparent);
 
     --umm-bar-platform-l: 50%;
@@ -472,128 +404,42 @@
   ::-webkit-scrollbar-thumb {
     background: color-mix(in srgb, var(--muted-foreground) 30%, transparent);
     border-radius: 999px;
-    transition: background 0.2s ease;
+    transition: background var(--umm-dur-base) ease;
   }
   ::-webkit-scrollbar-thumb:hover {
     background: color-mix(in srgb, var(--muted-foreground) 55%, transparent);
   }
 }
 
-/* ============================================================
-   Animation utilities for Select/Dropdown/Dialog components
-   ============================================================ */
-@keyframes umm-enter {
-  from {
-    opacity: var(--tw-enter-opacity, 1);
-    transform: translate3d(var(--tw-enter-translate-x, 0), var(--tw-enter-translate-y, 0), 0)
-      scale3d(var(--tw-enter-scale, 1), var(--tw-enter-scale, 1), var(--tw-enter-scale, 1))
-      rotate(var(--tw-enter-rotate, 0));
-  }
-}
-
-@keyframes umm-exit {
-  from {
-    opacity: var(--tw-exit-opacity, 1);
-    transform: translate3d(var(--tw-exit-translate-x, 0), var(--tw-exit-translate-y, 0), 0)
-      scale3d(var(--tw-exit-scale, 1), var(--tw-exit-scale, 1), var(--tw-exit-scale, 1))
-      rotate(var(--tw-exit-rotate, 0));
-  }
-}
-
+/*
+ * ADR-060：`@keyframes umm-enter / umm-exit` 已删除。
+ * 它们是 shadcn「data-[state=open]:animate-in」那套的落点，只被已删除的
+ * `.animate-in` / `.animate-out` 工具类引用；SPA 的 Select/Dropdown/Dialog 现在全部是
+ * web-ui 原语（UiSelect/UiDialog…），动效在组件内部用 `<Transition>` + `--ui-dur-*` 完成。
+ */
 @layer utilities {
-  /* Brand gradient — Button variant="gradient" hero actions */
-  .bg-brand-gradient {
-    background-image: linear-gradient(
-      135deg,
-      var(--umm-static-brand-600),
-      var(--umm-static-brand-700)
-    );
-  }
-  .animate-in {
-    animation-name: umm-enter;
-    animation-duration: 150ms;
-    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
-  }
-  .animate-out {
-    animation-name: umm-exit;
-    animation-duration: 150ms;
-    animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
-  }
-  .fade-in-0 {
-    --tw-enter-opacity: 0;
-  }
-  .fade-out-0 {
-    --tw-exit-opacity: 0;
-  }
-  .fade-in-80 {
-    --tw-enter-opacity: 0.8;
-  }
-  .fade-out-80 {
-    --tw-exit-opacity: 0.8;
-  }
-  .zoom-in-95 {
-    --tw-enter-scale: 0.95;
-  }
-  .zoom-out-95 {
-    --tw-exit-scale: 0.95;
-  }
-  .slide-in-from-top-2 {
-    --tw-enter-translate-y: -0.5rem;
-  }
-  .slide-in-from-bottom-2 {
-    --tw-enter-translate-y: 0.5rem;
-  }
-  .slide-in-from-left-2 {
-    --tw-enter-translate-x: -0.5rem;
-  }
-  .slide-in-from-right-2 {
-    --tw-enter-translate-x: 0.5rem;
-  }
+  /*
+ * ADR-060：`.animate-in` / `.animate-out` / `.fade-in-…` / `.bg-brand-gradient` 已删除。
+   *
+   * 这批是 shadcn 时代的动效/渐变工具类，SPA 迁到 `Ui*` 原语 + `text-ui-*` 之后**零引用**
+   * （`bg-brand-gradient` 声称给「Button variant="gradient"」用，但 web-ui 的 UiButton 不使用它）。
+   * 需要品牌渐变时用 `--ui-brand` 家族 + `UiButton variant="primary"`；需要动效时用 `<Transition>`。
+   */
   .tabular-nums {
     font-variant-numeric: tabular-nums;
   }
 }
 
-/* ============================================================
-   Typography utility classes
-   ============================================================ */
-.umm-font-display {
-  font-size: var(--umm-font-display-size);
-  font-weight: var(--umm-font-display-weight);
-  line-height: var(--umm-font-display-line-height);
-}
-.umm-font-h1 {
-  font-size: var(--umm-font-h1-size);
-  font-weight: var(--umm-font-h1-weight);
-  line-height: var(--umm-font-h1-line-height);
-}
-.umm-font-h2 {
-  font-size: var(--umm-font-h2-size);
-  font-weight: var(--umm-font-h2-weight);
-  line-height: var(--umm-font-h2-line-height);
-}
-.umm-font-h3 {
-  font-size: var(--umm-font-h3-size);
-  font-weight: var(--umm-font-h3-weight);
-  line-height: var(--umm-font-h3-line-height);
-}
-.umm-font-body {
-  font-size: var(--umm-font-body-size);
-  font-weight: var(--umm-font-body-weight);
-  line-height: var(--umm-font-body-line-height);
-}
-.umm-font-caption {
-  font-size: var(--umm-font-caption-size);
-  font-weight: var(--umm-font-caption-weight);
-  line-height: var(--umm-font-caption-line-height);
-}
-.umm-font-mono {
-  font-family:
-    ui-monospace, SFMono-Regular, 'SF Mono', Menlo, Consolas, 'Liberation Mono', monospace;
-  font-size: var(--umm-font-mono-size);
-  font-weight: var(--umm-font-mono-weight);
-  line-height: var(--umm-font-mono-line-height);
-}
+/*
+ * ADR-054：旧的 `.umm-font-display/h1/h2/h3/body/caption/mono` 工具类已删除。
+ *
+ * 它们是**流式排版**（`clamp(...vw...)`）时代的产物：同一层级在不同窗口宽度下字号不同，
+ * 与 ADR-033/034/037 定下的「固定刻度 + 大屏档位跳变」相冲突。SPA 模板早已迁到
+ * `text-ui-*` 角色类（由 `tests/unit/web/typography-contract.spec.ts` 守卫），
+ * 这 7 个类与它们的 21 个 `--umm-font-*-{size,weight,line-height}` 令牌因此**零引用**——
+ * 实测全仓 `class="…umm-font-…"` 命中为 0，故整块删除（含令牌定义）。
+ * 需要字号时用角色类：`text-ui-display / title-lg / title / subtitle / body / body-sm / small / caption / mono`。
+ */
 
 /*
  * ADR-033 D9：SPA 字体族（popup / options）与 web-ui、web 管理界面同源。
@@ -606,13 +452,8 @@ body {
   font-family: var(--umm-static-font-body);
 }
 
-/* Brightness levels */
-.text-primary-content {
-  color: var(--foreground);
-}
-.text-secondary-content {
-  color: var(--muted-foreground);
-}
-.text-tertiary-content {
-  color: color-mix(in srgb, var(--muted-foreground) 85%, transparent);
-}
+/*
+ * ADR-060：`.text-primary/secondary/tertiary-content` 已删除（零引用）。
+ * 三级文字色请用角色类：`text-ui-ink` / `text-ui-ink-soft` / `text-ui-ink-muted`
+ * （与 web-ui 原语、web 管理界面同源，且随 `[data-theme]` 自动翻转）。
+ */
