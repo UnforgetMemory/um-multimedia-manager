@@ -5,10 +5,10 @@
   "license": "Apache-2.0",
   "type": "module",
   "scripts": {
-    "dev": "wxt",
-    "build": "wxt build && node scripts/fix-paths.js",
-    "dev:build": "wxt build --mode development && node scripts/fix-paths.js --dir dist/chrome-mv3-dev",
-    "zip": "wxt zip",
+    "dev": "node scripts/copy-douban-css.mjs && node scripts/copy-sehuatang-css.mjs && wxt",
+    "build": "node scripts/copy-douban-css.mjs && node scripts/copy-sehuatang-css.mjs && wxt build && node scripts/fix-paths.js",
+    "dev:build": "node scripts/copy-douban-css.mjs && node scripts/copy-sehuatang-css.mjs && wxt build --mode development && node scripts/fix-paths.js --dir dist/chrome-mv3-dev",
+    "zip": "node scripts/copy-douban-css.mjs && node scripts/copy-sehuatang-css.mjs && wxt zip",
     "preview": "wxt preview",
     "type-check": "vue-tsc --noEmit",
     "ds:check": "node scripts/check-design-tokens.cjs",
@@ -16,6 +16,7 @@
     "scope:check": "node scripts/check-content-style-scope.cjs",
     "naming:check": "node scripts/check-naming.cjs",
     "size:check": "node scripts/check-file-size.cjs",
+    "bundle:check": "node scripts/check-bundle-budget.mjs",
     "doc:check": "node scripts/check-doc-paths.cjs",
     "orphan:check": "node scripts/check-orphan-tests.cjs",
     "orphan:self-test": "node scripts/check-orphan-tests.cjs --self-test",
@@ -56,7 +57,7 @@
     "reka-ui": "^2.10.5",
     "tailwind-merge": "^3.7.0",
     "vue": "3.6.0-rc.9",
-    "vue-i18n": "^11.4.12",
+    "vue-i18n": "^11.4.24",
     "vue-router": "^5.2.0"
   },
   "devDependencies": {

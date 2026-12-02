@@ -19,6 +19,7 @@
     "scope:check": "npm run scope:check -w @umm/extension --",
     "naming:check": "npm run naming:check -w @umm/extension --",
     "size:check": "npm run size:check -w @umm/extension --",
+    "bundle:check": "npm run bundle:check -w @umm/extension",
     "doc:check": "npm run doc:check -w @umm/extension --",
     "orphan:check": "npm run orphan:check -w @umm/extension --",
     "orphan:self-test": "npm run orphan:self-test -w @umm/extension --",
@@ -62,7 +63,7 @@
     "clean": "npx rimraf node_modules apps/extension/dist apps/extension/releases apps/extension/extracted",
     "reinstall": "npm run clean && npm install",
     "mcp": "npm run start -w @umm/mcp --",
-    "web:probes": "npm run probes -w @umm/web",
+    "web:probes": "npm run probes -w @umm/web --",
     "db:restore": "tsx apps/server/src/restore-cli.ts",
     "media:ingest": "tsx apps/server/src/ingest-cli.ts"
   },
