@@ -7,6 +7,35 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### 新增
+
+- **设计系统守卫**：密度档精确集合（缺档/多档/重复档）、角色行高禁止被固定 `leading-*` 覆盖、星级字号刻度、逐探针断言对账、orphan/arch 注释感知导入图、扫描根 fail-closed（ADR-095/096/104/105/106/108）
+- **打包治理**：`package:*` 只做版本 + 全新构建 + ZIP，不再自动 `git add/commit/tag`（ADR-097）
+- **Web 记录视图**：会话级状态保持筛选/页码/选中；按需加载 + 首屏后空闲预取；首屏独立预算（290 KB raw / 76 KB gzip）（ADR-094/098/111/112）
+- **可访问性**：popup/options 切换语言时同步 `<html lang>`（ADR-100）
+
+### 变更
+
+- **设计语言统一**：角色行高由 `text-ui-*` 唯一提供；列表徽章与视频状态浮层统一走 `--umm-status-badge-font-size` / `--umm-ink-on-fill`；`wish` 语义统一为 violet（ADR-095/109/110）
+- **豆瓣 CSS 资产化**：45 个 CSS chunk 构建前同步到 `publicDir`，运行时按页拉取；共享 chunk 缺失 fail-closed（ADR-086/092）
+- **色花堂/列表注入层**：CSS 模板注释出包、状态徽章并入令牌、早期入口叶片化（ADR-099/103/113/114）
+- **活文档回正**：DESIGN_GUIDE / web-ui README 对齐当前 CSS 管线、令牌与目录结构，并新增防漂移守卫（ADR-102）
+
+### 修复
+
+- **Web 过滤 A→B→A 竞态**：旧请求返回后不得覆盖当前筛选（ADR-093）
+- **记录视图切换丢状态**：电影 ↔ 记录不再重置筛选/页码/选中（ADR-094）
+- **X136 密度阶梯冷启动**：先等异步正文挂载再读字号，消除全量套件假红（ADR-101）
+- **WebKit 冷启动对话框**：跨引擎冒烟给 CreateMovieDialog 15s 冷 chunk 预算（ADR-107）
+- **设计令牌漂移**：密度档、角色行高、星级字号、自定义字体属性全部纳入 `ds:check`（ADR-095/104）
+- **打包误发旧产物**：`package:*` 先写版本再构建，禁止自动提交/tag（ADR-097）
+
+### 性能
+
+- **内容脚本体积 1398 → 1201 KiB（−197 KiB）**：zh-HK 词典派生（−~19 KiB/入口）、early 只带首帧字幕、早期入口叶片化、CSS 注释出包、状态令牌化（ADR-099/103/113/114）
+- **豆瓣主包 740 → 671.7 KiB**；**色花堂主包 198 → 155.7 KiB**；**douban-early 68.3 → 19.5 KiB**；**sehuatang-early 28.6 → 9.8 KiB**
+- **Web 首屏 raw 306 → 283.6 KB（−22.4） / gzip 92.5 → 86.6 KB（−5.9）**：记录视图按需加载 + 空闲预取（ADR-098/112）
+
 ## [5.19.0] - 2026-11-28
 
 ### 新增
@@ -1050,6 +1079,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [4.13.0] - 2026-07-11
 
 ### Added
+
 - **豆瓣游戏探索页深度适配**: 新增 `www.douban.com/game/explore` 页面完整注入
   - 页面类型 `game-explore` → `url-detector.ts` / `early.ts` / `main.ts` / `css-composer.ts` / `css-map.ts`
   - 数据提取: `GlobalData` JS 对象解析（支持 key-by-key 赋值格式） + DOM 回退（items/filters/sorter）
@@ -1062,6 +1092,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **游戏页搜索框预填**: 从 URL `?q=` 直接读取初始搜索关键词
 
 ### Added
+
 - **豆瓣游戏详情页深度适配**: 新增 `www.douban.com/game/{id}` 页面完整注入，沿用电影详情页风格
   - Vue 覆盖层: 封面海报、评分卡片(分布条)、元数据(类型/平台/开发商等)、简介、媒体画廊(视频+图片16:9)、推荐网格(含UmmMediaCard+DB状态) 和 热门短评(含游戏平台标签)
   - 列表转芯片: 类型/开发商/发行商等多值字段自动分割为 `umm-meta-chip`
@@ -1071,6 +1102,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **身份标识/组件体系**: `Identity.fromUrl()` 解析 `www.douban.com/game/{id}`；`UmmStatusBadge` 新增 `game` 类型({已玩,想玩,未玩,在玩})；`UmmDynamicIsland`/`UmmMediaCard`/`UmmPageLayout`/`UmmStatusBadgeWrapper` props 支持 `'game'`
 
 ### Fixed
+
 - **游戏详情页子路径误匹配**: 视频/图片/评论等 `/game/{id}/XXXX` 子页面不再触发详情注入 — `isGameDetailPage()`/路由匹配/content.ts 全面加 `\/?$` 结尾约束
 - **NeoDB/cross-platform 异步链路**: `App.vue onMounted` 调用 `fetchInterest()` 后注入 NeoDB 按钮；`onCrossPlatformSave` 完整执行跨平台同步+NeoDB推送
 - **NeoDB 自动同步评分保护**: 已有本地 NeoDB 记录且 status 相同时，`syncNeoDBRecord()` 将 `pageRating` 设为 0 使 API 跳过评分更新（`markItem` 中 `rating_grade` 仅在 `rating > 0` 时发送），保护用户手动设置的精确评分（NeoDB 支持 0.5 分跨度）
@@ -1079,6 +1111,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **NeoDB 自动同步本地记录未同步**: `syncNeoDBRecord()` 更新已有 NeoDB 记录时补全 status 变化时的 `status`/`rating`/`updatedAt` 同步（之前仅更新 `linkedIds`）
 
 ### Chore
+
 - codereview 通过：Shadow DOM 隔离、`credentials: include` API 调用、textContent/innerHTML 只读提取
 - 安全审计通过：纯 DOM 提取 + Vue 模板插值，无 XSS/注入风险；Content Script Shadow DOM 隔离避免样式污染
 - `.gitignore` 补充 AI 辅助目录、MCP 配置等 11 条模式
@@ -1088,6 +1121,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 新增 `performNeoDBPush` 写入后立即读回验证日志
 
 ### Added
+
 - **豆瓣读书书评主页适配**: 新增 `book.douban.com/people/{uid}/reviews` 页面类型 `book-reviews`，覆盖用户书评列表的封面、标题、评分、内容预览、阅读统计、分页
 - **豆瓣读书书评详情页适配**: 新增 `book.douban.com/review/{id}/` 页面类型 `book-review-detail`，覆盖书评正文、作者栏、评分、侧边栏书籍信息(作者/出版/页数)、阅读统计
 - **豆瓣读书收藏页适配**: 新增 `book.douban.com/people/{uid}/{collect|wish|do}` 页面类型 `book-collect`，覆盖读过/想读/在读三种状态的书籍网格、排序、分页
@@ -1098,12 +1132,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - 共享 CSS 安全网: `userbar.css` (UmmUserBar 样式 Shadow DOM 副本), `paginator.css` (UmmPaginator 样式 Shadow DOM 副本)
 
 ### Fixed
+
 - **Shadow DOM scoped CSS 失效**: Vue 3 scoped CSS 在 `cssInjectionMode:manual` 下不会被注入 Shadow DOM；创建共享 `userbar.css`/`paginator.css` ?raw 导入作为安全网，覆盖所有使用 UmmUserBar/UmmPaginator 的 7 个页面类型
 - **书评列表标题提取错误**: `querySelector('.nlst h3 a[href*="/review/"]')` 会匹配展开箭头链接，改为 `.nlst h3 > a` 直接子元素选择器
 - **设置页 body 样式被覆盖**: `overlay.css` 的 `html { background }` 通过模块级静态导入对所有 book.douban.com 页面生效；添加 `excludeMatches: ['*://*.douban.com/settings/*']` 从 manifest 级排除
 - **分页导航安全加固**: `book-collect`/`book-authors` 的 `onPageChange()` 增加 `isSafeDoubanUrl()` 域名校验，防止 open redirect
 
 ### Chore
+
 - codereview 通过：无 Critical 问题，5 个 Warning 已记录
 - 安全审计通过：全部 textContent 提取，v-html 仅限星号转换，CSP 合规
 - .gitignore 复核通过：127 行覆盖完整，无遗漏
@@ -1114,10 +1150,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `styles/book-profile.css` Shadow DOM 样式 (StatBar override + Profile Nav + Author Grid + Timeline)
 
 ### Fixed
+
 - **豆瓣图书详情页目录提取不完整**: `extractTOC()` 增加 `_full` / `.all` 三层回退策略，优先读取隐藏的完整目录 DOM 而非截断版本；同时过滤 `(更多)`/`(收起)` 等截断标记文本
 - **Shadow DOM StatBar 样式缺失**: `book-profile.css` 补全 `umm-statbar-item`/`val`/`lbl`/`--clickable` 覆盖层
 
 ### Chore
+
 - codereview 通过：`rel="noopener noreferrer"` 补全、冗余 DOM 查询移除
 - 安全审计通过：纯 DOM 提取 + Vue 模板插值，无 XSS/注入风险
 - type-check + build 通过
@@ -1125,6 +1163,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `.gitignore` 复核通过
 
 ### Added
+
 - **领域模型层**: 新建 `src/domain/` 目录，10 个领域实体 (Identity, StoreRecord, Platform, MediaType, Status, Rating) + 仓储接口 + 领域服务
 - **领域模型层**: 新建 `src/domain/` 目录，10 个领域实体 (Identity, StoreRecord, Platform, MediaType, Status, Rating) + 仓储接口 + 领域服务
 - **CSS 设计 Token 系统**: 新建 `design-tokens.css`，统一 HSL 色彩体系，浅色/深色双主题覆盖
@@ -1137,10 +1176,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **CSS 响应式 Grid 变量**: `breakpoints.css` 13 级断点增加 `--umm-grid-cols` (2→14 列)
 
 ### Changed
+
 - `.gitignore` 去重并补充 `.envrc`/`.direnv`/`.flox`/`.vite`/`.eslintcache` 等模式
 - 依赖更新: TypeScript 6.0.3, `@types/dompurify` 3.2.0
 
 ### Fixed
+
 - **豆瓣图书详情页 "添加到书单" 文本错误**: `doulist-replace.ts` 所有 12 处 "片单" 硬编码改为动态标签（片单/书单/歌单）
 - **Dialog 无障碍**: 添加 `role="dialog"` / `aria-modal` / `aria-labelledby`
 - **Dialog 标题样式**: `<h3>` 改为 `<div role="heading">` 防止豆瓣页面 h3 样式污染
@@ -1156,6 +1197,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`StoreRecord.ts` JSDoc**: 修正 `recordVersion` 描述（领域层不递增，仓库层递增）
 
 ### Removed
+
 - `common.css` (被 `base.css` 取代)
 - `components.css` (合并至 `base.css`)
 - 19 个重复的 mount 函数 (被 `definePageMount` 取代)
@@ -1165,12 +1207,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `shared/theme-sync.ts` 独立文件 (合并入 `overlay/theme-sync.ts`)
 
 ### Chore
+
 - code-review 通过：3 文件 +17/-2 行，CSS-only 变更
 - 安全审计通过：CSS-only，无用户输入/数据流/执行风险
 - 63 项单元测试全部通过
 - `.gitignore` 复核通过：无需补充
 
 ### Added
+
 - **豆瓣图书详情页深度适配**: `book.douban.com/subject/*` 全功能覆盖
   - 书名/副标题/原作名/作者/出版社/ISBN 等元信息完整提取
   - 评分条平铺结构兼容（`.starstop` + `.power` + `.rating_per` 兄弟节点）
@@ -1187,11 +1231,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - 过滤空推荐项（跳过 `<dl class="clear">` 占位元素）
 
 ### Changed
+
 - **detail-data.ts** — `extractDetailData()` 新增 `isBook`、`subtitle`、`authorBioHtml`、`tocItems`、`blockquoteItems`、`editionItems` 字段
 - **App.vue** — 提取 `mediaType` computed 属性，消除 4 处重复类型分支
 - 图书简介/作者/目录/原文摘录/其他版本卡片位于创作者区域下方
 
 ### Chore
+
 - code-review 通过：4 文件 +122/-30 行，仅 DOM 读取 + DOMPurify 输出，零安全风险
 - 安全审计通过：所有 HTML 输出经 DOMPurify 消毒，无 XSS 向量，无密钥泄露
 - `.gitignore` 复核通过：`localref/` + `.localref/` 均已覆盖
@@ -1202,12 +1248,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - 搜索标题显示"图书搜索"，不显示 all/movie/TV 筛选器
 
 ### Chore
+
 - 测试产物清洁：删除 `test-results/` 目录
 - 安全审计通过：仅 URL 匹配和条件渲染变更，零用户输入处理，Vue 模板自动转义
 - `.gitignore` 复核：所有 AI 目录/产物模式已覆盖
 - 简洁英文注释补充：`UmmSearchCard` 组件 JSDoc 更新
 
 ### Fixed
+
 - **Options RatingTab/LinkedTab 豆瓣图书适配**: book 类型映射修复
   - `parseRatingInput()`: `book.douban.com` URL → `type: 'book'`（原被映射为 `'movie'`）
   - ID 输入时图书 URL 正确构造为 `book.douban.com/subject/{id}`
@@ -1220,11 +1268,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `syncToLocalStorage()`: 当页面未提取到短评时，保留数据库中已有短评（`|| existingRecord?.comment` 守卫）
 
 ### Changed
+
 - **Popup 布局优化**: 避免统计卡片 Y 轴溢出
   - 宽度 480px→600px，统计卡片 2 列→4 列（5 卡排成 2 行）
   - Options 按钮无需滚动直接可见
 
 ### Chore
+
 - `.gitignore` 重构：去重 5 组重复条目（`.env`、`.env.local`、`.env.*.local`、`playwright-report/`、`test-results/`）
   - 新增 `.vercel/` `.netlify/` `.history/` 模式
 - 63 项单元测试全部通过
@@ -1233,6 +1283,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [4.11.0] - 2026-07-09
 
 ### Added
+
 - **豆瓣图书首页深度适配**: `book.douban.com/` 页面全覆蓋
   - 新书速递：响应式 Grid 卡片区，复用 `UmmMediaRow`/`UmmMediaCard` 组件（`type="book"`）
   - 每月热门图书榜：排行列表 + 排行趋势指示器（↑↓N）
@@ -1254,14 +1305,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **图书详情页隐藏导航**: `hide-nav.ts` 支持 `bookNav`（`#db-nav-book`）
 
 ### Fixed
+
 - **封面全屏溢出**: `css-composer.ts` 补充 `homepage.css` 到 book-homepage CSS preset，grid-track 约束 `aspect-ratio`
 
 ### Security
+
 - 安全审计通过：所有 DOM 读取使用 `textContent`（非 `innerHTML`），URL 经 `new URL()` + 协议白名单过滤，Vue 模板 `{{ }}` 自动转义，无 `v-html`，外部链接含 `rel="noopener noreferrer"`
 
 ## [4.10.0] - 2026-07-09
 
 ### Added
+
 - **豆瓣「用户片单」分类导航栏 UI**: `www.douban.com/people/{uid}/subject_doulists/{category}` 页面适配
   - 新增 `.xbar` 分类标签（豆列/片单/书单/地点）的提取与 UI 重建，胶囊式标签 + 当前 tab 高亮
   - 新增 `XbarCategory` 接口和 `xbarCategories` 数据字段
@@ -1284,6 +1338,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - WXT 内容脚本匹配：`*://www.douban.com/doulist/*` 加入 3 个入口点
 
 ### Fixed
+
 - **豆瓣「片单列表」navLinks 域名错误**: `www.douban.com` 页面导航链接被错误重写为 `movie.douban.com`
 - **豆瓣「片单列表」meta 提取不兼容书单/音乐**: 正则扩展为 `(?:看过|读过|听过)`，支持多介质格式
 - **豆瓣「片单列表」activeTab 检测**: 新增 `?owned=followed` 查询参数检查
@@ -1305,6 +1360,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Stat Bar 用户ID**: 从硬编码改为动态 `data.userId`
 
 ### Changed
+
 - **依赖升级**: 升级多个依赖至最新兼容版本
   - `@types/chrome` 0.1.x → 0.2.x, `@types/node` 25.x → 26.x, `@types/archiver` 7.x → 8.x
   - `reka-ui` → 2.10.1, `vue` → 3.5.39, `vue-tsc` → 3.3.7, `vite` → 8.1.4
@@ -1316,6 +1372,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **豆瓣注入架构**: 12 级自适应断点字体系统、分类徽章、悬浮缩放在封面动效等 UI 优化
 
 ### Security
+
 - All external links use `target="_blank" rel="noopener noreferrer"`
 - IMDb ID matching uses strict `/^tt\d+$/` regex — no XSS vector
 - NeoDB URL is constructed from internal IndexedDB data, not user input
@@ -1323,6 +1380,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [4.9.0] - 2026-07-07
 
 ### Architecture
+
 - **豆瓣注入架构重构**: 三套并行注入系统（douban-early/douban-main/content.ts）统一通过 `shared/` 模块建立正式契约
   - 新建 6 个共享模块：`url-detector.ts`、`hide-nav.ts`、`extract-subject-id.ts`、`load-record-map.ts`、`theme-sync.ts`、`useCrossPlatformSync.ts`
   - `early.ts` 140→60 行（移出内联 URL 检测/CSS 组合/SPA 观察者）
@@ -1331,6 +1389,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - 解决 12 类重复模式（R1-R12）和 1 个架构问题（A11 跨平台同步）
 
 ### Added
+
 - **首页横向滚动→Grid 自适应**: 电影首页筛选/热门区域从横向滚动改为 CSS Grid 自适应布局
   - `.umm-grid-track` 容器：`auto-fill, minmax(150px, 1fr)` → 固定列数（6-9 列，跨 1280-3200px 断点）
   - `UmmScrollRow` 新增 `mode="grid"` prop 切换滚动/网格模式
@@ -1342,6 +1401,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - 图片 URL 尺寸升级：`s_ratio_poster`→`xl`、`/[slm]/`→`/xl/`、`/[slm]pic/`→`/xl/`
 
 ### Fixed
+
 - **详情页推荐区域 rating 字体巨大**: `detail.css` 中 `.umm-rating-score { font-size: var(--umm-font-display) }` 为裸类选择器，泄漏至 Shadow DOM 内所有评分元素 → 限定作用域为 `.umm-rating-score-section .umm-rating-score`
 - **首页 grid rating 大屏偏小**: 新增 `.umm-grid-track .umm-rec-item .umm-rating` 12 级自适应 `clamp(0.75rem, 0.55rem + 0.45vw, 1.125rem)`
 - **音乐详情推荐封面始终 2:3**: `.umm-rec-cover` 硬编码 `aspect-ratio: var(--umm-aspect-poster)` → 移除以允许内部 `UmmImage` 动态控制
@@ -1352,9 +1412,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **一周口碑榜元素样式**: `.umm-billboard-title` 增加 `max-width: 220px` + ellipsis 截断
 
 ### Changed
+
 - **`.gitignore` 精简**: 去重 `playwright-report`×2 / `Thumbs.db`×2 / `.DS_Store`×2，合并同类条目
 
 ### Chore
+
 - **版本升至 4.9.0**: 同步 `package.json` + `wxt.config.ts` manifest
 - **测试产物清洁**: 删除 `test-results/` 目录，63 个单元测试全部通过
 - **安全审计**: CSP/消息传递/Shadow DOM 隔离/凭据管理确认安全
@@ -1363,26 +1425,31 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [4.8.0] - 2026-07-07
 
 ### Added
+
 - **音乐专辑多版本页面全屏覆盖层**: `music.douban.com/albums/{id}` — 版本列表 grid，1:1 方形专辑封面 + 介质 chip（CD/DVD/磁带/数字/黑胶 等）+ 评分 + IndexedDB 状态徽章
 - **豆瓣音乐搜索结果优化**: 专辑封面宽度比从 2:3 改为 1:1 正方形比例；解析元数据中的介质信息（CD/DVD/磁带/数字/流媒体），在封面下方展示多色系 chip（亮/暗主题）
 - **介质 chip 色系系统**: 11 种介质各配独立色值（亮色/暗色双主题），白字 ≥4.5:1 WCAG AA 可读性
 - **i18n 音乐状态键值**: `common.listened`/`common.unlistened` 三语言（zh-CN/zh-TW/en）
 
 ### Fixed
+
 - **音乐搜索结果状态徽章显示电影用语**: UmmSearchCard 缺失 `:type` prop → 加入 `:type="isMusic ? 'music' : 'movie'"`
 - **专辑版本页状态徽章同问题**: albums/App.vue 固定 `type="music"`
 - **Options RatingTab 音乐类型标签**: `getStatusLabel()` 当 `type='music'` 时返回 `common.listened`/`common.unlistened`
 - **Options LinkedTab 音乐类型标签**: `getStatusText()` 之前忽略 `_type` 参数 → 使用 `type` 参数正确分支音乐/电影
 
 ### Changed
+
 - **删除孤儿代码**: `useStatus.ts` composable（全库零引用）
 
 ### Chore
+
 - **版本升至 4.8.0**: 同步 `package.json` + `wxt.config.ts` manifest
 
 ## [4.7.0] - 2026-07-07
 
 ### Added
+
 - **豆瓣音乐首页全屏覆盖层**: `music.douban.com/` — 热门音乐人分类 pills + 新碟榜 grid（1:1 封面）+ 流行音乐人圆形头像
 - **豆瓣音乐人概览页全屏覆盖层**: `music.douban.com/artists/` — 推荐艺人轮播、推荐活动、音乐视频、流派导航
 - **豆瓣音乐流派页全屏覆盖层**: `music.douban.com/artists/genre_page/*/` — 流派艺人 grid
@@ -1392,6 +1459,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **音乐详情页标记状态初始化**: 优先 IndexedDB record → DOM 检测（`#interest_sect_level`）→ fallback null，消除 API 返回空值时状态丢失
 
 ### Fixed
+
 - **NeoDB 自动同步不持久化**: `App.vue` `onInterestSave()` 推送成功后将 `catalogUuid` 写入 `linkedIds.neodb` + 创建 `neodb_records` 本地记录 + 更新 IMDb/TMDB 记录的 NeoDB 反向链接
 - **DataScheduler 缓存键隔离 Bug**: `DB_PUT`/`DB_DELETE`/`DB_SYNC_PAGE_RECORD` 写操作仅失效自身前缀的缓存键（`put:*/delete:*/sync:*`），`get:*` 缓存未被清除导致后续读取返回陈旧 null。三个写 handler 新增显式 GET 缓存失效
 - **`DB_SYNC_PAGE_RECORD` 响应破损**: 返回体丢失 `result` 字段，`dbSyncPageRecord()` 始终返回 `{changed:false}`
@@ -1403,20 +1471,24 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **调试日志清理**: 移除 `useInterest.ts` 中遗留的 `console.log`
 
 ### Changed
+
 - **豆瓣音乐首页入口匹配**: `douban-early.content` matches 从 `*://music.douban.com/subject/*` 扩展为 `*://music.douban.com/*`，覆盖首页/流派/艺人页
 - **版本升至 4.7.0**: `package.json` + `wxt.config.ts` manifest
 
 ## [4.6.1] - 2026-07-06
 
 ### Changed
+
 - **统一 z-index 层级体系**: 14 个文件中 15 个硬编码 z-index 值全部替换为 8 级语义化 CSS 变量（backdrop:10 / sticky:50 / floating:100 / tooltip:150 / overlay-host:200 / overlay:300 / dialog:400 / toast:500），消除 `9999`/`10000`/`999999`/`2147483647` 等随机值。Toast 从 `999999`（等于 overlay）提升至 `500`，确保始终在 dialog 之上。
 
 ### Fixed
+
 - **照片页面总数显示为 0**: `photos-data.ts` — 单页照片列表无 `.paginator` 元素时 `extractPagination()` 返回 `totalCount=0`，增加回退逻辑使用实际 `photos.length` 作为总数
 
 ## [4.6.0] - 2026-07-05
 
 ### Added
+
 - **设计规范文档体系**: 新增 `docs/DESIGN_GUIDE.md`（1205 行/11 节，含三层样式架构、token 引用、组件层级、命名规范、主题系统）、`docs/CONSISTENCY_CHECKLIST.md`（9 维度/28 条一致性规则）
 - **暗色主题支持 — 全局注入 UI**: `tokens.ts` 新增 32 个 `_DARK` 颜色常量；`global.ts` 新增 `ALL_STYLES_DARK` 块通过 `[data-umm-theme="dark"]` 选择器注入暗色覆盖
 - **主题同步监听**: `content.ts` + `douban.ts` 添加 `chrome.storage.onChanged` 监听 `umm:appearance`，跨上下文（popup/options/overlay）主题实时同步
@@ -1425,6 +1497,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **预存 TS 错误修复**: `douban-neodb.ts` overlay 作用域修复、`neodb-push.ts` optional chaining 修复
 
 ### Fixed
+
 - **早期注入浅色主题闪烁**: `overlay.css` 添加 `@media (prefers-color-scheme: light)` 匹配 OS 偏好；`overlay.ts` JS 注入 `<style>` 覆盖显式主题设置
 - **meta-card a 标签蓝色突兀**: `.umm-meta-chip a` 改为 `color: inherit`，hover 使用 `opacity` 而非蓝色文字
 - **`.umm-photo-badge` 黑字不可读**: `color: #fff`（图片叠加标签始终白色文字）
@@ -1433,6 +1506,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **`#e74c3c` 硬编码无暗色变体**: 替换为 `var(--umm-color-error, #e74c3c)` CSS 变量
 
 ### Changed
+
 - **全局注入样式暗色主题修正**: `UI_COMPONENT_STYLES` fallback 从深色默认值（`#1e1e1e`/`#333`）修正为浅色默认值（`#ffffff`/`#e5e7eb`）；新增 `ALL_STYLES_DARK` 响应 `[data-umm-theme="dark"]`
 - **链接统一新标签打开**: 豆瓣重构页面中全部元素跳转默认新标签（`target="_blank" rel="noopener noreferrer"`），搜索页搜索导航除外
 - **遮罩层 z-index 统一**: 所有 overlay 使用 `var(--umm-z-overlay, 999999)`，消除 `9999`/`999999` 不一致
@@ -1443,6 +1517,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 [4.5.0] - 2026-07-01
 
 ### Added
+
 - **全部演职员页面全屏覆盖层**: `/subject/{id}/celebrities` 支持影人分组网格，2/3 头像 + 代表作标签，12 级响应式断点
 - **单个影人页面全屏覆盖层**: `www.douban.com/personage/{id}/` 含 profile header（2/3 头像 grid）、简介（meta OG 全文提取）、图片、获奖、作品三明治卡片（UmmMediaCard）、合作人物卡片网格、未上映作品列表
 - **www.douban.com host_permission**: 新增 `*://www.douban.com/*`，扩展 content script 覆盖到豆瓣主站
@@ -1451,6 +1526,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **作品提取重试兜底**: 5 次指数退避重试，解决豆瓣原生 JS 替换底部 sections DOM 的竞态问题
 
 ### Fixed
+
 - **人物简介截断**: 从 `meta[property="og:description"]` 提取全文，替代原生 DOM 截断片段
 - **工作区清洁**: `dist/`、`.wxt/` 构建产物清理
 - **代表作链接新标签**: celebrities 页面代表作标签改为 `@click.prevent` + `window.open` new tab
@@ -1459,17 +1535,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **12 级断点体系**: 所有 grids 补齐 375px→5120px 完整 12 级断点
 
 ### Changed
+
 - **合作人物卡片**: 从横向 flex 改为纵向卡片网格（2/3 封面 + 名称 + 合作数），hover 上浮阴影
 - **Section heading 主题色**: 下划线统一使用 rosered accent (`--umm-personage-accent`)
 - **"更多影视作品"按钮**: 从 `<a>` 内联样式改为统一 `.umm-personage-btn` 带 hover 效果
 
 ### Added
+
 - **预告片/视频页面统一注入**: `/subject/{id}/trailer` 列表页网格 + `/trailer/{id}/` `/video/{id}/` 详情页内嵌视频播放器，原生 DOM 移除防止音频穿透
 - **预告片详情页导航按钮**: 从 `.aside .links` 原生数据提取，"去本片全部视频"/"去影片页" 两个 `@click` 按钮新标签页打开
 - **all_photos 页面导航按钮**: 从 `.aside .links` + `.mb30` 提取，显示剧照/海报/壁纸类型切换 + 影片页链接
 - **全屏画廊 bottom-bar 动画**: Vue `<Transition>` 实现索引数字切换的淡入淡出动画，两端固定布局防重建
 
 ### Fixed
+
 - **trailer selectors DOM 层级修复**: `h2 ~ ul.video-list` 改为 `.mod:has(h2#trailer) > ul.video-list`
 - **trailer 路由优先级**: `isTrailerPage()` 移至 `isDetailPage()` 之前，防止双 overlay 冲突
 - **详情页主演空 chip**: `metaToChips()` 在 `/` 分隔符后跳过闭合标签，展开 `display:none` 演员
@@ -1482,14 +1561,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **popup/options HTML 恢复 `@media (prefers-color-scheme: dark)`**: `color-scheme` 使用 OS 偏好 + 扩展主题兜底
 
 ### Changed
+
 - **版本升至 4.4.0**: package.json + wxt.config.ts manifest
 - **全局设计系统变量统一**: detail.css/photos.css :host 移除与 theme.css 重复的 font-family 和基础变量，统一继承；theme.css 新增 `--umm-link-hover` 变量
 - **search.css 响应式化**: 标题/元数据字体、页面/空状态间距使用 `--umm-font-*` `--umm-space-*` 变量
 - **detail.css 间距变量化**: `.umm-detail-left` gap 改用 `var(--umm-space-xl)`
 
-
-
 ### Added
+
 - **共享 UmmMediaCard 组件**: defineComponent props 驱动双模式（grid + scroll），grid 模式 `@click="window.open"`，scroll 模式 `<a>` 包裹，详情页推荐区/首页媒体行统一使用
 - **戏票/剧照/推荐 13 级响应式断点**: `detail.css` 网格列数从 3-4 级扩展为 320px-5120px 13 级自适应
 - **meta 信息 chip 化**: 导演/演员/类型等元数据用 `/` 分割为独立 chip（`.umm-meta-chip`），保留原生 `<a>` 链接
@@ -1499,6 +1578,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Doulist 主题系统**: 抽取 `createDialogTheme()` 替代 `c(l,d)` 内联 lambda，37 个语义化主题属性
 
 ### Fixed
+
 - **演职员 @click 迁移**: 海报/排行榜/获奖提名/演职员/剧照/短评 9 处 `<a :href target="_blank">` → `@click="openLink()"`
 - **Homepage 异步加载稳定性**: staggered re-parse（800/2500/6000ms）+ observer class 属性跟踪 + 轮询窗口 30s→60s + `start()` 立即首次解析
 - **演职员 grid 列宽撑开**: 添加 `min-width: 0` 阻止长名撑开 CSS Grid `1fr` 列
@@ -1508,6 +1588,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **neodb-push.ts null safety**: `interestSect` 加 `?.` 可选链防止空值错误
 
 ### Changed
+
 - **详情页字号缩减**: section heading `--umm-font-lg`→`--umm-font-md`，meta `--umm-font-md`→`--umm-font-sm`，正文 `--umm-font-md`→`--umm-font-base`
 - **剧照/推荐 grid 最大列数**: 从 8/8 缩减至 4 列（base→480px→768px+ 三级递进）
 - **海报列宽响应式**: 从固定 320px 扩展为 13 级（320px→5120px，320px→700px）
@@ -1515,6 +1596,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **评分栏标签自适应**: `.umm-bar-label`/`.umm-bar-pct` 固定宽度改为 `flex-shrink: 0; min-width` 防止大字包裹
 
 ### Security
+
 - **background.ts sender 校验**: `chrome.runtime.onMessage` 确认 `sender.id === chrome.runtime.id`（已有）
 - **Doulist fetch**: 补充 CSRF 头 `X-Requested-With: XMLHttpRequest`
 - **日志安全**: NeoDB handler 全部 `console.log` → `infoLog()`（DEVel 环境自动静音）
@@ -1522,6 +1604,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [4.2.3] - 2026-06-29
 
 ### Added
+
 - **标记 dialog 完整交互**: 支持"想看/在看/已看"三态选择、5星评分、标签(tags)推荐+自定义、短评输入(350字限制)，POST 豆瓣 API + IndexedDB 持久化
 - **跨平台同步 (IMDb/TMDB/NeoDB)**: 第一次标记已看时自动扫描页面提取 IMDb/TMDB 链接，写入对应平台记录；NeoDB 自动推送（需配置）
 - **我的短评展示**: 标记对话框保存的短评显示在 `#umm-interest-actions` 标记按钮下方
@@ -1530,6 +1613,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **演职员/剧照入口链接**: 复用原始页面的计数（全部 N / 预告片N / 图片N），点击跳转豆瓣原生页面
 
 ### Fixed
+
 - **NeoDB 按钮操作失灵**: 使用事件委托 + `container.querySelectorAll` 替代 `document.getElementById` 穿透 Shadow DOM
 - **NeoDB 容器样式丢失**: 移除内联 style，改用 CSS class（`.umm-neodb-push-buttons`）接入 Shadow DOM 设计令牌
 - **NeoDB 首次注入时机**: 初始 `neoDBInjector` 在 Vue 挂载前运行 → 回退原生 DOM 被遮盖；改为 `onMounted` 中 `fetchInterest` 完成后主动触发
@@ -1542,6 +1626,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **标记 dialog 保存无 toast**: 补全 DB 保存/跨平台同步/NeoDB 同步各阶段 toast 反馈
 
 ### Changed
+
 - **UmmInterestBar 改用 Vue 渲染**: 从纯 `defineComponent("h")` 渲染，替代早期内联 HTML；dialog 及其交互状态通过 props 控制
 - **useInterest composable**: 抽取豆瓣 interest API 封装（GET + POST），支持 MaybeRef subjectId，提供 loading/error 响应式状态
 - **extractCrossPlatformLinks 接入**: 从页面 `#info` 提取 IMDb/TMDB 链接并双向同步记录
@@ -1549,6 +1634,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [4.2.2] - 2026-06-28
 
 ### Added
+
 - **豆瓣详情页"想看/已看"标记功能**: 在 Shadow DOM 详情页 overlay 中集成 `UmmInterestBar` 组件，支持下方面两项操作并通过豆瓣 API 同步状态:
   - "想看" / "看过" 开关按钮
   - 5-星评分选择器（选中"看过"后显示）
@@ -1556,18 +1642,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - CSRF token 从页面 `input[name="ck"]` 和 cookie 自动提取
 
 ### Fixed
+
 - **详情页推荐评分丢失**: 修复 `.subject-rate` 选择器作用域错误（`linkEl` → `dl`），豆瓣 DOM 中评分元素不在 `<a>` 内部
 - **添加到片单按钮在 Shadow DOM 中失灵**: 使用 `e.composedPath()` 替代 `e.target.closest()` 穿透 Shadow DOM 边界
 - **片单 API 首调用返回空列表**: 添加 1 次重试（500ms 延迟），始终打开 dialog
 - **添加到片单 `skind` 参数错误**: 修正为 `subject.cat`（cat_id 如 `1002`），原传入了 `kind`（`movie`）
 
 ### Added
+
 - **创建新片单功能**: POST `/j/doulist/add`，footer 新增"＋ 新建片单"按钮，含名称输入、私密切换、自动刷新列表
 - **加载动画反馈**: dialog 加载中 spinner、toggle 操作旋转动画、保存按钮 spinner+文字反馈
 
 ## [4.2.1] - 2026-06-28
 
 ### Added
+
 - **统一模板注入框架 UmmPageLayout**: 创建 defineComponent 布局组件，header (UmmDynamicIsland) + content (slot) + footer (slot) 三明治结构，page-layout.css 共享布局样式
 - **UmmRating 统一评分组件**: defineComponent 渲染分数+金色分段 (5+/7+/8+ 三级 gold low/mid/high)，适配亮暗主题
 - **UmmMediaRow 首页媒体行组件**: 封装 UmmScrollRow + UmmMediaCard + record 查找，消除 3 处重复 App.vue 模板
@@ -1580,6 +1669,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **统一滚动条美化**: :host::-webkit-scrollbar 6px 圆角细条，Chrome+Firefox 双浏览器覆盖
 
 ### Changed
+
 - **首页组件化**: App.vue 从 4 个独立 UmmScrollRow→3 行 UmmMediaRow，删除 3 个旧 composable
 - **搜索结果组件化**: App.vue 删除内联模板，改用 UmmSearchCard + UmmSearchFilter
 - **详情页图片 hover**: 修复海报/影人/剧照/推荐图片 CSS 选择器（旧 .umm-*-img→实际 .umm-image-img）
@@ -1587,14 +1677,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **首页 Rank 增强**: billboard 金银铜牌勋章圈 + 渐变 + 辉光 + 左边色条
 
 ### Fixed
+
 - **Cover hover 动画瞬间回弹**: transition 属性从 :hover 块移至基态，确保进出双向平滑
 - **搜索结果筛选无效**: isTvItem 从抽象启发式改为直接检查豆瓣 labels 元数据 (.text === '剧集')
 
 ### Removed
+
 - **useDoubanScreeningItems / useDoubanBillboard / useDoubanHotSection**: 被 useDoubanSection 工厂替代
 - **UmmMediaCard 冗余 UmmImageWrapper 内联封装**: 改用共享组件导入
 
 ### Added
+
 - **共享 UI 组件系统**：创建 4 个可复用组件，消除 Options 页面重复渲染模式
   - `OptionPicker`：提取 AppearanceTab 主题/语言 3 列按钮网格
   - `PlatformSearchForm`：提取 RatingTab/LinkedTab 重复搜索表单（4字段 Select + Input）
@@ -1602,6 +1695,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - `SkeletonLoader`：统一 App.vue/SyncTab 加载骨架屏
 
 ### Fixed
+
 - **Options 页面 Switch 开关不响应**：reka-ui v2 SwitchRoot 改用 `modelValue/update:modelValue`，SettingsTab 绑定改为 `v-model`
 - **Options 页面内容无法渲染**：移除 `<Transition mode="out-in">` 包裹 `<Suspense>`（Vue 3 不兼容）
 - **CardContent 缺少 padding-top**：`px-6 pb-6` → `p-[var(--umm-card-padding)]`，四边统一流体间距
@@ -1612,19 +1706,22 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **Export 数据字段不完整**：`handleExportData` 导出全部 12 个 AppSettings 字段
 
 ### Changed
+
 - **网格间距优化**：StatsGrid/Weekly 统计卡片 grid gap 从 `12px` 扩大为流体 `var(--umm-section-gap)`（16-56px自适应）
 - **`:root` 补充 surface 颜色**：`--umm-color-surface-*` 亮色值补全（之前只在 `.dark` 有定义）
 - **Options 各项 inline style**：统一为 Tailwind class（`umm:mb-3`, `umm:gap-2` 等）
 - **`.gitignore`**：新增 `coverage/`、`*.crswap` 等模式
 
 ### Security
+
 - **热力阴影硬编码 rgba**：`box-shadow` 改用 `hsl(var(--foreground) / 0.2)` 适应双主题
 - **bar chart 样式**：CSS 变量 `--umm-bar-base-s/l`、`--umm-bar-platform-l` 在 `:root`/`.dark` 双定义
 
 ### 豆瓣注入体系统一：6个独立 WXT entrypoint 合并为2个薄层入口点 (`douban-early` / `douban-main`)，全部逻辑迁移到 `src/content/douban/`
-  - `early.ts`：3个 early overlay 合并为 URL 路由的工厂函数
-  - `main.ts`：3个 idle 入口合并为 URL 路由工厂，动态导入 page 模块
-  - `UmmImageWrapper` / `UmmStatusBadgeWrapper` 提取到 `components/`，消除搜索/详情页重复 defineComponent
+
+- `early.ts`：3个 early overlay 合并为 URL 路由的工厂函数
+- `main.ts`：3个 idle 入口合并为 URL 路由工厂，动态导入 page 模块
+- `UmmImageWrapper` / `UmmStatusBadgeWrapper` 提取到 `components/`，消除搜索/详情页重复 defineComponent
 - **模板统一系统**：创建函数式模板构造架构，消除3个豆瓣入口点的重复代码
   - 共享 `UmmImage` 组件 (defineComponent + shimmer 覆盖式 loading，修复 `display:none` 导致 lazy 加载死锁)
   - 共享 `UmmStatusBadge` 组件 (纯渲染函数，无 computed 开销，三态 done/none/wish + 3种变体)
@@ -1650,6 +1747,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **导入错误诊断增强** — BOM 剥离、JSON 前80字符预览、响应结果校验
 
 ### Fixed
+
 - **vue-i18n SyntaxError: 9** — 双花括号 `{{level}}`/`{{count}}` 被 vue-i18n 解析为嵌套占位符触发 `NOT_ALLOW_NEST_PLACEHOLDER` (错误码 9)，改为单花括号
 - **Toast 背景色丢失** — `@theme` 中 `--umm-color-state-*` 改为 `--color-state-*`，Tailwind 正确生成 `umm:bg-state-*`
 - **图片加载死锁**：UmmImage 从 FunctionalComponent 改为 defineComponent，`loading="lazy"` + `display:none` 导致浏览器不触发加载
@@ -1663,6 +1761,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **safeSendMessage null 处理** — AdultAvStore.has() 添加 try/catch
 
 ### Changed
+
 - 共享组件和 CSS 集中到 `src/entrypoints/content/shared/`，3个入口点统一引用
 - **CSS 变量集中化**：`--umm-island-*` 系列变量从 homepage.css/detail.css 迁移到 theme.css
 - **CSS 去重**：删除 detail.css 中 `.umm-pill-wrap`/`.umm-search-bar` 等残留样式
@@ -1673,19 +1772,23 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `locales/*.ts` — 统一单花括号占位符格式
 
 ### Removed
+
 - 6个旧 Douban 入口点目录 (`douban-homepage-overlay.content/`, `douban-search-overlay.content/`, `douban-detail-early.content/`, `douban-homepage.content/`, `douban-search.content/`, `douban-detail.content/`)
 - `entrypoints/content/shared/` 目录
 
 ### Security
+
 - 全面审查 XSS/CSS 注入/数据流：DOMPurify 验证、搜索桥接安全性确认、Shadow DOM 隔离
 - javdb.ts: textContent 替代 innerHTML，AdultAvStore 异常安全返回 false
 
 ### Fixed
+
 - **热力图溢出**：修复活跃度热力图方块在 hover 放大时向上溢出被裁剪的问题
 - **Tooltip 残留**：优化 tooltip 防抖配置，快速移动鼠标时不再出现残留轨迹
 - **Tooltip 暂停**：移除关闭动画，消除 tooltip 关闭时的视觉暂停
 
 ### Changed
+
 - Title card layout: horizontal title + original name + year row, responsive stack on small screens
 - Rating card redesign: larger score (42px), focal score section, better bar design, `border-top` separator
 - Status chip moved from actions area to top of title block
@@ -1694,6 +1797,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Search navigation uses `location.href` (same-tab) instead of `window.open` (new tab)
 
 ### Added
+
 - Full-page overlay injection on Douban search page (`search.douban.com/movie|music/subject_search`)
   - New `src/entrypoints/douban-search-overlay.content/` content script (`document_start`)
   - New `src/entrypoints/douban-search.content/` Vue app with search results grid
@@ -1726,6 +1830,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Dark mode support via `prefers-color-scheme`
 
 ### Security
+
 - XSS prevention: DOMPurify integrated for all `v-html` usage
 - Tabnabbing prevention: `rel="noopener noreferrer"` added to all `target="_blank"` links
 - Dead code cleanup: Removed unused `vue-sonner` and `gsap` dependencies
@@ -1733,6 +1838,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [4.1.0] - 2026-06-25
 
 ### Added
+
 - Unified design system with Tailwind CSS v4 `prefix(umm)` configuration (v4 variant-style prefix)
 - Design tokens consolidated in `src/style.css` `@theme` block (merged from `design-tokens.css` and `typography.css`)
 - 13-level responsive breakpoint system (320px to 3200px) with 3K (2880px) support
@@ -1741,6 +1847,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `scripts/add-umm-prefix.js` automation for adding `umm:` prefix to Tailwind classes
 
 ### Changed
+
 - All shadcn/vue components now use `umm:` prefixed Tailwind classes (126 files updated)
 - Options page and popup components updated with `umm:` prefix
 - Custom components (HeatmapCalendar, PlatformDistribution, ToastContainer, StatCard, ConfirmDialog) updated with `umm:` prefix
@@ -1748,6 +1855,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `handleDoubanDetailPage` simplified from 1994→30 lines — overlay handles UI, handler does background sync only
 
 ### Fixed
+
 - Tailwind CSS v4 prefix format: changed from `umm-` (v3 style) to `umm:` (v4 variant style)
 - `data-[state=on]:` prefixed classes now correctly skip shadcn token classes
 - Nested parentheses in `cn()` calls (e.g., `[&:has([role=checkbox])]`) now handled correctly
@@ -1756,6 +1864,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - `border-b` (without number suffix) now correctly identified as Tailwind utility
 
 ### Removed
+
 - `src/styles/design-tokens.css` (merged into `src/style.css`)
 - `src/styles/typography.css` (merged into `src/style.css`)
 - `src/utils/theme.ts` (consolidated into `src/shared/`)
@@ -1796,11 +1905,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - Dark mode support via `prefers-color-scheme`
 
 ### Changed
+
 - Search navigation uses `location.href` (same-tab) instead of `window.open` (new tab)
 
 ## [4.0.0] - 2026-06-24
 
 ### Changed
+
 - **Background service worker refactored**: Split 1,439-line monolithic `background.ts` into modular handler architecture
   - `background/handlers/webdav.ts` — WebDAV sync handlers (test, upload, download, merge)
   - `background/handlers/neodb.ts` — NeoDB push rating handler
@@ -1822,12 +1933,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Added 3K resolution breakpoint (`--bp-3k: 2880px`) to `design-tokens.css`
 
 ### Security
+
 - Security audit passed: XSS prevention via `escapeHtml()` in toast handler, store name validation in DB operations, settings whitelist in import
 - Known low-risk items deferred to 4.2.0: toast payload input validation, webdav credential leakage in error messages, import data structural validation
 
 ## [3.6.1] - 2026-06-20
 
 ### Fixed
+
 - Fixed PT dimmer not activating on some sites after SPA navigation
 - Removed redundant regex scan loop in list page handler causing unnecessary DOM queries for 6 sites
 - MTeam pollTimer over-fetching cached data on every poll cycle
@@ -1835,13 +1948,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - Scroll/resize event bursts triggering excessive reprocessing during SPA navigation
 
 ### Added
+
 - Background scan support for 6 NexusPHP sites: pt.btschool.club, discfan.net, hhanclub.net, hdfans.org, pt.soulvoice.club, hdtime.org
 
 ### Security
+
 - Added URL validation for external resource fetches
 - Sanitized console output to prevent URL and data exposure
 
 ### Changed
+
 - Router URL detection restored with setInterval polling and hashchange listener
 - Removed redundant JSDoc, Chinese comments, and section headers from core modules
 - Bumped version to 3.6.1
@@ -1852,6 +1968,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [3.5.2] - 2026-06-19
 
 ### Added
+
 - **PT Dimmer 模块化重构**: 单文件 `pt-dimmer.ts` 重构为 `enhancers/pt/` 多模块架构（12 个文件，~1700 行）
   - `config/` — 站点配置注册表（`SITE_CONFIGS`），支持 17+ NexusPHP 站点
   - `scanner/` — 后台扫描队列（信号量并发控制、随机延迟、缓存优先、60s 冷却）
@@ -1862,11 +1979,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **豆瓣 ID 格式兼容**: 支持 `douban.com/subject/`（无 `movie.` 前缀）和 `movie.douban.com/subject/` 两种格式
 
 ### Changed
+
 - **PT Dimmer 架构**: 从单文件 `enhancers/pt-dimmer.ts`（874 行）重构为模块化 `enhancers/pt/`（12 文件，1686 行）
 - **数据属性提取**: `extractIdsFromRowLinks` 同时扫描 `<a>` 链接和 `data-doubanid`/`data-imdbid` 属性
 - **性能优化**: `enableBackgroundScan: false` 时跳过 IndexedDB 缓存查询；`getScanner()` 单例支持动态更新并发参数
 
 ### Fixed
+
 - **内存泄漏**: `waitForElement` observer 使用类属性而非本地变量，`cleanup()` 可正确断开
 - **单例配置**: `getScanner()` 后续调用的 `concurrency`/`delayRange` 参数不再被忽略
 - **userdetails.php 误匹配**: `extractDetailUrlFromLink` 跳过 `userdetails.php` 链接
@@ -1877,6 +1996,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [3.5.1] - 2026-06-19
 
 ### Added
+
 - **Dynamic Island 搜索栏**: 豆瓣首页顶部新增悬浮搜索栏，集成电影/音乐/个人主页快捷入口
   - 左侧导航：电影（🎬）、音乐（🎵）、个人主页（👤）图标按钮
   - 右侧搜索框：支持实时规范化输入（去除 PT 发布组后缀、年份后内容）
@@ -1896,6 +2016,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **href 协议验证**: `sanitizeHref()` 函数验证 URL 仅允许 http/https 协议，阻止 javascript:/data:/vbscript: 注入
 
 ### Changed
+
 - **重构为独立 WXT 入口点**: `src/entrypoints/douban-homepage.content/` 替代旧 `enhancers/douban-homepage/` 模块
   - 使用 `createShadowRootUi` Shadow DOM 隔离，无需 `all: initial` + `!important` CSS hack
   - 从 `content/router.ts` 解耦，独立匹配 `https://movie.douban.com/`
@@ -1906,18 +2027,21 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **所有导航链接**: 从原生 `<a>` 元素改为 `<button>` + `@click` 事件处理，统一新标签页打开
 
 ### Fixed
+
 - **matchMedia 监听器泄漏**: `applyTheme` 每次调用新增监听器但从未移除 → 模块级 `activeMqHandler` 追踪 + `removeMqListener()` 清理
 - **重复 `:host` 声明**: `style.css` 中 `:host` 声明两次，移除底部重复块
 - **冗余注释清理**: 移除 `index.ts` 和 `App.vue` 中 8 条仅重述代码的内联注释
 - **console.error 泄露**: `useRecordCache.ts` 移除 error 对象，仅记录通用错误信息
 
 ### Removed
+
 - **旧 enhancers 模块**: 删除 `src/entrypoints/content/enhancers/douban-homepage/` 目录（cache, card, index, row, sections, styles, utils 共 7 个文件）
 - **router.ts 豆瓣首页路由**: 移除 `content/router.ts` 中豆瓣首页增强器路由规则（21 行）
 
 ## [3.4.0] - 2026-06-16
 
 ### i18n
+
 - **vue-i18n 体系**: 集成 vue-i18n v11.4.5，支持中文简体/繁体/英文三语言
   - 异步 locale 检测：`chrome.storage` → `navigator.language` → `zh-CN` 兜底
   - 用户语言选择持久化至 `chrome.storage.local`，全局生效
@@ -1929,11 +2053,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **语言切换**: 外观设置新增语言选项（简体中文/繁體中文/English），切换后即时生效
 
 ### Added
+
 - **每日详情平台名称**: 标签宽度从 48px 扩展至 80px，防止英文平台名（Sehuatang/IMDb 等）被进度条遮挡
 - **热力图悬浮提示**: 热力方块悬浮时显示日期和活动条数 Tooltip 提示
 - **热力图颜色图例**: 右下角新增「少 ↔ 多」渐变色阶示例条
 
 ### Fixed
+
 - **活跃度计算**: 使用平方根曲线（`sqrt(count/max)`）替代线性映射，避免峰值日压制日常微小活动，层次更分明
 - **活跃度色彩**: 暗色模式起点亮度提升至 29%、亮色模式起点设为柔和 82%，每级均匀步进，深浅度更易辨识
 - **平台统计缺失**: JavDB/色花堂等成人视频数据现纳入概览页「平台分布」和「每日详情」统计
@@ -1944,9 +2070,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - SettingsTab/WebDAVTab 使用 `chrome.storage.onChanged` 同步配置，`syncingFromStorage` 防止重复写入
 
 ### Changed
+
 - **License**: 项目许可证从 MIT 切换为 Apache-2.0 ([LICENSE](LICENSE))
 
 ### Docs
+
 - **README**: 修正项目名称展开为 UM Multimedia Manager（UM 即 UnforgetMemory），之前误写为 "Unified" / "Universal"
 - **README**: 添加项目 Logo，优化布局与排版，统一双语文档风格
 - **README**: 添加中英文 README 之间的语言切换导航链接，支持一键切换语言
@@ -1954,22 +2082,26 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [3.3.0] - 2026-06-15
 
 ### Architecture
+
 - **Pinia 状态管理层**: 新增 3 个 Pinia stores (`theme`, `app`, `confirm`)，替代模块级 reactive 单例，状态变更可追踪
 - **依赖全量更新**: vue 3.5.38, vue-router 5.1.0, pinia 3.0.4, reka-ui 2.9.10 等 15 个包升级至最新稳定版
   - 移除废依赖 `@crxjs/vite-plugin`
 - **@vueuse/core 集成**: `useThemeStore` 使用 `useStorage` / `useMediaQuery` 替代手写 localStorage/matchMedia
 
 ### Composables
+
 - **useStats**: 提取 OverviewTab + DashboardPage 共用的统计分类计算逻辑
 - **usePlatformMeta**: 平台名称标签/色相映射表，统一管理和复用
 - **useRecordLoader**: 消息通信加载逻辑（已整合入 `useAppStore`）
 
 ### Components
+
 - **StatCard**: 统计卡片通用组件，替代 DashboardPage + OverviewTab 中 8 处内联卡片
 - **HeatmapCalendar**: 90 天活跃度热力图组件
 - **PlatformDistribution**: 平台分布详情列表组件
 
 ### Refactoring
+
 - **OverviewTab**: 601 → 380 行，使用 stores + composables + 组件替代内联代码
 - **Popup App.vue**: 67 → 10 行，内联主题逻辑统一由 `useThemeStore` 管理
 - **DashboardPage**: 内联数据加载迁移至 `useAppStore`，统计卡片使用 `StatCard`
@@ -1980,15 +2112,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **清除废弃代码**: 移除 `handleDoubanDetailPage`、`waitForElement`、`renderDoubanStatusChip` 等已替换的过期函数
 
 ### Security
+
 - **XSS 防护**: 所有 `innerHTML` 写入使用 `escapeHtml()` + `textContent`，无注入风险
 - **`.gitignore` 加固**: 新增 `*.tsbuildinfo` 模式，覆盖 TypeScript 增量构建产物
 
 ### Fixed
+
 - **Pinia store 解包兼容**: `useStats` 改用 getter 函数模式，避免 Pinia 自动解包 ref 导致 `TypeError: not iterable`
 - **Unicode 转义修复**: 替换 `.vue` 模板中所有 `\uXXXX` 转义序列为实际中文字符
 - **Options 页侧边栏精简**: 移除重复的页脚和标签页标题，修复 `LinkedTab.vue` 缺失的 `Input`/`Label` 导入
 
 ### Removed
+
 - 临时 jav_ids 导入入口
 - 各处重复的 `showPageToast` 函数
 - `<all_urls>` 过度权限
@@ -1996,6 +2131,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [3.2.0] - 2026-06-14
 
 ### Added
+
 - **jav_ids 体系支持**: 评分管理、关联查询全面支持成人视频 ID 体系
   - 新增"成人视频"平台选项，支持 JavDB、色花堂、本地来源
   - jav_id 格式自动识别（FC2-PPV-1234567, ABP-123 等），支持 -UC/-C/-U 后缀
@@ -2013,6 +2149,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **数字等宽显示**: 添加 `.tabular-nums` 类，统计数据数字对齐优化
 
 ### Fixed
+
 - **安全审计修复**:
   - 添加 sender ID 校验（content.ts, event-bus.ts）
   - 添加 DB store 名称白名单校验（DB_GET_WATCHED_IDS, DB_SYNC_PAGE_RECORD）
@@ -2034,6 +2171,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   - 修复 `@keyframes` 命名冲突（添加 `umm-` 前缀）
 
 ### Changed
+
 - **代码质量优化**:
   - 提取共享 `auto-detect.ts` 模块，统一自动检测逻辑
   - 使用 `useToast` 替代各处重复的 `showPageToast`
@@ -2047,6 +2185,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 - **导出功能**: jav_ids 空存储时不在导出中包含（节省空间）
 
 ### Removed
+
 - 临时 jav_ids 导入入口
 - 各处重复的 `showPageToast` 函数
 - `<all_urls>` 过度权限
@@ -2054,6 +2193,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [3.1.0] - 2026-06-12
 
 ### Fixed
+
 - 选项页独立配置页面侧边栏精简：移除冗余 footer 和 tab 标题
 - 关联查询 LinkedTab 缺少 Input/Label 组件导入
 

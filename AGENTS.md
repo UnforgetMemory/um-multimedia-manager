@@ -9,7 +9,7 @@
 ```bash
 npm run dev             # 开发（WXT 热更新；内容脚本注入不可靠，仅调 UI 用）
 npm run dev:build       # Dev 编译（无热更新/无 dev 服务器，全量确定性）→ dist/chrome-mv3-dev，日常联调推荐
-npm run build           # 生产构建 → dist/chrome-mv3（含 fix-paths 后置步骤，不可跳过）
+npm run build           # 生产构建 → dist/chrome-mv3（先同步注入层 CSS 到 publicDir，再 fix-paths，不可跳过）
 npm run type-check      # vue-tsc --noEmit（类型门禁，提交前必跑）
 npm run test:unit       # Playwright 单元测试（tests/unit，jsdom 级夹具）
 npm run test:e2e        # 扩展级真实浏览器交互测试（需先 npm run build；tests/e2e 用本地模拟页面替换宿主站点）
@@ -27,12 +27,13 @@ npm run data:export     # 扩展数据导出：`-- pack <file.json>` 打 ZIP（�
 npm run data:import     # 扩展数据导入：解压最新 ZIP + 校验 + 打印浏览器内导入步骤（**不能直接写 IndexedDB**）
 npm run mcp             # MCP stdio 服务（apps/mcp；只读工具面，UMM_MCP_SERVER_URL 默认 127.0.0.1:8787）
 npm run i18n:check      # i18n 键完整性检查
-npm run arch:check      # 架构分层守卫（七层依赖方向；exit 1 即有违规）
-npm run ds:check        # 设计令牌门禁（三层令牌 + 对比度/对称断言）
+npm run arch:check      # 架构分层守卫（七层依赖方向 + 共享层 composable 消费方 ≥2（H）+ 注入界面交互语义（E3））
+npm run ds:check        # 设计令牌门禁（三层令牌 + 对比度/对称断言 + 密度档完备性 + web 排版令牌化）
 npm run scope:check     # 样式作用域守卫（注入宿主页面的样式禁止裸选择器，ADR-026 D7）
 npm run naming:check    # 文件命名守卫（kebab-case / PascalCase .vue / <domain>-extract 统一，ADR-026 D6）
 npm run size:check      # 文件尺寸守卫（src/tests/packages 单文件 ≤600 行，防 God 文件反弹，ADR-026 需求 9）
-npm run doc:check       # 事实源指针守卫（注释里的 src/packages/apps 指针必须真实存在，ADR-026 回访波）
+npm run bundle:check    # 内容脚本体积棘轮（需先 build；8 个入口基线，ADR-084）
+npm run doc:check       # 事实源指针守卫（源码注释 + **活文档**里的路径必须真实存在；ADR/审计豁免，ADR-026/055）
 npm run orphan:check    # 孤儿模块棘轮（新增无测试引用的 src / packages / apps/server 模块即失败，基线只可缩小，scripts/orphan-tests-baseline.json）
 npm run gates:self-test # 门禁自证聚合（十门 bite+误报双检：cjk/console/scope/design-tokens/doc/size/i18n/naming/any/isolation；orphan 有独立在册链）
 npm run any:check       # 显式 any 守卫（AST 级 AnyKeyword，覆盖 src + tests 与 .vue 的 script 块）
@@ -43,15 +44,21 @@ npm run isolation:baseline # 隔离基线重生成（只应在收口了泄漏 sp
 npm run lint            # oxlint 静态检查（正确性规则；--deny-warnings 零警告门禁）
 npm run format          # Oxfmt 全量格式化（统一风格：semi/单引号/printWidth 100/LF，ADR-026 D8）
 npm run format:check    # 格式化门禁（CI Static Gates 同列）
-npm run package:patch   # 版本号 + 构建 + 打包（minor/major 同理）
-npm run zip             # 构建 + 打包 Chrome 商店包
+npm run package:patch   # 版本号 + 全新构建 + 打包（不自动提交/打 tag；minor/major 同理）
+npm run zip             # 先同步注入层 CSS，再构建 + 打包 Chrome 商店包
 ```
 
 > Monorepo（2026-10-09 W3 起）：上述命令在仓库根均为 workspace 代理（等价 `npm run <name> -w @umm/extension`）；扩展实体（src/tests/scripts、wxt 与 playwright 配置）与全部门禁脚本位于 `apps/extension/`。
 
 质量门禁（本地提交前）：`type-check` → `arch:check` → `ds:check` → `scope:check` → `naming:check` → `size:check` → `doc:check` → `orphan:check` → `any:check` → `isolation:check` → `console:check` → `cjk:check` → `i18n:check` → `lint` → `format:check` → `build`（见 ADR-026 D8）。
+**web e2e 跑的是构建产物**：`apps/web/tests/e2e` 由 `vite preview` 消费 `apps/web/dist`——改完源码直接 `npx playwright test` 会**继续跑旧产物**，从而得到「改前也红」的假结论（2026-12-01 真实踩过：差点把真回归误判成既存缺陷）。务必先 `npm run web:build`；`npm run web:e2e` 自带 build，单跑 spec 不带。
 **本地偶发假红排查**：全量 `test:unit` 失败但单跑通过时，先 `tee` 全量日志并用 `x ` 行定位（`Select-Object -Last N` 会把失败详情截掉）；连续 2–3 次 standalone 全绿再按「负载瞬态」记录。排查前确认没有遗留 preview/runner 子进程占用资源（e2e/probes 结束应清理；本仓 dev 栈仅 API 8787 + web 5180）。
-CI 侧：`Type Check` → `Static Gates`（arch/ds/scope/naming/size/doc/orphan/any/isolation/console/cjk/i18n/lint/format；另含 `web:build`）→ `Unit Tests`（`test:unit` 全量 + `web:e2e` + **扩展 e2e 冒烟子集**：先 `build` 再跑 `x115` 真 server 全环，防跨层漂移）+ `UI Probes`（`web:probes`：@umm/web-ui **22 个原语探针 / 1070 条断言**，规模与逐条明细见 `packages/web-ui/QUALITY.md`）→ `Build (chrome|firefox)`，任一失败即阻断构建。**分波自测不算验证**——跨文件全局桩会互相污染，结论只认仓库级合并复跑（见 `docs/audit/umpp-revisit-audit-2026-09-26.md` §7）。**搬迁/改 workflow 后必须本地复演 workflow 逐条命令**（CI 从未运行=黑盒；先例：W3 后 release.yml 的 zip 相对路径少算一级——工件落到 `apps/`、下一个 tag 才会爆，2026-10-09 复演时捕获）。
+**扩展 e2e 现实（2026-12-01 实测）**：全量 = **77 specs / 321 用例 / ≈17 分钟**（headed Chromium + 真构建产物，`npx playwright test -c apps/extension/playwright.e2e.config.ts`）；
+CI 只跑 **4 条冒烟**（`x115` 真 server 全环 + `x44`/`x65`/`x94` 形状契约，本地复演 11 用例 / 23.2s）。
+**纪律：改 DOM 形状或 a11y 语义（`div`/`span` → `<a>`/`<button>`、改选择器、改 role/tabindex）必须本地跑一次全量**——
+2026-12-01 实测到 6 条锁形状的用例在「其余 16 道门禁全绿」下红了很久（见 ADR-050）；`arch:check` 的 E3 规则负责挡住「新写裸 `<div @click>`」这一半。
+
+CI 侧（7 个 job，`typecheck` 之后并行）：`Type Check` → `Static Gates`（arch/ds/scope/naming/size/doc/orphan/any/isolation/console/cjk/i18n/lint/format；另含 `web:build`）/ `Unit Tests`（`test:unit` 全量）/ **`Web E2E`（2 分片矩阵**：`--shard=N/2`，44 spec / 160 用例，单 shard 实测 3.7–4.8 min）/ **`Extension E2E (smoke)`**（先 `build` 再跑 4 条：`x115` 真 server 全环 + `x44`/`x65`/`x94` 形状契约）/ `UI Probes`（`web:probes`，`UMM_PROBE_JOBS=3`，28 个原语探针 / 1085 条断言 / ≈75–90s；**跑完逐探针对账「实测断言 == 文档登记」，少一条即失败**，见 ADR-079）/ `Build (chrome|firefox)`，任一失败即阻断构建。**分波自测不算验证**——跨文件全局桩会互相污染，结论只认仓库级合并复跑（见 `docs/audit/umpp-revisit-audit-2026-09-26.md` §7）。**搬迁/改 workflow 后必须本地复演 workflow 逐条命令**（CI 从未运行=黑盒；先例：W3 后 release.yml 的 zip 相对路径少算一级——工件落到 `apps/`、下一个 tag 才会爆，2026-10-09 复演时捕获）。
 
 ## 环境
 
@@ -150,7 +157,7 @@ Content/Popup → chrome.runtime.sendMessage({ type, payload })
 
 ## 关键约定
 
-- 路径别名 `@/` → `./src/`；组件库 shadcn/vue 在 `apps/extension/src/libraries/ui/`（6 个目录：均为 `@umm/web-ui` 薄适配或扩展自有复合件）
+- 路径别名 `@/` → `./src/`；组件库 shadcn/vue 在 `apps/extension/src/libraries/ui/`（**5 个目录** `platform-search-form` / `section-container` / `section-header` / `setting-row` / `stat-card`，均为 `@umm/web-ui` 薄适配或扩展自有复合件；另有 `forward-props.ts` / `icons.ts` 两个工具文件）
 - **Composition API + `<script setup>` + TypeScript**；禁止 `as any`/`@ts-ignore`
 - 内容脚本禁止直接触 IndexedDB——一律走 `chrome.runtime.sendMessage`
 - 运行时边界（`arch:check` 强制）：扩展（浏览器侧）禁引 `@umm/database` / `@umm/server`（G 规则）；server 禁引 `@umm/extension`（D2 白名单外违规）；数据面跨界走消息层（扩展）/ HTTP（server）
@@ -159,7 +166,7 @@ Content/Popup → chrome.runtime.sendMessage({ type, payload })
 - 版本号在 `apps/extension/package.json` + `apps/extension/wxt.config.ts`（`npm run package:*` 同时更新；仓库根 package.json 不持版本）
 - 单元测试：Playwright（`apps/extension/tests/unit/`，**tests/ 源码被 git 跟踪**；仅 playwright-report/test-results 等产物被 ignore）
 - 设置存储：`apps/extension/src/engine/settings/items.ts` 类型化 item 层（物理键=STORAGE_KEYS，fallback 单源，ADR-017）；新增设置字段在此定义 item 并补 AppSettings 类型
-- **Composable 提取纪律（ADR-039）**：≥2 个真实消费方才提取；无消费方的 `useMediaQuery`/`useBreakpoint` 不建（布局 CSS-first，13 档断点唯一事实源）。跨标签页 storage 镜像走 `useStorageMirror`（`feature/composables/`），web 未保存拦截走 `useUnsavedGuard`（`apps/web/src/movies/`）；web-ui 原语测量走 `useMeasuredElement`（`packages/web-ui/src/composables/`，只抽象触发时机与清理，几何计算留在原语——ADR-042）；Options 页「输入→识别→防抖查库」状态机走 `useRecordLookup`（`entrypoints/options/`，ADR-043）。
+- **Composable 提取纪律（ADR-039 + ADR-049）**：**共享层**（`packages/web-ui/src/composables`、`feature/composables`、`scenario` 下各级 `shared/composables`）必须 ≥2 个**非测试**导入方，由 `arch:check` 的 H 段强制（测试直连不算消费方）；**应用/页面本地**（`apps/web/src/movies/`、`scenario` 页面自己的 `composables/`）允许单消费者——它们是 600 行尺寸上限的泄压阀 + 内聚拆分，但必须 `use-*.ts` 且与消费者同目录。无消费方的 `useMediaQuery`/`useBreakpoint` 不建（布局 CSS-first，13 档断点唯一事实源）。跨标签页 storage 镜像走 `useStorageMirror`（`feature/composables/`），web 未保存拦截走 `useUnsavedGuard`（`apps/web/src/movies/`）；web-ui 原语测量走 `useMeasuredElement`（`packages/web-ui/src/composables/`，只抽象触发时机与清理，几何计算留在原语——ADR-042）；Options 页「输入→识别→防抖查库」状态机走 `useRecordLookup`（`entrypoints/options/`，防抖实现 `use-debounced-query` 与之同目录，ADR-043/049）。
 - **Web 首屏性能约束（ADR-038）**：详情/对话框按需 `defineAsyncComponent`（不要静态 import 进 App/MoviesView）；首屏前 4 张海报 `eager + fetchpriority=high + decoding=async`，其余 `lazy + decoding=async`；首屏外卡片用成对 `content-visibility:auto` + `contain-intrinsic-size:auto 21rem`；`web-bundle-budget` 预算 120/400/25 KiB 不因优化放宽。
 - **web i18n 运行时（ADR-041）**：`apps/web/src/i18n.ts` 是自研轻量 shim（查表 / `{name}` 插值 / 英语 2 形态复数 / 响应式 locale），词典仍在 `src/locales/`；**不要在 apps/web 里 import `vue-i18n`**（换掉它是首屏 −17.4 KiB gzip 的来源）。新增文案只改三语词典；若需要 linked message / 自定义复数 / 数字日期格式，先修订 ADR-041。
 

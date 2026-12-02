@@ -107,6 +107,19 @@ Segoe UI / PingFang SC` 栈。Apple 平台上即 SF Pro；**不再使用衬线�
   `text-ui-mono`(12/1.5)。
 - 行高只取 1.1 / 1.25 / 1.35 / 1.4 / 1.75；字距只取 -0.015em / -0.01em / 0.02em / 0.06em / 0.1em。
 - **表单控件必须显式写字号**（否则落回 UA 13.3333px）。
+- **大屏密度（1080p / 1440p / 4K，ADR-046 D1）**：`theme.css` 末尾的固定档位（1920 / 2560 / 3200）把 11 个
+  缩放角色（9 个 `--ui-font-size-*` + `--ui-control-sm/md`）整体上移一档；**每档必须定义完整的角色集合**
+  （漏抄 = 该角色在 1080p 以上静默停止缩放）。守卫：`ds:check`「density tiers complete」+ `web-ui-density`
+  四档断言 hero / 卡片标题 / 副标题 / 角标 / 顶栏品牌 / 工具控件高度 / gutter / 墙宽。
+- **web 排版令牌化（ADR-046 D2）**：`apps/web` 的 `font-size` 只能写 `var(--ui-font-size-*)`，
+  禁止字面量 px（写死值在 1080p 以上停止缩放，实测电影卡片、抽屉、表格都曾如此）。守卫：`ds:check`
+  「web app typography on role tokens」（当前基线 52 声明 / 3 文件 / 0 违规）。
+- **原语内部同样受约束（ADR-048 D2）**：Vue 模板里的字号是 Tailwind 任意值（`text-[15px]`），
+  **不在** CSS 守卫的视野内——`ds:check` 另有一条 SFC 守卫禁止 `text-[<n>px]`，字号必须写
+  `text-ui-*` 角色类（基线 52 个 SFC / 0 违规）。几何任意值（`max-w-[560px]`、`h-[2px]`）不在范围内。
+- **字号声明唯一源**：同一元素不得在 app 样式与视图样式里各写一次 `font-size`——宽壳（`.shell.shell--wide`）
+  特异性 0,2,1 会压掉 `@media (max-width: 720px)` 的覆盖（0,1,1），手机档静默沿用桌面档。顶栏品牌即此坑的
+  实例（ADR-046 D2 表），现只在 `styles.css` 声明。
 
 ---
 
@@ -122,6 +135,27 @@ Segoe UI / PingFang SC` 栈。Apple 平台上即 SF Pro；**不再使用衬线�
 | 阴影     | 卡片 / 悬停 / 主操作 / 浮层 / 对话 / 抽屉                                                                            | 中性黑双层（紧而深 + 大而浅）                               |
 
 选中语义是**刻意的两套**：导航（位置）用 ink 反转；选择（状态）用 brand。两者共享几何与过渡。
+
+**720p 高度档**（宽 ≥1024 且高 ≤820）：hero / 类型 Tab / 工具栏 / 海报墙顶的内边距收紧，保证
+1280×720 / 1366×768 首屏仍有完整一行海报；与宽度档正交，不改字号。**4K 档**抽屉宽度与大海报
+（560/132 → 640/148 → 720/168 → 800/192）随字号阶梯同步放大，避免文字变大而容器不变。
+
+**浮层宽度**同档上移：对话框 sm 448 → 544/608/672、md 672 → 800/896/992；toast 448 →
+544/608/672；筛选面板 672 → 800/880/960。记录视图壳 padding 与顶栏 bleed 共用 `--shell-pad`
+（24 → 32，窄屏 16），1080p+ 顶栏不再比内容内缩 8px。守卫：`web-ui-density` 四档断言
+记录视图顶栏左缘/宽度/内边距与壳完全一致。
+
+**中间宽度档（721–960）**：顶栏健康态让位（离线仍由错误横幅兜底），品牌与语言/主题控件保持单行，
+导航在自身内部横向滚动；记录视图切单列（220px 侧栏转为横向库条），1024 起才回到 220px + 表双列。
+≤720 再走完整手机换行与 16px 壳内边距。守卫：`web-ui-density`「中间宽度」用例断言顶栏单行、
+控件单行、健康态显隐与记录表单/双列切换。
+
+**抽屉动效与底部磨砂**：`UiDrawer` 用 `appear` 保证「父级 v-if 挂载时 open 已 true」也播放入场；
+关闭时父级先置 `open=false`，等 `afterLeave` 再卸载（否则 v-if 直接跳过退场）。Vue Transition 只读
+**过渡根元素**的时长，后代 keyframes 需要在根上挂一条同档 `opacity` 过渡作时长载体，否则入场类
+下一帧即被移除、动画被取消。抽屉底部操作栏为透明→表面的渐变 + `blur/saturate` 磨砂，向上再用
+`::before` 渐隐 24px；`backdrop-filter` 必须写 unprefixed 且在 `@supports` 内（构建器会合并同值
+`-webkit-`，Chrome 不认 prefixed）。守卫：`web-ui-motion-app` 抽屉用例（appear/离场/磨砂 computed）。
 
 ---
 
@@ -140,14 +174,14 @@ Segoe UI / PingFang SC` 栈。Apple 平台上即 SF Pro；**不再使用衬线�
 
 当前状态（2026-11-25 更新）：
 
-| 面                             | 状态                                                                                                                                                                                                                               |
-| ------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/web` / `packages/web-ui` | ✅ 本文件的 iOS 角色（单一事实源 `theme.css`）                                                                                                                                                                                     |
-| 扩展 popup / options（SPA）    | ✅ 语义别名已指向 `--ui-*`（`style.css`）；首屏预涂色与 `--ui-page` 一致；字体 `var(--umm-static-font-body)`；`data-theme` 驱动明暗翻转。实测：light `#f2f2f7` / primary `#0066cc`；dark `#000000` / `#1c1c1e` / primary `#0a6fdb` |
-| 豆瓣 Shadow DOM 浮层           | ✅ **ADR-034 四阶段完成（P1 2026-11-22 / P2–P4 2026-11-23）**：几何+排版（圆角 8/10/16、固定字号 12–24、web-ui 控件 36px/10px）→ 状态/反馈/金色族并入 iOS 语义层（暗色保留 Vibrancy 表面）→ 组件硬编码收敛（card-radius 固定 10、控件高 30/36、fluid 字号清零）→ ds:check iOS 刻度棘轮（573 声明/44 文件）；**表面/文字/品牌族 + 首帧外壳 + 页级 accent 全部改指 iOS 档（P2 补录，indigo 清零，仅留 NeoDB 品牌色）**，68 处圆角/20 处字号字面量改令牌（P3 补录，fluid 字号清零）。例外：wish/none 徽章填充（用户裁决锁定）、NeoDB 平台品牌色、评分金文字档 light=gold-800（iOS star 亮色不达小字 AA） |
-| 色花堂注入层                   | ✅ **ADR-036 四阶段完成（2026-11-24，面板裁决：wish 改紫 + 表面对齐 iOS Grouped）**：P1 几何+排版（令牌固定 iOS 刻度 12/14、卡片 10px、控件 30px、fluid 字号清零、令牌迁 `:host` 修 var-unset 缺陷）→ P2 颜色（wish 紫系 violet 渐变 + systemPurple 文字档、暗 violet-700×白墨、表面 iOS Grouped page/surface/surface-2、暗色 Vibrancy 保留、71 对比度对全绿、wish 语义守卫反转为 violet）→ P3 组件硬编码收敛（越档圆角清零、shell focus-visible 兜底）→ P4 守卫（sehuatang-styles.spec 6 断言 bite 双证）。例外：NeoDB 品牌色、暗色 Vibrancy、UI_COMPONENT fallback hex（旧站点兼容）。仍走 `--umm-*`/`--usl-*` 体系与既有守卫 |
-| legacy 注入层（light DOM：IMDb/NeoDB/Bangumi/TMDB/PT/Mukaku/JavDB + doulist 模态 + toast） | ✅ **ADR-037 完成（2026-11-25）**：primary 改 systemBlue solid pair（旧 indigo 白字仅 4.28:1，现 5.57/4.87）、状态文字档改 iOS st-*/danger、doulist 模态 41 个 role 重映射（修复 `#5d6a81` 白底 4.17:1 AA 缺陷）+ 圆角/字号进 iOS 刻度、toast 四变体改 iOS 反馈实底 + 240ms 标准曲线、色花堂 ☰ 菜单补齐 ADR-036 P1 漏掉的 fluid 字号/30px 控件。对比度 71→**80 对**，新增 legacy-primary 与 toast 语义守卫。**暗面由 ADR-044 收口为 iOS Grouped**（`#28282b/#3a3a3c`、`#c7c7cc/#8e8e93`） |
-| 视频浮层（Bilibili/YouTube）+ 列表徽章 | ✅ **ADR-040 完成（2026-11-25）**：状态色板改 iOS 状态族（none `#69696e` / wish 紫 `#8944ab` / done `#1b7a3d` / doing `#0066cc`，白墨 5.39–6.04）；深色宿主卡徽章/非激活态改用 iOS dark 文字档（4.88–7.09，修复旧 fill 档在深卡上 2.4–3.5:1 的 AA 缺陷）；FAB 圆角 14→12、badge 9→8/10→11px、状态与操作按钮 8→10、过渡进 240/180/120ms + iOS 曲线；列表徽章字体改 `inherit`。例外：`ThemeVars` 站点仿色（宿主 chrome 设计意图） |
+| 面                                                                                         | 状态                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web` / `packages/web-ui`                                                             | ✅ 本文件的 iOS 角色（单一事实源 `theme.css`）                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| 扩展 popup / options（SPA）                                                                | ✅ 语义别名已指向 `--ui-*`（`style.css`）；首屏预涂色与 `--ui-page` 一致；字体 `var(--umm-static-font-body)`；`data-theme` 驱动明暗翻转。实测：light `#f2f2f7` / primary `#0066cc`；dark `#000000` / `#1c1c1e` / primary `#0a6fdb`                                                                                                                                                                                                                                                                                                                                                                                              |
+| 豆瓣 Shadow DOM 浮层                                                                       | ✅ **ADR-034 四阶段完成（P1 2026-11-22 / P2–P4 2026-11-23）**：几何+排版（圆角 8/10/16、固定字号 12–24、web-ui 控件 36px/10px）→ 状态/反馈/金色族并入 iOS 语义层（暗色保留 Vibrancy 表面）→ 组件硬编码收敛（card-radius 固定 10、控件高 30/36、fluid 字号清零）→ ds:check iOS 刻度棘轮（573 声明/44 文件）；**表面/文字/品牌族 + 首帧外壳 + 页级 accent 全部改指 iOS 档（P2 补录，indigo 清零，仅留 NeoDB 品牌色）**，68 处圆角/20 处字号字面量改令牌（P3 补录，fluid 字号清零）。例外：wish/none 徽章填充（用户裁决锁定）、NeoDB 平台品牌色、评分金文字档 light=gold-800（iOS star 亮色不达小字 AA）                           |
+| 色花堂注入层                                                                               | ✅ **ADR-036 四阶段完成（2026-11-24，面板裁决：wish 改紫 + 表面对齐 iOS Grouped）**：P1 几何+排版（令牌固定 iOS 刻度 12/14、卡片 10px、控件 30px、fluid 字号清零、令牌迁 `:host` 修 var-unset 缺陷）→ P2 颜色（wish 紫系 violet 渐变 + systemPurple 文字档、暗 violet-700×白墨、表面 iOS Grouped page/surface/surface-2、暗色 Vibrancy 保留、71 对比度对全绿、wish 语义守卫反转为 violet）→ P3 组件硬编码收敛（越档圆角清零、shell focus-visible 兜底）→ P4 守卫（sehuatang-styles.spec 6 断言 bite 双证）。例外：NeoDB 品牌色、暗色 Vibrancy、UI_COMPONENT fallback hex（旧站点兼容）。仍走 `--umm-*`/`--usl-*` 体系与既有守卫 |
+| legacy 注入层（light DOM：IMDb/NeoDB/Bangumi/TMDB/PT/Mukaku/JavDB + doulist 模态 + toast） | ✅ **ADR-037 完成（2026-11-25）**：primary 改 systemBlue solid pair（旧 indigo 白字仅 4.28:1，现 5.57/4.87）、状态文字档改 iOS st-*/danger、doulist 模态 41 个 role 重映射（修复 `#5d6a81` 白底 4.17:1 AA 缺陷）+ 圆角/字号进 iOS 刻度、toast 四变体改 iOS 反馈实底 + 240ms 标准曲线、色花堂 ☰ 菜单补齐 ADR-036 P1 漏掉的 fluid 字号/30px 控件。对比度 71→**80 对**，新增 legacy-primary 与 toast 语义守卫。**暗面由 ADR-044 收口为 iOS Grouped**（`#28282b/#3a3a3c`、`#c7c7cc/#8e8e93`）                                                                                                                                      |
+| 视频浮层（Bilibili/YouTube）+ 列表徽章                                                     | ✅ **ADR-040 完成（2026-11-25）**：状态色板改 iOS 状态族（none `#69696e` / wish 紫 `#8944ab` / done `#1b7a3d` / doing `#0066cc`，白墨 5.39–6.04）；深色宿主卡徽章/非激活态改用 iOS dark 文字档（4.88–7.09，修复旧 fill 档在深卡上 2.4–3.5:1 的 AA 缺陷）；FAB 圆角 14→12、badge 9→8/10→11px、状态与操作按钮 8→10、过渡进 240/180/120ms + iOS 曲线；列表徽章字体改 `inherit`。例外：`ThemeVars` 站点仿色（宿主 chrome 设计意图）                                                                                                                                                                                                 |
 
 已完成的做法：
 

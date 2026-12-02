@@ -8,7 +8,7 @@
 > This is the single source of truth for all UI styling decisions in the UMM project.
 > Every new UI contribution MUST be reviewed against this document before merging.
 >
-> **令牌架构 (ADR-018)**：三层模型，原始色值只存在于 `src/shared/styles/tokens.static.css`
+> **令牌架构 (ADR-018)**：三层模型，原始色值只存在于 `apps/extension/src/libraries/styles/tokens.static.css`
 > 一个文件中；本文档与其他任何文件一样**不再内联具体色值清单**——需要看值请直接读该文件。
 > 一致性由 `npm run ds:check` 门禁强制。
 
@@ -38,18 +38,18 @@ UMM 的样式系统分为 **三层**，每一层对应不同的渲染上下文�
 
 ```
 ┌────────────────────────────────────────────────────┐
-│  Layer 1: Popup/Options (Tailwind v4 + shadcn/vue) │
+│  Layer 1: Popup/Options (Tailwind v4 + @umm/web-ui)│
 │  Context: <html> (无 Shadow DOM, 标准 Vue SPA)      │
-│  Entry:   src/shared/styles/style.css               │
-│  Prefix:  umm: (如 umm:bg-background)              │
-│  Theme:   Pinia store → .dark class on <html>      │
+│  Entry:   apps/extension/src/libraries/styles/style.css │
+│  Prefix:  无（`umm:` 前缀已随 ADR-035 移除）        │
+│  Theme:   [data-theme] + .dark/.light class on <html> │
 │  Scope:   Popup window, Options page                │
 ├────────────────────────────────────────────────────┤
 │  Layer 2: Content Script Shadow DOM                 │
 │  Context: <host> (Shadow DOM, Douban overlay)       │
-│  Entry:   43 CSS files composed by                  │
-│          src/content/douban/styles/                 │
-│  Style:   Raw CSS via composeStyles()               │
+│  Entry:   44 CSS files composed by                  │
+│          apps/extension/src/scenario/douban/styles/ │
+│  Style:   Raw CSS via css-composer.ts               │
 │  Theme:   host(.umm-theme--dark) selectors          │
 │  Scope:   Douban page overlays (homepage, detail,   │
 │           search, celebrities, personage, photos,   │
@@ -57,9 +57,9 @@ UMM 的样式系统分为 **三层**，每一层对应不同的渲染上下文�
 ├────────────────────────────────────────────────────┤
 │  Layer 3: Content Script Global Injected Styles     │
 │  Context: document.head (主机页面, 无隔离)           │
-│  Entry:   src/entrypoints/content/styles/global.ts   │
-│  Colors:  Hardcoded hex/rgba from tokens.ts         │
-│  Theme:   data-status 属性 (无 CSS 变量)             │
+│  Entry:   apps/extension/src/entrypoints/content/styles/global.ts   │
+│  Colors:  tokens.ts 常量的 CSS 变量（THEME_VARS）    │
+│  Theme:   html[data-umm-theme="dark"] 变量翻转       │
 │  Scope:   Search badges, status chips, NeoDB        │
 │           buttons, dimmer effects, homepage badges  │
 │           (在宿主页面 DOM 中渲染的元素)               │
@@ -68,26 +68,29 @@ UMM 的样式系统分为 **三层**，每一层对应不同的渲染上下文�
 
 ### When to Use Each Layer
 
-| Scenario                                                | Layer   | Why                                       |
-| ------------------------------------------------------- | ------- | ----------------------------------------- |
-| Popup window / Options page                             | Layer 1 | Tailwind v4 hot-reload, shadcn components |
-| Douban page overlay (homepage, detail)                  | Layer 2 | Style isolation from Douban's CSS         |
-| Badge on a search result link (injected into host page) | Layer 3 | Must render inside host document DOM      |
-| NeoDB push button                                       | Layer 3 | Injected into host page interest section  |
-| Dimmer effect on PT/Mukaku sites                        | Layer 3 | Global effect on host page elements       |
-| A brand-new Douban page overlay                         | Layer 2 | Create a new CSS file in `styles/` dir    |
-| A new popup feature (stats, settings)                   | Layer 1 | Tailwind v4 + shadcn                      |
+| Scenario                                                | Layer   | Why                                        |
+| ------------------------------------------------------- | ------- | ------------------------------------------ |
+| Popup window / Options page                             | Layer 1 | Tailwind v4 + `@umm/web-ui` 原语           |
+| Douban page overlay (homepage, detail)                  | Layer 2 | Style isolation from Douban's CSS          |
+| Badge on a search result link (injected into host page) | Layer 3 | Must render inside host document DOM       |
+| NeoDB push button                                       | Layer 3 | Injected into host page interest section   |
+| Dimmer effect on PT/Mukaku sites                        | Layer 3 | Global effect on host page elements        |
+| A brand-new Douban page overlay                         | Layer 2 | 在 `scenario/douban/styles/` 新建 CSS 文件 |
+| A new popup feature (stats, settings)                   | Layer 1 | Tailwind v4 + `Ui*` 原语                   |
 
 ### File Organization Map
 
 ```
 src/
-├── shared/styles/
-│   ├── style.css              ← Layer 1: Tailwind v4 entry + shadcn + UMM tokens
-│   └── toast-css.ts           ← Shared: Toast CSS (consumed by Layer 2 & 3)
+├── libraries/styles/
+│   ├── style.css              ← Layer 1: Tailwind v4 入口 + UMM 令牌（@import web-ui theme.css）
+│   ├── webui-bridge.css       ← Layer 1: shadcn 语义别名 → --ui-*（过渡层，勿新增消费）
+│   ├── webui-shadow.css       ← Layer 2: Shadow DOM 侧的同一桥接
+│   ├── tokens.static.css      ← Tier-1 静态色阶（唯一允许写原始色值的文件）
+│   └── toast-css.ts           ← 共享：Toast CSS（Layer 2 & 3 共用）
 │
-├── content/douban/styles/      ← Layer 2: Shadow DOM styles (43 files)
-│   ├── theme.css               ← 基础 --umm-* CSS 变量 + 主题
+├── scenario/douban/styles/     ← Layer 2: Shadow DOM styles（44 文件，css-composer 组合）
+│   ├── design-tokens.css       ← 语义令牌（颜色/间距/圆角/阴影/时长/缓动 + dark 翻转）
 │   ├── breakpoints.css         ← 13 级响应式断点系统
 │   ├── page-layout.css         ← 页面骨架：header/content/footer
 │   ├── base.css                ← 滚动条、shimmer、评级、状态徽章、Dynamic Island
@@ -101,13 +104,15 @@ src/
 │   └── trailer.css             ← 预告片页面
 │
 ├── entrypoints/content/styles/ ← Layer 3: Global injected styles
-│   ├── tokens.ts               ← 硬编码颜色常量 (无法使用 CSS 变量)
-│   └── global.ts               ← JS 模板字符串注入到 document.head
+│   ├── tokens.ts               ← 颜色常量（品牌/状态阶梯，供 THEME_VARS 拼装）
+│   ├── badge-styles.ts         ← 状态徽章/capsule 样式（--umm-ink-* / --umm-fill-* 令牌）
+│   └── global.ts               ← THEME_VARS（--umm-* 变量）+ 模板字符串注入 document.head
 │
-├── shared/ui/                  ← shadcn/vue UI 组件
-│   └── badge/index.ts          ← badgeVariants cva 定义
+├── libraries/ui/               ← 5 个 app 复合件（rest 走 @umm/web-ui 原语）
+│   ├── section-container/  ├── section-header/  ├── setting-row/
+│   └── stat-card/          └── platform-search-form/
 │
-└── stores/theme.ts             ← 主题状态管理 (Pinia)
+└── store/theme.ts              ← 主题状态（Pinia）：classList + dataset.theme + theme-ready
 ```
 
 ---
@@ -119,13 +124,13 @@ src/
 ### Three-Tier Model
 
 ```
-Tier 1  static     src/shared/styles/tokens.static.css
+Tier 1  static     apps/extension/src/libraries/styles/tokens.static.css
                    唯一允许书写原始色值的 CSS 文件（品牌/状态/中性/分类色阶 + 动效曲线）。
                    「:root, :host」双选择器：文档上下文由 Tailwind 入口 @import 生效；
                    Shadow DOM 上下文由 css-composer 作为首个 chunk（'static-tokens'）生效。
                    明暗主题同值（主题无关），主题切换全部发生在 Tier 2。
 
-Tier 2  semantic   L1: src/libraries/styles/style.css   (:root / .dark) — 只做 var() 引用
+Tier 2  semantic   L1: apps/extension/src/libraries/styles/style.css   (:root / .dark) — 只做 var() 引用
                    L2: src/scenario/douban/styles/design-tokens.css (:host / :host-dark) — 只做 var() 引用
                    规则：零 hex、零 hsl() 字面量。ds:check 强制。
                    L1 例外（ADR-033 D9）：SPA 的 shadcn 语义别名可引用 `var(--ui-*)`
@@ -138,17 +143,18 @@ Tier 3  specific   组件令牌（--umm-island-*、--umm-chip-*、--umm-neodb-* 
 
 L3 (JS) tokens.ts  src/entrypoints/content/styles/tokens.ts
                    全局注入无法用 CSS 变量时的 TS 常量层。
-                   值从 static 派生；scripts/check-design-tokens.cjs 抽查对齐。
+                   值从 static 派生；apps/extension/scripts/check-design-tokens.cjs 抽查对齐。
 ```
 
 ### Consistency Gate
 
 ```bash
-npm run ds:check   # scripts/check-design-tokens.cjs
+npm run ds:check   # apps/extension/scripts/check-design-tokens.cjs
 ```
 
 校验内容：static 解析完整且无重复定义、两个 semantic 层零 hex/hsl 字面量、
-所有 var() 引用可解析、tokens.ts 抽查点与 static 一致、wish=amber 语义防回归。
+所有 var() 引用可解析、tokens.ts 抽查点与 static 一致、wish=violet 语义防回归
+（ADR-036 P2 起；旧 amber 值已退役）。
 
 ### Status Semantic Map (全局统一)
 
@@ -188,11 +194,12 @@ npm run ds:check   # scripts/check-design-tokens.cjs
 - accent（链接/焦点/hover 强调）=**iOS brand**（light `#0062cc` / dark `#4a9eff`，ADR-037）。
 - 状态文字档 done/none=**iOS st-done / danger**（light `#1b7a3d`/`#c7001c`、dark `#4cd07d`/`#ff6961`，ADR-037）；填充仍走 700 档实底（C1 锁定的 none=红 / wish=紫不变）。
 - primary 实底档=**iOS systemBlue solid pair**（light `#0066cc→#0057ad`、dark `#0a6fdb`，一律白墨；旧 indigo 白字仅 4.28:1，ADR-037）。Douban shadow 内的语义名：`--umm-color-brand-fill` / `--umm-color-brand-fill-strong` / `--umm-color-on-brand-fill`；legacy light-DOM 为 `--umm-fill-primary`。
-- `--usl-ink-on-fill` 为 theme-invariant 白墨（明暗同值，ds:check 豁免对称断言）。
+- `--umm-ink-on-fill` 为 theme-invariant 白墨（明暗同值；legacy light-DOM 与 toast 共用）。
 
 *_关键纪律（M3 on-_ 配对思想）**：
 
-1. 每个填充色与声明的 on-color 成对使用（`umm:bg-state-success umm:text-state-success-on`），禁止裸 `umm:text-white`
+1. 每个填充色与声明的 on-color 成对使用（`bg-state-success text-state-success-on`，**无 `umm:` 前缀**，
+   见 ADR-035）；禁止裸 `text-white` / 手写十六进制
 2. **amber 系永不承载白色文字**——一律 amber-950 / neutral-1000 深字
 3. 彩色**小号文本**：light 用 700–800 档、dark 用 300 档；填充/图标可用 500–600
 4. **主题自适应 accent 填充**（`--umm-brand-accent`/`--umm-accent`/各页面 `-accent`）上的文字一律用翻转令牌 **`--umm-on-accent`**（light=白 / dark=深墨），禁止写死白字（ADR-020 D1）
@@ -201,7 +208,9 @@ npm run ds:check   # scripts/check-design-tokens.cjs
 
 ### WCAG Contrast Table（ds:check 强制断言）
 
-`scripts/check-design-tokens.cjs` 内置 33 组角色对断言（≥4.5:1）。新增角色或调档后若断言失败，以「文本升档」修复，禁止放宽阈值。
+`apps/extension/scripts/check-design-tokens.cjs` 内置逐角色对断言（≥4.5:1；数量随
+ADR-036/037/040/095 扩面递增，实际值以 `npm run ds:check` 输出为准）。新增角色或调档后
+若断言失败，以「文本升档」修复，禁止放宽阈值。
 
 ### Token Naming Convention
 
@@ -224,132 +233,71 @@ Rules:
 
 ## 3. Typography System
 
-UMM has two separate typography scales — one for each layer.
+**单一刻度，禁止流式排版。** 三层界面（web 管理界面 / 扩展 SPA / 注入浮层）共用同一套**固定字号档位**：
+基准档 + 大屏三档（1920 / 2560 / 3200 各整体上移一步）。`clamp()` / `vw` 只允许用在**间距与尺寸**上，
+字号一律用角色令牌（ADR-033/034/037/046/054）。
 
-### 3.1 Layer 1: Tailwind Typography (@theme block)
+### 3.1 主刻度：iOS 角色（`--ui-font-size-*` / `text-ui-*`）
 
-Defined in `style.css` `@theme {}`. Uses `clamp()` for responsive sizing:
+唯一来源：`packages/web-ui/src/theme.css`。消费方：`apps/web`、`packages/web-ui` 原语、
+扩展 SPA（`style.css` 已 `@import '@umm/web-ui/theme.css'`）。
 
-```css
---umm-font-display-size: clamp(2rem, 1.5rem + 1.5vw, 4rem);
---umm-font-h1-size: clamp(1.25rem, 1rem + 0.75vw, 2.25rem);
---umm-font-h2-size: clamp(1rem, 0.875rem + 0.375vw, 1.5rem);
---umm-font-h3-size: clamp(0.875rem, 0.75rem + 0.375vw, 1.25rem);
---umm-font-body-size: clamp(0.875rem, 0.75rem + 0.375vw, 1.25rem);
---umm-font-caption-size: clamp(0.75rem, 0.625rem + 0.375vw, 1rem);
---umm-font-mono-size: clamp(0.75rem, 0.625rem + 0.375vw, 1rem);
-```
+| 角色类             | 令牌                      | 基准 | 1080p | 1440p | 4K  |
+| ------------------ | ------------------------- | ---- | ----- | ----- | --- |
+| `text-ui-display`  | `--ui-font-size-display`  | 24   | 28    | 32    | 36  |
+| `text-ui-title-lg` | `--ui-font-size-title-lg` | 20   | 24    | 28    | 32  |
+| `text-ui-title`    | `--ui-font-size-title`    | 16   | 18    | 20    | 24  |
+| `text-ui-subtitle` | `--ui-font-size-subtitle` | 14   | 16    | 18    | 20  |
+| `text-ui-body`     | `--ui-font-size-body`     | 14   | 16    | 18    | 20  |
+| `text-ui-body-sm`  | `--ui-font-size-body-sm`  | 13   | 14    | 16    | 18  |
+| `text-ui-small`    | `--ui-font-size-small`    | 12   | 13    | 14    | 16  |
+| `text-ui-caption`  | `--ui-font-size-caption`  | 11   | 12    | 13    | 14  |
+| `text-ui-mono`     | `--ui-font-size-mono`     | 12   | 13    | 14    | 16  |
 
-**Usage in templates:**
+**写法（模板）**：`<h2 class="m-0 text-ui-title-lg font-semibold">`；**不要**写 `text-[15px]`、
+`text-sm`/`text-xl` 这类原始刻度，也不要内联 `style="font-size:…"`。
 
-```html
-<!-- Use utility classes (preferred) -->
-<h1 class="font-h1">Title</h1>
-<p class="font-body">Body text</p>
-<span class="font-caption">Hint text</span>
+**守卫**：
 
-<!-- Or Tailwind classes with umm: prefix -->
-<p class="umm:text-xl umm:font-semibold">Large text</p>
-```
+- `npm run ds:check`：密度档完备性（3 档 × 11 角色）+ `apps/web` 的 `font-size` 必须 `var(--ui-font-size-*)`
+  - 原语/应用 SFC 禁 `text-[<n>px]` + 扩展 SPA（`libraries/styles`）禁 clamp/vw 与 `.umm-font-*`；
+- `apps/extension/tests/unit/web/typography-contract.spec.ts`：SPA 模板只允许 `text-ui-*` 角色类
+  （禁旧 clamp 类、原始 Tailwind 字号、任意 px、500 字重、内联 fontSize）。
 
-**Font utility classes defined in `style.css`:**
+### 3.2 注入浮层：`--umm-font-*`（固定 px，非流式）
 
-```css
-.font-display {
-  font-size: var(--umm-font-display-size);
-  font-weight: 700;
-  line-height: 1.1;
-}
-.font-h1 {
-  font-size: var(--umm-font-h1-size);
-  font-weight: 600;
-  line-height: 1.3;
-}
-.font-h2 {
-  font-size: var(--umm-font-h2-size);
-  font-weight: 600;
-  line-height: 1.4;
-}
-.font-h3 {
-  font-size: var(--umm-font-h3-size);
-  font-weight: 600;
-  line-height: 1.4;
-}
-.font-body {
-  font-size: var(--umm-font-body-size);
-  font-weight: 400;
-  line-height: 1.6;
-}
-.font-caption {
-  font-size: var(--umm-font-caption-size);
-  font-weight: 400;
-  line-height: 1.5;
-}
-.font-mono {
-  font-family: ui-monospace, ...;
-  font-size: var(--umm-font-mono-size);
-  line-height: 1.5;
-}
-```
+Shadow DOM 不加载 web-ui 的主题文件，因此豆瓣浮层另有一套**同刻度值的固定 token**
+（`apps/extension/src/scenario/douban/styles/breakpoints.css`）：`--umm-font-xs: 12px` / `sm: 13px` / `base: 14px` /
+`md: 16px` / `lg: 20px` / `xl: 24px` / `2xl: 24px`（另有 `--umm-font-caption-size: 12px`）。
 
-### 3.2 Layer 2: Shadow DOM Typography (breakpoints.css)
+- 这些值**不再用 clamp**（ADR-034 D3 起流体字号清零），只保留适配宿主站点的固定档；
+- 同文件另有 13 档宽度断点（320 → 5120），但它们只驱动**布局类** token（间距 / 卡片尺寸 / 圆角），
+  不驱动字号；
+- 守卫：`ds:check` 的「overlay geometry/typography iOS ratchet」（当前 596 条声明 / 44 文件，
+  字号白名单 11/12/13/14/16/20/24/28/48 或 `var()`，fluid 即红）。
 
-Defined in `src/content/douban/styles/breakpoints.css`.
+### 3.3 字体族
 
-Uses a **13-level responsive system** with both `clamp()` defaults and `@media` overrides:
+| 层           | 字体来源                                                                                                                             |
+| ------------ | ------------------------------------------------------------------------------------------------------------------------------------ |
+| web / web-ui | `--font-display` / `--font-body` / `--font-mono`（`theme.css`，SF Pro → Segoe → 中文黑体）                                           |
+| 扩展 SPA     | `--umm-static-font-body`（与 `--font-body` 同值；**Tier-1 静态令牌**，因为 Tailwind 的条件发射会让 `--font-*` 在未使用工具类时消失） |
+| 注入浮层     | `--umm-static-font-body` 同值；`ThemeVars` 站点仿色的站点（B 站/YouTube）保留宿主字体意图                                            |
+| 代码/数字    | `--font-mono` / `--umm-static-font-body` + `tabular-nums`（对齐数字列）                                                              |
 
-```css
-/* Base (clamp fallback for in-between screens) */
-:host {
-  --umm-font-xs: clamp(0.65rem, 0.58rem + 0.35vw, 1rem);
-  --umm-font-sm: clamp(0.75rem, 0.65rem + 0.5vw, 1.25rem);
-  --umm-font-base: clamp(0.85rem, 0.72rem + 0.65vw, 1.5rem);
-  --umm-font-md: clamp(0.95rem, 0.78rem + 0.85vw, 1.875rem);
-  --umm-font-lg: clamp(1.125rem, 0.875rem + 1.25vw, 2.75rem);
-  --umm-font-xl: clamp(1.375rem, 1rem + 1.875vw, 3.75rem);
-  --umm-font-2xl: clamp(1.75rem, 1.1rem + 3.25vw, 5.5rem);
-}
-```
+### 3.4 `clamp()` 用在哪、不用在哪
 
-**13 Breakpoints:**
+| 场景                                   | 允许                               | 说明                                                             |
+| -------------------------------------- | ---------------------------------- | ---------------------------------------------------------------- |
+| 间距 / 内边距 / 卡片宽高 / 网格 gutter | ✅ `clamp(14px, 2vw, 28px)`        | 布局连续变化无副作用                                             |
+| 浮层最大宽度、弹窗宽度档               | ✅ `clamp(...)` 或 `@media` 固定档 | 见 `movies.css` 的大屏档                                         |
+| **字号**                               | ❌ 一律禁止                        | 用 `text-ui-*` / `--ui-font-size-*`（浮层用固定 `--umm-font-*`） |
+| 行高                                   | ❌ 不用 clamp                      | 只取 1.1 / 1.25 / 1.35 / 1.4 / 1.75                              |
 
-| Breakpoint  | Width  | Usage                         |
-| ----------- | ------ | ----------------------------- |
-| Mobile S    | 320px  | Old phones                    |
-| Mobile M    | 375px  | iPhone SE/12 Mini             |
-| Mobile L    | 480px  | Large phones                  |
-| Tablet S    | 640px  | iPad Mini portrait            |
-| Tablet L    | 768px  | iPad portrait                 |
-| Laptop S    | 1024px | iPad landscape / small laptop |
-| Laptop L    | 1280px | Standard laptop               |
-| Desktop HD  | 1536px | Large desktop                 |
-| Desktop FHD | 1920px | Full HD                       |
-| Desktop QHD | 2560px | 2K                            |
-| Desktop 3K  | 3200px | 3K display                    |
-| 4K          | 3840px | 4K UHD                        |
-| 5K          | 5120px | 5K display                    |
-
-Each breakpoint overrides: `--umm-font-{xs,sm,base,md,lg,xl,2xl}` and `--umm-space-{xs,sm,md,lg,xl,2xl}` and `--umm-card-{width,height,radius}`.
-
-### 3.3 Font Families
-
-| Context                     | Font Stack                                                          |
-| --------------------------- | ------------------------------------------------------------------- |
-| Layer 1 (Tailwind / shadcn) | Tailwind default (system stack)                                     |
-| Layer 2 (Shadow DOM)        | `-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif` |
-| Layer 3 (Global injected)   | Inherits from host page; explicitly set in `.umm-toast` etc.        |
-
-### 3.4 When to Use clamp() vs Fixed Values
-
-| Situation                    | Approach                        | Why                                 |
-| ---------------------------- | ------------------------------- | ----------------------------------- |
-| Shadow DOM base values       | `clamp()`                       | Graceful scaling on any viewport    |
-| Shadow DOM exact breakpoints | `@media (min-width: Npx)`       | Predictable layout at popular sizes |
-| Popup (fixed-width window)   | `clamp()` or fixed rem          | Viewport range is narrower          |
-| Card dimensions              | `--umm-card-width: clamp(...)`  | Adapts to screen width              |
-| Page margins                 | `clamp(16px, 12px + 1vw, 64px)` | Even at extreme sizes               |
-
-**Rule of thumb**: Use `clamp()` for anything that varies with viewport. Use fixed `rem` only when the value should NOT scale (e.g., icon sizes, border widths).
+**为什么字号禁用 clamp**：同一层级在不同窗口宽度下字号不同，层级关系会随视口漂移（h2 在 1440px
+比在 1280px 更大），而大屏档位是**整档跳变**——两者混用会出现「1080p 的正文比 1440p 的标题还大」
+这类不可控组合。2026-12-01 已删除 SPA 最后一批流式字号令牌（21 个）与零引用的 `.umm-font-*`
+工具类，并在 `ds:check` 里立零基线棘轮（ADR-054）。
 
 ---
 
@@ -482,36 +430,28 @@ Each breakpoint overrides: `--umm-font-{xs,sm,base,md,lg,xl,2xl}` and `--umm-spa
 
 ### 5.1 How to Create a New Shadow DOM Component
 
-1. Create a new CSS file in `src/content/douban/styles/`
-2. Import it in the page's Vue SFC or `main.ts`
-3. Use `composeStyles()` from `src/content/douban/css-composer.ts`
+1. 在 `apps/extension/src/scenario/douban/styles/` 新建 `<name>.css`；
+2. 把文件名加进 `css-assets.ts` 的 `CSS_CHUNK_NAMES`（45 个 chunk 的单一清单）；
+3. 页面通过 `config.ts` 的 preset 选择 chunk；不要从 SFC 静态 `import ?raw`。
 
-**Example (from `detail/App.vue` import pattern):**
+**运行时路径（ADR-086/092）**：`copy-douban-css.mjs` 在 build 前把 45 个 CSS 同步到
+WXT `publicDir`（`apps/extension/icons/douban-css/`），打包为 `web_accessible_resources`；composer 在
+`document_idle` 按页拉取并注入 shadow root。共享 chunk（static-tokens/design-tokens/
+theme/breakpoints/page-layout/base）缺失时 **fail-closed**（抛错 → 壳拆除重试），页面级
+chunk 缺失才降级上报。
 
-```typescript
-import { composeStyles } from '@/content/douban/css-composer';
-import theme from '@/content/douban/styles/theme.css?raw';
-import breakpoints from '@/content/douban/styles/breakpoints.css?raw';
-import detail from '@/content/douban/styles/detail.css?raw';
-import base from '@/content/douban/styles/base.css?raw';
+页面预设登记在 `css-composer.ts` 的 `PAGE_CSS_PRESETS`（`shared` 在前、`page` 在后），
+由 `getPageStyleChunks(pageType)` 输出有序 chunk 名；新增页面 = 新增 preset，不在 SFC 拼 CSS。
 
-const styles = composeStyles(
-  { name: 'breakpoints', css: breakpoints },
-  { name: 'theme', css: theme },
-  { name: 'common', css: common },
-  { name: 'detail', css: detail },
-);
-```
+**CSS 顺序**：后加载的 chunk 可覆盖前者；preset 已按下列顺序编排，新增 chunk 时保持：
 
-**CSS file order matters**: later files can override variables and styles from earlier files. Standard order:
-
-1. static-tokens.css — Tier-1 palette (:root,:host), composed via css-map 'static-tokens' (ADR-018)
-2. `design-tokens.css` — Tier-2 semantic aliases (light + dark)
-3. `theme.css` — legacy alias bridge (--umm-bg etc.)
+1. `tokens.static.css` — Tier-1 palette（构建时改名，运行时 chunk 名 `static-tokens`）
+2. `design-tokens.css` — Tier-2 semantic aliases（light + dark）
+3. `theme.css` — legacy alias bridge（`--umm-bg` 等）
 4. `breakpoints.css` — responsive variable defaults
-5. `base.css` — scrollbar, shimmer, rating, status badge, island
-6. `page-layout.css` — header/content/footer (if page uses the layout template)
-7. <pagetype>.css + shared component chunks (userbar/paginator/titlebar/statbar/empty-state/media-chips)
+5. `base.css` — scrollbar、shimmer、rating、status badge、island
+6. `page-layout.css` — header/content/footer
+7. `<pagetype>.css` + 共享组件 chunk
 
 ### 5.2 CSS Variable Usage in :host
 
@@ -570,13 +510,10 @@ export function composeStyles(...chunks: CssChunk[]): string {
 }
 ```
 
-Each CSS file is imported as `?raw` string:
-
-```typescript
-import theme from '@/content/douban/styles/theme.css?raw';
-```
-
-The composed string is injected into the shadow root via `adoptedStyleSheets` or as a `<style>` element in the shadow DOM template.
+CSS 文件**不再**以 `?raw` 静态内联（ADR-086）：构建时由 `copy-douban-css.mjs` 同步到
+`icons/douban-css/`，浏览器侧通过 `css-assets.ts` 的固定 URL 拉取，`composeStylesForPageLazy`
+按 preset 组合后注入 shadow root 的 `<style>`。这样 build / dev:build / zip / release / CI 都走同一产物，
+不会出现「开发有样式、ZIP 漏 CSS」。
 
 ### 5.5 Image Rendering (UmmImage + Shimmer)
 
@@ -634,20 +571,19 @@ All image hover effects use a standard scale transition:
 
 ### 6.2 Color Tokens Reference (tokens.ts)
 
-See [Section 2.5](#25-hardcoded-color-tokens-layer-3) for the full list.
+See [Token Naming Convention](#token-naming-convention) for the single-source list.
 
 ADR-037 起，L3 注入层的角色值已并入 ADR-033 iOS 语言（primary=systemBlue solid pair、
 表面=iOS Grouped、状态文字档=st-*/danger）；**令牌名与消费面冻结，只改值**，
-对比度由 `npm run ds:check` 的 80 对断言守住。
+对比度由 `npm run ds:check` 的逐角色对断言守住。
 
-These colors reflect the Shadow DOM theme values but are **hardcoded as JS constants** because:
-
-1. Styles are injected as JS template strings (not CSS files → can't use `var()`)
-2. The injection target is the host page, not the Shadow DOM (no `--umm-*` variables available)
+ADR-037 起，L3 legacy 注入层通过 `THEME_VARS` / `THEME_VARS_DARK` 常量在 light DOM 提供
+`--umm-*`；Shadow DOM overlay 则通过 `uslVarsForHost()` 把同一常量源重宿主到 `:host`，
+再让 overlay CSS 只消费 `var(--umm-*)`。两处**不复制色值**。
 
 ### 6.3 Injected Style Categories
 
-From `src/entrypoints/content/styles/global.ts`:
+From `apps/extension/src/entrypoints/content/styles/global.ts`:
 
 | Category        | CSS Block                                 | Selectors                                |
 | --------------- | ----------------------------------------- | ---------------------------------------- |
@@ -696,7 +632,7 @@ theme.css (:host)  →  tokens.ts (hardcoded export)  →  global.ts (template l
                   Add script to sync from theme.css
 ```
 
-ADR-018 已解决：`tokens.ts` 值从 `tokens.static.css` 派生，`npm run ds:check`（scripts/check-design-tokens.cjs）强制校验三层一致。
+ADR-018 已解决：`tokens.ts` 值从 `tokens.static.css` 派生，`npm run ds:check`（apps/extension/scripts/check-design-tokens.cjs）强制校验三层一致。
 
 ---
 
@@ -704,7 +640,7 @@ ADR-018 已解决：`tokens.ts` 值从 `tokens.static.css` 派生，`npm run ds:
 
 ### 7.1 Tailwind v4 single entry (no prefix) — ADR-035
 
-SPA（popup/options）只有一个 Tailwind 入口 `src/libraries/styles/style.css`（`@import 'tailwindcss'`，
+SPA（popup/options）只有一个 Tailwind 入口 `apps/extension/src/libraries/styles/style.css`（`@import 'tailwindcss'`，
 **无 `umm:` 前缀**，另引入 `@umm/web-ui` theme 与 `@source` 白名单）：
 
 ```css
@@ -714,12 +650,12 @@ SPA（popup/options）只有一个 Tailwind 入口 `src/libraries/styles/style.c
 
 组件一律消费 `@umm/web-ui` 的 `Ui*` 原语与 iOS 角色工具类（`text-ui-*` / `bg-surface` /
 `text-ink` 等）。历史 `umm:` 前缀已移除，模板里再写 `umm:` 类不会生成规则（
-`tests/unit/web/template-consistency.spec.ts` 守卫）。
+`apps/extension/tests/unit/web/template-consistency.spec.ts` 守卫）。
 
 ### 7.2 cn() Utility
 
 ```typescript
-// src/utils/cn.ts
+// apps/extension/src/libraries/utils/cn.ts
 import { type ClassValue, clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 
@@ -733,27 +669,22 @@ Always use `cn()` for conditional class merging in Vue components. Never constru
 ### 7.3 Component primitives (ADR-033/035)
 
 控件原语集中在 `@umm/web-ui`（`UiButton / UiInput / UiSelect / UiSwitch / UiCard / UiAlert /
-UiConfirmDialog / UiToaster …`，共 26+ 原语）；扩展侧 `apps/extension/src/libraries/ui/` 只剩
-少量 app 复合件（SectionContainer / SectionHeader / SettingRow / StatCard / PlatformSearchForm /
-Badge 语义件）。原语自带 variant 几何/状态，业务组件不得另写裸控件与手写色值。
+UiConfirmDialog / UiToaster …`，**32 个 `Ui*` 导出**，清单以 `packages/web-ui/src/index.ts` 为唯一事实源）；
+扩展侧 `apps/extension/src/libraries/ui/` 只剩 5 个 app 复合件（`section-container` / `section-header` /
+`setting-row` / `stat-card` / `platform-search-form`）＋ 2 个工具文件。原语自带 variant 几何/状态，
+业务组件不得另写裸控件与手写色值。
 
-**Example — Badge tones**（`packages/web-ui/src/badge/Badge.vue`）：
+**Example — Badge 的两种表达**（`packages/web-ui/src/badge/Badge.vue`）：
 
-```typescript
-export const badgeVariants = cva(
-  'umm:inline-flex umm:gap-1 umm:items-center umm:rounded-full ...',
-  {
-    variants: {
-      variant: {
-        default: 'umm:border-transparent umm:bg-primary ...',
-        secondary: 'umm:border-transparent umm:bg-secondary ...',
-        destructive: 'umm:border-transparent umm:bg-destructive ...',
-        outline: 'umm:text-foreground',
-      },
-    },
-  },
-);
+```vue
+<!-- 记录状态码：彩色圆点（0 none / 1 wish / 2 done / 3 doing） -->
+<UiBadge :status="entry.record.status" />
+<!-- 语义色调：柔和底 + 同族墨色（neutral / brand / success / warning / danger） -->
+<UiBadge tone="success" :dot="false">已同步</UiBadge>
 ```
+
+> 2026-12-01 校正：本节此前给的 `badgeVariants = cva(...)` 示例是 shadcn 时代的写法，`cva`
+> （class-variance-authority）已随 ADR-035 的迁移从仓库移除；原语现在用 props + 语义令牌类表达变体。
 
 ### 7.4 Theme Transition Gating
 
@@ -885,7 +816,7 @@ Three modes: `'light' | 'dark' | 'auto'`
 ### 9.2 Layer 1: Pinia Store (useThemeStore)
 
 ```typescript
-// src/stores/theme.ts
+// apps/extension/src/store/theme.ts
 const STORAGE_KEY = 'umm:appearance';
 
 export const useThemeStore = defineStore('theme', () => {
@@ -927,13 +858,17 @@ CSS variables change automatically once the `:host(.umm-theme--dark)` selector m
 Global injected styles (Layer 3) use `data-status` attributes instead of class-based theme switching for most components:
 
 ```css
-.umm-search-badge[data-status='done'] {
+.umm-status-chip[data-status='done'] {
   /* dark green */
 }
 .umm-status-chip[data-status='none'] {
   /* dark red */
 }
 ```
+
+> 旧文档这里写的是 `umm-search-badge` —— 该选择器**从未存在**（连类名都不在代码里）：搜索/详情/首页的结果徽章
+> 早已统一到 `.umm-status-chip`（`apps/extension/src/entrypoints/content/styles/badge-styles.ts`，
+> 颜色走 `umm-ink-*` / `umm-fill-*` 语义令牌）。活文档里的 `.umm-*` 类名由 `npm run doc:check` 校验存在性。
 
 For dark-adaptive elements, `tokens.ts` values could be conditionally applied at injection time — but currently they're static.
 
@@ -950,42 +885,48 @@ Toasts in UMM come from two sources:
 
 `toast-css.ts` is the **canonical source** for toast styles. Both consumers import from it.
 
-Toast variant colors (semantic backgrounds stay theme-independent; **ink references the legacy theme token** `--usl-ink-on-fill`, falling back to white on pages without UMM injection — same token the neodb buttons/badges use):
+Toast variant colors（ADR-037 起底色为 iOS 反馈色实底档；语义底色与主题无关，
+**ink 走 `--umm-ink-on-fill`**，无 UMM 注入的页面回退白色——与 neodb 按钮/徽章同源）：
 
 ```css
 .umm-toast--success {
-  background: linear-gradient(180deg, rgba(17, 111, 70, 0.96), rgba(11, 83, 53, 0.98));
-  color: var(--usl-ink-on-fill, #ffffff);
+  background: linear-gradient(180deg, #1b7a3d, #0f5c2c);
+  color: var(--umm-ink-on-fill, #ffffff);
 }
 .umm-toast--error {
-  background: linear-gradient(180deg, rgba(164, 43, 60, 0.96), rgba(126, 28, 48, 0.98));
-  color: var(--usl-ink-on-fill, #ffffff);
+  background: linear-gradient(180deg, #c7001c, #8a0014);
+  color: var(--umm-ink-on-fill, #ffffff);
 }
 .umm-toast--info {
-  background: linear-gradient(180deg, #3a55ec 0%, #2f43cf 100%);
-  color: var(--usl-ink-on-fill, #ffffff);
+  background: linear-gradient(180deg, #0066cc 0%, #0057ad 100%);
+  color: var(--umm-ink-on-fill, #ffffff);
 }
 .umm-toast--loading {
-  background: linear-gradient(180deg, #2563eb 0%, #1d4ed8 100%);
-  color: var(--usl-ink-on-fill, #ffffff);
+  background: linear-gradient(180deg, #0a6fdb 0%, #0060c7 100%);
+  color: var(--umm-ink-on-fill, #ffffff);
 }
 ```
 
-Font-family: `inherit` — the toast lives in the page's light DOM and follows the page/theme font like every other legacy injection. WCAG AA contrast verified: All four variants pass ≥ 4.5:1 ratio with the ink token.
+Font-family: `inherit` —— toast 位于宿主 light DOM，跟随页面/主题字体；
+四个变体与白墨对比均 ≥ 4.5:1（`toast-css.ts` 头注记录实测值）。
 
 ---
 
 ## 10. Component Reference & Duplication Audit
 
+> **这是历史快照（2026-10 首轮越界审计），不是当前清单。** 那时状态徽章/按钮/卡片/浮层各有多套
+> 独立实现；此后 5 个系统的颜色与几何已并入 iOS 语义层（ADR-033/034/036/037/040），`web-ui` 也补齐了
+> `UiButton` / `UiBadge` / `UiCard*` / `UiDialog` 等原语。本节保留是为了说明**为什么**会有这些约束，
+> 具体数量与文件位置以代码与 `packages/web-ui/README.md` 为准；活文档里的指针由 `npm run doc:check` 校验。
+
 ### 10.1 Status Badge Implementations (5 systems)
 
-| Badge                 | Layer   | File        | Context                         | Notes                            |
-| --------------------- | ------- | ----------- | ------------------------------- | -------------------------------- |
-| `.umm-status`         | Layer 2 | `base.css`  | Shadow DOM general status       | Canonical Shadow DOM badge       |
-| `.umm-status--inline` | Layer 2 | `base.css`  | Inline variant                  | Smaller, inline with text        |
-| `.umm-status-chip`    | Layer 3 | `global.ts` | Injected into host detail page  | Different gradient, more padding |
-| `.umm-search-badge`   | Layer 3 | `global.ts` | Injected search result badge    | Uses `data-status` attribute     |
-| `.umm-homepage-badge` | Layer 3 | `global.ts` | Injected homepage overlay badge | Small circle/pill on card corner |
+| Badge                 | Layer   | File              | Context                                | Notes                                                                               |
+| --------------------- | ------- | ----------------- | -------------------------------------- | ----------------------------------------------------------------------------------- |
+| `.umm-status`         | Layer 2 | `base.css`        | Shadow DOM general status              | Canonical Shadow DOM badge                                                          |
+| `.umm-status--inline` | Layer 2 | `base.css`        | Inline variant                         | Smaller, inline with text                                                           |
+| `.umm-status-chip`    | Layer 3 | `badge-styles.ts` | Detail / search / homepage status pill | 统一实现（ADR-036 起三处共用；按 `data-status` 取 `umm-ink-*` / `umm-fill-*` 令牌） |
+| `.umm-homepage-badge` | Layer 3 | `global.ts`       | Injected homepage overlay badge        | Small circle/pill on card corner                                                    |
 
 **Color duplication**: Layer 2 uses green/red/orange gradients with `rgba()`; Layer 3 uses similar but independently maintained values from `tokens.ts`. They do NOT share a source of truth.
 
@@ -1006,14 +947,14 @@ Font-family: `inherit` — the toast lives in the page's light DOM and follows t
 
 ### 10.3 Card Implementations (4+ systems)
 
-| Card                    | Layer   | File           | Layout                                      |
-| ----------------------- | ------- | -------------- | ------------------------------------------- |
-| `.umm-card`             | Layer 2 | `homepage.css` | Flex column, fixed width/height, scroll row |
-| `.umm-search-card`      | Layer 2 | `search.css`   | Horizontal flex, left accent border         |
-| `.umm-billboard-card`   | Layer 2 | `homepage.css` | Horizontal flex, left rank color stripe     |
-| `.umm-recommendation-*` | Layer 2 | `detail.css`   | Grid of recs, cover + title + rating        |
-| `.umm-trailer-card`     | Layer 2 | `trailer.css`  | Vertical card with 16:9 thumbnail           |
-| `.umm-photo-card`       | Layer 2 | `photos.css`   | Vertical card, download overlay             |
+| Card                  | Layer   | File           | Layout                                      |
+| --------------------- | ------- | -------------- | ------------------------------------------- |
+| `.umm-card`           | Layer 2 | `homepage.css` | Flex column, fixed width/height, scroll row |
+| `.umm-search-card`    | Layer 2 | `search.css`   | Horizontal flex, left accent border         |
+| `.umm-billboard-card` | Layer 2 | `homepage.css` | Horizontal flex, left rank color stripe     |
+| `.umm-rec-*`          | Layer 2 | `detail.css`   | Grid of recs, cover + title + rating        |
+| `.umm-trailer-card`   | Layer 2 | `trailer.css`  | Vertical card with 16:9 thumbnail           |
+| `.umm-photo-card`     | Layer 2 | `photos.css`   | Vertical card, download overlay             |
 
 ### 10.4 Toast Implementations (2 systems)
 
@@ -1111,9 +1052,8 @@ Before submitting any UI change, verify ALL of the following:
 
 #### Popup (Layer 1)
 
-- [ ] ✅ Is the `umm:` prefix used for all Tailwind classes?
-- [ ] ✅ Is `cn()` used for conditional class merging?
-- [ ] ✅ Are shadcn components customized via `cva` variants, not overwritten globally?
+- [ ] ✅ Do page/business components use only the `text-ui-*` role classes (no `umm:` prefix, no arbitrary px)?
+- [ ] ✅ Are conditional classes merged with the existing helper, and shared controls reused from `@umm/web-ui` `Ui*` primitives instead of re-styled globally?
 
 ---
 
@@ -1175,15 +1115,17 @@ page-layout.css   ← Page structural layout (header/content/footer)
 ### Directory Layout
 
 ```
-src/
-├── shared/ui/                ← Layer 1 UI components (shadcn/vue)
-├── shared/styles/            ← Layer 1 CSS entry + shared CSS
-├── shared/ui/                ← Layer 1 shadcn components
-├── content/douban/styles/    ← Layer 2 CSS (43 files, composed by PAGE_CSS_PRESETS)
-├── content/douban/pages/     ← Layer 2 Vue pages (homepage, detail, search, ...)
-├── entrypoints/content/styles/ ← Layer 3 injected styles
+apps/extension/src/
+├── libraries/ui/             ← Layer 1 shadcn 适配 + 扩展自有复合件（5 个目录）
+├── libraries/styles/         ← Layer 1/2/3 共享 CSS（web-ui bridge、toast、video overlay…）
+├── scenario/douban/styles/   ← Layer 2 CSS（45 个运行时 chunk；构建前同步到 apps/extension/icons/douban-css）
+├── scenario/douban/pages/    ← Layer 2 Vue pages（homepage/detail/search/…）
+├── scenario/sehuatang/       ← Layer 2 轻量编排 + TS 模板样式（非 ?raw）
+├── entrypoints/content/styles/ ← Layer 3 injected styles（light DOM 语义变量）
 ├── entrypoints/popup/        ← Layer 1 popup Vue app
-└── stores/                   ← Layer 1 Pinia stores
+└── store/                    ← Layer 1 Pinia stores
+packages/web-ui/src/          ← 32 个 Ui* 原语 + composables + theme.css
+apps/web/src/                ← 管理界面（movies/records/ui-gallery/…）
 ```
 
 ---

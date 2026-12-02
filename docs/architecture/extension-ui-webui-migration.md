@@ -83,7 +83,8 @@ web 管理面共享**组件、令牌、交互规范与质量守卫**。范围按
 **长期（推荐：B2 + C；「统一 Tailwind/去前缀」为前缀退役后的可选项）**：
 
 ```
-apps/extension/src/libraries/styles/tailwind.css   ← 统一入口（照抄 apps/web/src/tailwind.css）
+apps/extension/src/libraries/styles/tailwind.css   ← （历史提案，未落地：实际入口仍是 libraries/styles/style.css）
+                                                  统一入口形态（照抄 apps/web/src/tailwind.css）：
   @import 'tailwindcss/theme.css'
   @import 'tailwindcss/utilities.css'
   @import '@umm/web-ui/theme.css'
@@ -147,7 +148,7 @@ apps/extension/src/libraries/styles/tailwind.css   ← 统一入口（照抄 app
 
 ## 6. 本轮已落地的代码（P0）
 
-- `apps/extension/src/libraries/styles/webui.css`：web-ui 在 SPA 的第二 CSS 入口骨架
+- `apps/extension/src/libraries/styles/webui-bridge.css（Shadow DOM 侧为 webui-shadow.css）`：web-ui 在 SPA 的第二 CSS 入口骨架
   （theme+utilities、web-ui theme、`@source`、不引 preflight）；**暂不 import**，等首个组件切片。
 - `theme.ts`：同步写 `html[data-theme]`（web-ui 令牌识别），保留 `.dark`。
 - `style.css`：`--color-muted` → `--color-fill-muted`（11 文件、25 处工具类同步），为 web-ui

@@ -95,6 +95,7 @@ Desktop.ini
 
 # ----- AI Assistant directories -----
 .agents/
+.zcode/
 # WorkBuddy agent 记忆/运行区（会话外无价值，不入库；.um.agents 由其自带 .gitignore 自管）
 .workbuddy/
 .claude/
@@ -245,8 +246,13 @@ dist-dev/
 
 tmp-fixture/
 tmp-probe/
+# Generated overlay CSS synced into WXT publicDir before every build (ADR-086).
+apps/extension/icons/douban-css/
+apps/extension/icons/sehuatang-css/
 
 # ----- Local server runtime DB (npm run server / seed:demo) -----
 apps/server/*.sqlite
 apps/server/*.sqlite-shm
 apps/server/*.sqlite-wal
+# Migration safety copies contain local records and must never be committed.
+apps/server/*.bak
