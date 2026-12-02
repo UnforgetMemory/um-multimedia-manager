@@ -501,8 +501,20 @@ test.describe('模板静态一致性', () => {
       if (match) qualityRows.set(match[1] ?? '', Number(match[2]));
     }
 
-    expect(readmeRows.size, 'README 探针表行数').toBe(22);
-    expect(qualityRows.size, 'QUALITY 探针表行数').toBe(22);
+    /*
+     * 行数不再写死 22：探针是会被拆分/合并的（ADR-067 把 ui-states 拆成 4 条）。
+     * 判据改成「文档表 = 磁盘上的探针文件集合」——新增探针忘记登记、或删了探针留死行，都会红。
+     */
+    const probeFiles = readdirSync(path.join(REPO_ROOT, 'apps/web/tests/probes'))
+      .filter((name) => /^ui-[a-z-]+\.mjs$/.test(name))
+      .sort();
+    expect(readmeRows.size, 'README 探针表行数').toBe(probeFiles.length);
+    expect(qualityRows.size, 'QUALITY 探针表行数').toBe(probeFiles.length);
+    expect([...readmeRows.keys()].sort(), 'README 表行与探针文件不一致').toEqual(probeFiles);
+    expect(
+      [...qualityRows.keys()].map((key) => `${key}.mjs`).sort(),
+      'QUALITY 表行与探针文件不一致',
+    ).toEqual(probeFiles);
     for (const [file, count] of readmeRows) {
       const qualityKey = file.replace(/\.mjs$/, '');
       expect(qualityRows.get(qualityKey), `QUALITY 缺 ${qualityKey} 行或计数不同`).toBe(count);

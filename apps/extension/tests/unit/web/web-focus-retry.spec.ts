@@ -1,4 +1,7 @@
 import { expect, test } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createFocusRetry } from '@umm/web-ui/composables/focus-retry';
 
 /**
@@ -142,5 +145,112 @@ test.describe('createFocusRetry', () => {
     expect(clock.pendingTimers(), '只有一个在途定时器').toBe(1);
     clock.advance(16 * 2);
     expect(focused).toEqual(['panel']);
+  });
+
+  test('shouldFocus=false：本轮不动作但继续等待（焦点可能随后才丢）', () => {
+    const clock = fakeClock();
+    let needFocus = false;
+    const focused: string[] = [];
+    const el = { focus: () => focused.push('panel') } as unknown as HTMLElement;
+    const retry = createFocusRetry({
+      panel: () => el,
+      stillActive: () => true,
+      shouldFocus: () => needFocus,
+      focus: (target) => (target as unknown as { focus: () => void }).focus(),
+      intervalMs: 16,
+      maxAttempts: 5,
+      schedule: clock.setTimeout,
+      cancelSchedule: clock.clearTimeout,
+    });
+
+    retry.start();
+    expect(focused, '焦点正常时不抢').toEqual([]);
+    clock.advance(16 * 3);
+    expect(focused, '三帧后焦点仍正常 ⇒ 依旧不动作').toEqual([]);
+    expect(retry.pending, '窗口未用尽 ⇒ 仍在等（不是提前放弃）').toBe(true);
+
+    // 焦点在窗口内丢失（渲染移除焦点节点）⇒ 立刻捞回
+    needFocus = true;
+    clock.advance(16);
+    expect(focused, '丢失后下一帧落焦点').toEqual(['panel']);
+    expect(clock.pendingTimers(), '动作后不再排定时器').toBe(0);
+  });
+
+  test('shouldFocus 始终 false：窗口用尽后自然结束（不无限轮询）', () => {
+    const clock = fakeClock();
+    const focused: string[] = [];
+    const el = { focus: () => focused.push('panel') } as unknown as HTMLElement;
+    const retry = createFocusRetry({
+      panel: () => el,
+      stillActive: () => true,
+      shouldFocus: () => false,
+      focus: (target) => (target as unknown as { focus: () => void }).focus(),
+      intervalMs: 16,
+      maxAttempts: 3,
+      schedule: clock.setTimeout,
+      cancelSchedule: clock.clearTimeout,
+    });
+
+    retry.start();
+    clock.advance(16 * 10);
+    expect(focused, '焦点始终正常 ⇒ 一次都不抢').toEqual([]);
+    expect(clock.pendingTimers(), '定时器全部释放').toBe(0);
+    expect(retry.attempts()).toBeLessThanOrEqual(3);
+  });
+});
+
+/**
+ * 兜底阈值 ↔ 应用过渡窗口的耦合（ADR-047 风险 1 的可执行化）。
+ *
+ * 背景：焦点兜底的起点必须**大于**应用自己复原焦点的耗时（`out-in` 过渡：离场 + 入场），
+ * 否则兜底会抢在前面，应用看到「焦点已被处理」而主动让位，最终把用户按在面板上
+ * （实测 3 帧红 / 15 帧红 / 25 帧绿）。此前这层关系只写在注释里——这里把两个文件放一起核对。
+ */
+test.describe('焦点兜底阈值与应用过渡窗口的耦合', () => {
+  const REPO_ROOT = fileURLToPath(new URL('../../../../..', import.meta.url));
+  const overlaySrc = readFileSync(
+    path.join(REPO_ROOT, 'packages/web-ui/src/composables/use-overlay.ts'),
+    'utf8',
+  );
+  const themeCss = readFileSync(path.join(REPO_ROOT, 'packages/web-ui/src/theme.css'), 'utf8');
+
+  const pickNumber = (source: string, name: string): number => {
+    const match = source.match(new RegExp(`${name}\\s*=\\s*(\\d+)`));
+    expect(match, `${name} 必须是一个数字常量`).not.toBeNull();
+    return Number(match?.[1]);
+  };
+  const pickDuration = (name: string): number => {
+    const match = themeCss.match(new RegExp(`--ui-dur-${name}:\\s*(\\d+)ms`));
+    expect(match, `theme.css 必须定义 --ui-dur-${name}（ms）`).not.toBeNull();
+    return Number(match?.[1]);
+  };
+
+  test('兜底起点 > 2×离场/入场动效，且总窗口足够复查', () => {
+    const frames = pickNumber(overlaySrc, 'FOCUS_FLOOR_FRAMES');
+    const windowMs = pickNumber(overlaySrc, 'FOCUS_FLOOR_MS');
+    const frameMs = 16; // fallbackFocusRetry 的 intervalMs（下方同文件断言）
+    const fast = pickDuration('fast');
+
+    const floorStartMs = frames * frameMs;
+    const outInMs = fast * 2; // Transition mode="out-in"：离场 + 入场各一条 --ui-dur-fast
+
+    expect(
+      floorStartMs,
+      `兜底起点 ${floorStartMs}ms 必须大于应用过渡窗口 ${outInMs}ms（否则会抢在应用复原焦点之前）`,
+    ).toBeGreaterThan(outInMs);
+    expect(
+      windowMs,
+      `总窗口 ${windowMs}ms 必须覆盖起点 ${floorStartMs}ms 之后仍有复查余量`,
+    ).toBeGreaterThan(floorStartMs + outInMs);
+
+    // 帧长假设必须与实现一致：改动 intervalMs 而不改 FOCUS_FLOOR_FRAMES 会让上面的换算失真
+    expect(
+      overlaySrc,
+      'fallbackFocusRetry 的 intervalMs 必须是 16（本用例按 16ms/帧换算）',
+    ).toMatch(/fallbackFocusRetry = createFocusRetry\(\{[\s\S]*?intervalMs: 16,/);
+    expect(
+      overlaySrc,
+      'maxAttempts 必须从 FOCUS_FLOOR_MS 派生，不能留下 960–1600ms 的采样盲区',
+    ).toMatch(/maxAttempts: Math\.ceil\(FOCUS_FLOOR_MS \/ 16\),/);
   });
 });

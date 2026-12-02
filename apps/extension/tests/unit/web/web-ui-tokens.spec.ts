@@ -32,6 +32,10 @@ const THEME_INVARIANT = [
   'radius-control',
   'radius-popover',
   'radius-panel',
+  // 应用壳最大宽度（ADR-076）：与主题无关，只随密度阶梯变化
+  'shell-max',
+  // 品牌实心底色上的墨色：白墨对品牌色（浅色 4.87:1 / 深色同值），两套主题一致（ADR-078）
+  'brand-solid-ink',
   'z-sticky',
   'z-overlay',
   'z-dialog',
@@ -145,6 +149,13 @@ function readSources(): Array<{ file: string; source: string }> {
   const files = [
     ...walkFiles(WEB_UI_SRC, /\.(vue|ts|css)$/),
     ...walkFiles(WEB_SRC, /\.(vue|ts|css)$/),
+    // ADR-076：扩展 SPA（Options/Popup）同样是设计系统的消费方——
+    // `--ui-shell-max` 就是在 options/App.vue 里消费的；不纳入会误判为「死令牌」。
+    ...walkFiles(
+      path.join(REPO_ROOT, 'apps', 'extension', 'src', 'entrypoints'),
+      /\.(vue|ts|css)$/,
+    ),
+    ...walkFiles(path.join(REPO_ROOT, 'apps', 'extension', 'src', 'libraries'), /\.(vue|ts|css)$/),
   ];
   return files.map((file) => ({ file, source: readFileSync(file, 'utf8') }));
 }

@@ -68,9 +68,16 @@ async function seedRecords(serverPort: number): Promise<void> {
 
 /** 同一套浏览流：壳/导航/表体 → 状态过滤 → 搜索 → 详情开合（断言全在此）。 */
 async function runBrowseAssertions(page: Page, baseUrl: string): Promise<void> {
+  // ADR-112: after first paint the app idle-prefetches the records chunk, so the
+  // first tab switch should not be the request that discovers it.
+  const prefetched = page.waitForResponse(
+    (response) => /\/RecordsView-[^/]+\.js$/.test(new URL(response.url()).pathname),
+    { timeout: 20_000 },
+  );
   await page.goto(baseUrl, { waitUntil: 'networkidle' });
 
   await expect(page.getByText(/schema v11/)).toBeVisible({ timeout: 15_000 });
+  expect((await prefetched).ok(), '记录 chunk 在切 tab 前已空闲预取').toBe(true);
   await openRecordsView(page);
   await expect(page.getByText('movie::1292052')).toBeVisible();
   await expect(page.locator('tbody tr')).toHaveCount(2);

@@ -55,7 +55,7 @@ function fakeApp(): App {
 function plan<T>(over: Partial<PageMountPlan<T>> = {}): PageMountPlan<T> {
   return {
     overlayId: 'umm-x',
-    composeCss: () => 'CSS',
+    composeCss: async () => 'CSS',
     loadComponent: async () => ({ name: 'Root' }) as unknown as Component,
     createApp: () => fakeApp(),
     sanitize: ((value: T) => value) as PageMountPlan<T>['sanitize'],
@@ -148,7 +148,7 @@ test('CSS 组合抛错（预设缺失）也必须拆壳并给出重试，而不�
 
   await runPageMount(
     plan({
-      composeCss: () => {
+      composeCss: async () => {
         throw boom;
       },
     }),

@@ -1,0 +1,4 @@
+{
+  "literalCurves": 22,
+  "_note": "ADR-065：注入层 + SPA 的 transition/animation 里自定义 cubic-bezier 字面量数量。只可下降不可上升：新增手感请用 var(--umm-ease-emphasized|out-soft|spring)，或直接用关键字 ease（= --umm-ease-standard），确认后再下调本基线。"
+}

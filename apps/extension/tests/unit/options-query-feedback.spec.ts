@@ -45,7 +45,8 @@ test.describe('options query boxes share one debounce source', () => {
       expect(tab).not.toContain('useDebouncedQuery(');
     }
     const lookupComposable = SRC('entrypoints/options/use-record-lookup.ts');
-    expect(lookupComposable).toContain("from '@/feature/composables/use-debounced-query'");
+    // 防抖与消费者同目录：相对导入是简写也是唯一形态（不再跨层引用）
+    expect(lookupComposable).toContain("from './use-debounced-query'");
     expect(lookupComposable).toContain('useDebouncedQuery(');
     expect(lookupComposable).toContain('autoDetectPlatform(');
   });
@@ -63,7 +64,7 @@ test.describe('options query boxes share one debounce source', () => {
     for (const tab of [LINKED, RATING]) {
       expect(tab).not.toContain('onUnmounted');
     }
-    const composable = SRC('feature/composables/use-debounced-query.ts');
+    const composable = SRC('entrypoints/options/use-debounced-query.ts');
     expect(composable).toContain('onUnmounted(dispose)');
     expect(composable).toContain('export const DEBOUNCED_QUERY_DELAY_MS = 500');
   });

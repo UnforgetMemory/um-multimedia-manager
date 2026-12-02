@@ -84,17 +84,18 @@ const FUNCTIONAL_COLOR = /\b(?:hsla?|hwb|lab|lch|oklab|oklch|color)\(/i;
 const NAMED_COLOR =
   /(?<![\w-])(?:red|green|blue|black|white|gray|grey|silver|maroon|olive|lime|aqua|teal|navy|fuchsia|purple|orange|yellow|pink|brown|gold|violet|indigo|cyan|magenta|crimson|salmon|tomato|khaki|plum|orchid|beige|ivory|azure|tan|wheat|linen|coral|sienna|peru|chocolate|firebrick|dodgerblue|steelblue|royalblue|slateblue|seagreen|forestgreen|olivedrab|goldenrod|mediumpurple)(?![\w-])/i;
 
-/** styles.ts 文件头登记的 rgba/rgb 豁免：阴影 + 图片遮罩 scrim + 白墨叠层。 */
+/**
+ * styles.ts 文件头登记的 rgb 豁免：阴影 + 图片遮罩 scrim + 白墨叠层。
+ *
+ * 只登记**归一化后**的形态（通道与 alpha 都用逗号分隔的形式，见下面的 `normalize`）：
+ * ADR-061 把四参 `rgba()` 全量换成 space-separated `rgb(r g b / a)` 之后，斜杠形态的
+ * 正则在归一化输入上永远匹配不到——那属于「死声明」，测试会报出来。
+ */
 const ALLOWED_RGBA = [
   /^0,0,0,[\d.]+$/,
-  /^0,0,0\/[\d.]+%$/,
   /^0,0,0,[\d.]+%$/,
   /^255,255,255,[\d.]+$/,
-  /^255,255,255\/[\d.]+%$/,
-  /^255,255,255,[\d.]+%$/,
   /^18,20,26,[\d.]+$/,
-  /^18,20,26\/[\d.]+%$/,
-  /^18,20,26,[\d.]+%$/,
 ];
 
 test.describe('CONTROLS_CSS — 令牌基准（原 controls spec 迁移）', () => {
@@ -267,13 +268,29 @@ test.describe('令牌基准 — 全段零调色板色值（通用守卫）', () 
   });
 
   test('声明的 rgba 豁免面都必须真的出现（防死声明）', () => {
-    // 归一化空白后按「族前缀」反查（与 ALLOWED_RGBA 一一对应）。
-    const all = segments
-      .map(([, css]) => css)
-      .join('\n')
-      .replace(/\s+/g, '');
-    for (const family of ['0,0,0,', '255,255,255,', '18,20,26,']) {
-      expect(all, `豁免族 ${family} 在组件 CSS 中不存在（应删除对应登记）`).toContain(family);
+    /*
+     * 与上面的白名单用**同一个归一化器**：ADR-061 把 `rgba(0,0,0,.25)` 全量换成
+     * `rgb(0 0 0 / 0.25)` 之后，按「字面 `0,0,0,`」反查会全部落空（那是死声明检查的假红）。
+     * 改成「按族正则统计命中」——登记项与实际用法自动耦合，新增/删除登记都会立刻反映。
+     */
+    const normalize = (raw: string): string =>
+      raw.includes('/')
+        ? raw
+            .replace(/\s*\/\s*/, ' ')
+            .split(/\s+/)
+            .join(',')
+        : raw.replace(/\s+/g, '');
+    const seen = new Set<string>();
+    for (const [, css] of segments) {
+      for (const match of css.matchAll(/rgba?\(([^)]*)\)/g)) {
+        seen.add(normalize(match[1]!.trim()));
+      }
+    }
+    for (const family of ALLOWED_RGBA) {
+      expect(
+        [...seen].some((channels) => family.test(channels)),
+        `豁免族 ${String(family)} 在组件 CSS 中不存在（应删除对应登记）`,
+      ).toBe(true);
     }
   });
 });

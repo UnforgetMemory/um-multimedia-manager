@@ -27,6 +27,9 @@ jobs:
         run: echo "VERSION=${GITHUB_REF#refs/tags/v}" >> $GITHUB_OUTPUT
 
       - name: Build Chrome
+        run: node apps/extension/scripts/copy-douban-css.mjs
+        # Public assets must exist before WXT starts; post-build copying is skipped by `wxt zip`.
+      - name: WXT build (Chrome)
         run: npm exec --workspace @umm/extension -- wxt build -b chrome
       - name: Fix paths (Chrome only)
         run: node apps/extension/scripts/fix-paths.js
@@ -36,6 +39,8 @@ jobs:
           zip -r ../../../umm-${{ steps.version.outputs.VERSION }}-chrome.zip chrome-mv3/
 
       - name: Build Firefox
+        run: node apps/extension/scripts/copy-douban-css.mjs
+      - name: WXT build (Firefox)
         run: npm exec --workspace @umm/extension -- wxt build -b firefox
       - name: Zip Firefox
         run: |

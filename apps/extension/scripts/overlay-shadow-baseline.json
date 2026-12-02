@@ -1,0 +1,4 @@
+{
+  "literalShadows": 51,
+  "_note": "ADR-063：注入浮层（scenario/douban/styles）里仍未令牌化的 box-shadow 颜色字面量数量（逐 rgb()/# 计数，含 var() 与字面量混写；var() 纯引用不计）。只可下降不可上升：新增阴影请用 --umm-shadow-* 或 color-mix 到 Tier-1 令牌，再下调本基线。"
+}

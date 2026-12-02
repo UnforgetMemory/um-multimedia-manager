@@ -29,7 +29,7 @@ defineGlobal('HTMLElement', dom.window.HTMLElement);
 defineGlobal('SVGElement', dom.window.SVGElement);
 
 type VueModule = typeof import('vue');
-type DebouncedQueryModule = typeof import('@/feature/composables/use-debounced-query');
+type DebouncedQueryModule = typeof import('@/entrypoints/options/use-debounced-query');
 
 let vue: VueModule | undefined;
 let mod: DebouncedQueryModule | undefined;
@@ -37,7 +37,7 @@ let mod: DebouncedQueryModule | undefined;
 async function load(): Promise<{ vue: VueModule; mod: DebouncedQueryModule }> {
   if (!vue || !mod) {
     vue = await import('vue');
-    mod = await import('@/feature/composables/use-debounced-query');
+    mod = await import('@/entrypoints/options/use-debounced-query');
   }
   return { vue, mod };
 }

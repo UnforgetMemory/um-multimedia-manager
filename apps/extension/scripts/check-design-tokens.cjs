@@ -22,7 +22,20 @@ const ok = (msg) => console.log(`  ok  ${msg}`);
 
 // ---------- --umm-* light/dark key symmetry 机制（global.ts overlay tiers）----------
 // --umm-ink-on-fill is theme-invariant by design (white ink on colored fills).
-const THEME_INVARIANT_UMM = new Set(['--umm-ink-on-fill']);
+// ADR-064：过渡时长（--umm-dur-*）与主题无关——深色不需要更慢/更快的动效，
+// 因此在 THEME_VARS 里定义一次即可，不要求 THEME_VARS_DARK 成对出现。
+// ADR-065：缓动曲线（--umm-ease-*）同理——深色不改手感，只改颜色/阴影。
+const THEME_INVARIANT_UMM = new Set([
+  '--umm-ink-on-fill',
+  '--umm-dur-fast',
+  '--umm-dur-base',
+  '--umm-dur-slow',
+  '--umm-dur-slower',
+  '--umm-ease-standard',
+  '--umm-ease-emphasized',
+  '--umm-ease-out-soft',
+  '--umm-ease-spring',
+]);
 const ummKeysIn = (block) =>
   new Set([...block.matchAll(/--umm-([a-z0-9-]+):/g)].map((m) => `--umm-${m[1]}`));
 // `;?(?:\r?\n)+ tolerates formatter choices (trailing semicolon after template
@@ -51,6 +64,566 @@ function checkUmmSymmetry(globalTs) {
   if (lightUmm.size === 0)
     out.push('global.ts: failed to parse THEME_VARS block for --umm symmetry check');
   return { failures: out, pairs: lightUmm.size };
+}
+
+// ---------- 大屏密度档完整性（ADR-046 D1）----------
+// theme.css 的 1920/2560/3200 三档必须与基准 :root 定义**同一组**排版/控件角色。
+// 少了某角色 = 该角色在 1080p+ 停止缩放（文档写死规则、e2e 只覆盖已列的几档，
+// 新增角色漏抄没有任何静态信号）。
+// 只收「随档位缩放」的角色：字号档与控件尺寸。`--ui-control-line` 是**控件描边颜色**
+// （geometric 无关），颜色档由暗色翻转覆盖，不该在每档重复——所以不在此集合。
+const DENSITY_ROLE_RE = /--ui-(?:font-size-[a-z0-9-]+|control-(?:sm|md))(?=\s*:)/g;
+const roleSet = (body) => new Set([...body.matchAll(DENSITY_ROLE_RE)].map((m) => m[0]));
+const DENSITY_TIER_WIDTHS = [1920, 2560, 3200];
+/** 从 css[start] 的首个 `{` 起取配对块内文；无 `{` 返回 null。 */
+function braceBlock(css, start) {
+  const open = css.indexOf('{', start);
+  if (open < 0) return null;
+  let depth = 0;
+  for (let i = open; i < css.length; i++) {
+    if (css[i] === '{') depth++;
+    else if (css[i] === '}') {
+      depth--;
+      if (depth === 0) return css.slice(open + 1, i);
+    }
+  }
+  return null;
+}
+/**
+ * 纯函数：返回失败信息（空数组 = 通过）与档位统计。自检与主流程共用。
+ * 基准档 = 首个 `@media (min-width: …)` 之前的 `:root` 块（含 --ui-font-size-*）。
+ */
+function checkDensityTiers(themeCss, expectedWidths = DENSITY_TIER_WIDTHS) {
+  const out = [];
+  const firstTier = themeCss.search(/@media\s*\(min-width:/);
+  const basePart = firstTier < 0 ? themeCss : themeCss.slice(0, firstTier);
+  let base = new Set();
+  for (let i = basePart.indexOf(':root'); i >= 0; i = basePart.indexOf(':root', i + 1)) {
+    const body = braceBlock(basePart, i);
+    if (body && body.includes('--ui-font-size-')) base = new Set([...base, ...roleSet(body)]);
+  }
+  if (base.size === 0) {
+    out.push('theme.css: failed to parse base :root typography roles for density check');
+    return { failures: out, tiers: 0, roles: 0 };
+  }
+  const tiers = [];
+  for (const m of themeCss.matchAll(/@media\s*\(min-width:\s*(\d+)px\)/g)) {
+    const body = braceBlock(themeCss, m.index + m[0].length);
+    if (!body || !body.includes('--ui-font-size-')) continue;
+    tiers.push({ width: Number(m[1]), roles: roleSet(body) });
+  }
+  if (tiers.length === 0) {
+    out.push('theme.css: no @media (min-width) tier overrides themed typography');
+    return { failures: out, tiers: 0, roles: base.size };
+  }
+  const expected = [...expectedWidths].sort((a, b) => a - b);
+  const actual = tiers.map((tier) => tier.width).sort((a, b) => a - b);
+  const missingTiers = expected.filter((width) => !actual.includes(width));
+  const extraTiers = actual.filter((width) => !expected.includes(width));
+  const duplicateTiers = actual.filter((width, index) => index > 0 && actual[index - 1] === width);
+  if (missingTiers.length > 0)
+    out.push(
+      `theme.css: missing density tier(s) ${missingTiers.join(',')}px (expected ${expected.join('/')})`,
+    );
+  if (extraTiers.length > 0)
+    out.push(
+      `theme.css: unexpected density tier(s) ${extraTiers.join(',')}px (expected ${expected.join('/')})`,
+    );
+  if (duplicateTiers.length > 0)
+    out.push(`theme.css: duplicate density tier(s) ${[...new Set(duplicateTiers)].join(',')}px`);
+  for (const tier of tiers) {
+    for (const role of base)
+      if (!tier.roles.has(role))
+        out.push(
+          `theme.css: ${tier.width}px tier missing ${role} — that role stops scaling above 1080p`,
+        );
+    for (const role of tier.roles)
+      if (!base.has(role))
+        out.push(`theme.css: ${tier.width}px tier defines ${role} with no base :root value`);
+  }
+  return { failures: out, tiers: tiers.length, roles: base.size };
+}
+
+// ---------- web app 排版必须走角色令牌（ADR-046 D2）----------
+// 文档规则「禁止写死 px」原先只由 8 分钟的 web:e2e 密度矩阵兜底；这里做成静态门禁：
+// font-size 只接受 var(--ui-font-size-*)（keyword/百分比除外），否则红。
+const TYPO_ALLOWED = /^(?:var\(--ui-font-size-[a-z0-9-]+\)|inherit|unset|revert|100%|1em)$/;
+/** 纯函数：files = [{ name, css }]，返回失败信息与声明数。 */
+function checkAppTypography(files) {
+  const out = [];
+  let decls = 0;
+  for (const { name, css } of files) {
+    const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const m of stripped.matchAll(/font-size:\s*([^;{}]+)/g)) {
+      decls++;
+      const value = m[1].trim();
+      if (TYPO_ALLOWED.test(value)) continue;
+      out.push(`${name}: font-size ${value} must use var(--ui-font-size-*) (ADR-046 D2)`);
+    }
+  }
+  if (decls === 0) out.push('apps/web typography check matched nothing (glob or regex drift)');
+  return { failures: out, decls };
+}
+
+// ---------- 原语里的排版字面量（ADR-048 D2）----------
+// CSS 守卫看不到 Vue 模板/脚本里的 Tailwind 任意值：`text-[15px]` 既不在 iOS 刻度上，
+// 又会在 1080p+ 停止缩放（Rating 的星形字形就是这样漂的）。这里按**类名**再守一层：
+// 字号必须用 `text-ui-*` 角色类或 `text-[var(--ui-font-size-*)]`，禁止 `text-[<数字>px]`。
+const TYPO_ARBITRARY = /\btext-\[\d+(?:\.\d+)?(?:px|rem)\]/g;
+/** 纯函数：files = [{ name, source }]（.vue/.ts 原文），返回失败信息与命中数。 */
+function checkVueTypography(files) {
+  const out = [];
+  let literals = 0;
+  for (const { name, source } of files) {
+    for (const m of source.matchAll(TYPO_ARBITRARY)) {
+      literals++;
+      out.push(`${name}: class ${m[0]} — 字号必须走 text-ui-* 角色类（ADR-048 D2）`);
+    }
+  }
+  if (files.length === 0) out.push('vue typography check matched no files (glob drift)');
+  return { failures: out, literals };
+}
+
+/**
+ * Role typography already owns line-height per density tier. Fixed `leading-*`
+ * utilities pin it to a px value and collapse the role to 1.0 at 4K (ADR-095).
+ * `leading-none` is allowed for icon-only glyphs; every other scale is banned.
+ */
+function checkRoleLineHeight(files) {
+  const out = [];
+  let matches = 0;
+  for (const { name, source } of files) {
+    for (const m of source.matchAll(/class="[^"]*"/g)) {
+      const classes = m[0];
+      if (!/\btext-ui-[a-z0-9-]+\b/.test(classes)) continue;
+      const fixed = classes.match(/\bleading-(?!none\b)[a-z0-9-]+/g) ?? [];
+      for (const utility of fixed) {
+        matches++;
+        out.push(`${name}: ${utility} overrides role line-height — remove it (ADR-095)`);
+      }
+    }
+  }
+  if (files.length === 0) out.push('role line-height check matched no files (glob drift)');
+  return { failures: out, matches };
+}
+
+// ---------- 扩展 SPA 层的流式字号禁令（ADR-054）----------
+// 覆盖缺口：原先只有 `scenario/douban/styles` 受 fluid 禁令保护，SPA（libraries/styles）
+// 的 clamp 刻度一直在漏。2026-12-01 清掉最后一批（21 个流式令牌 + 7 个零引用工具类）后
+// 立**零基线棘轮**：SPA 层再出现 clamp/vw 字号、`.umm-font-*` 工具类或 `--umm-font-*-size`
+// 令牌，一律失败（字号只能走 `text-ui-*` 角色类 / `--ui-font-size-*`）。
+function checkSpaFluidTypography(cssFiles) {
+  const out = [];
+  let decls = 0;
+  const legacyClass = /\.umm-font-(?:display|h1|h2|h3|body|caption|mono)\b/g;
+  const legacyToken = /--umm-font-(?:display|h1|h2|h3|body|caption|mono)-size\s*:/g;
+  for (const { name, css } of cssFiles) {
+    const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const m of stripped.matchAll(/font-size:\s*([^;{}]+)/g)) {
+      decls++;
+      const value = m[1].trim();
+      if (/clamp\(|vw\b|vmin\b|vmax\b/.test(value)) {
+        out.push(
+          `${name}: fluid font-size ${value} banned by ADR-054 (use text-ui-* / --ui-font-size-*)`,
+        );
+      }
+    }
+    for (const m of stripped.matchAll(legacyClass)) {
+      out.push(`${name}: legacy ${m[0]} utility banned by ADR-054 (use text-ui-*)`);
+    }
+    for (const m of stripped.matchAll(legacyToken)) {
+      out.push(`${name}: legacy ${m[0].replace(/\s*:$/, '')} token banned by ADR-054`);
+    }
+  }
+  if (cssFiles.length === 0) out.push('spa fluid typography check matched no files (glob drift)');
+  return { failures: out, decls };
+}
+
+// ---------- 扩展 SPA 层的 shadcn 动画工具类禁令（ADR-060）----------
+// 背景：SPA 早期沿用 shadcn 的 `.animate-in/.animate-out/.fade-in-*/.zoom-*/.slide-in-from-*`
+// 工具类与它们的 `--animate-*` 主题变量、`@keyframes umm-enter/umm-exit`，以及「三级文字色」
+// `.text-{primary,secondary,tertiary}-content`。迁到 `Ui*` 原语后这些**全部零引用**（实测
+// class 命中 0），2026-12-01 整块删除并立零基线棘轮：动效只能走 Vue `<Transition>` +
+// `--ui-dur-*`/`--ui-ease-*`，文字层级只能走 `text-ui-ink / -soft / -muted`。
+const SPA_BANNED_PATTERNS = [
+  { re: /\.(?:animate-(?:in|out))(?![\w-])/g, why: 'shadcn 动画工具类（改用 <Transition>）' },
+  {
+    re: /\.(?:fade|zoom|slide)-(?:in|out)(?:-[a-z0-9]+)?(?![\w-])/g,
+    why: 'shadcn 动画工具类（改用 <Transition>）',
+  },
+  {
+    re: /--animate-(?:in|out|fade-in|slide-up|scale-in|accordion-(?:down|up))\s*:/g,
+    why: 'shadcn 动画主题变量（ADR-060）',
+  },
+  { re: /@keyframes\s+(?:umm-enter|umm-exit)\b/g, why: 'shadcn 动画帧（ADR-060）' },
+  {
+    re: /\.text-(?:primary|secondary|tertiary)-content(?![\w-])/g,
+    why: '旧三级文字色类（改用 text-ui-ink/-soft/-muted）',
+  },
+  {
+    re: /\.bg-brand-gradient(?![\w-])/g,
+    why: '旧品牌渐变工具类（改用 UiButton variant="primary"）',
+  },
+];
+function checkSpaLegacyAnimationUtilities(cssFiles) {
+  const out = [];
+  let decls = 0;
+  for (const { name, css } of cssFiles) {
+    // 去掉注释：ADR 说明里会引用这些类名
+    const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    decls += [...stripped.matchAll(/\.[a-zA-Z][^{},]*\{/g)].length;
+    for (const { re, why } of SPA_BANNED_PATTERNS) {
+      for (const hit of stripped.matchAll(re)) {
+        out.push(`${name}: ${hit[0].replace(/\s*:$/, '')} banned by ADR-060 → ${why}`);
+      }
+    }
+  }
+  if (cssFiles.length === 0) out.push('spa legacy animation check matched no files (glob drift)');
+  return { failures: out, decls };
+}
+
+// ---------- 旧式 `rgba(r, g, b, a)` 语法禁令（ADR-061）----------
+// 背景：注入层与 SPA 的样式里曾有 260 处四参 `rgba()`（CSS Color 3 语法）。仓库自 2026-11 起统一
+// 用 space-separated 形式（`rgb(0 0 0 / 8%)`，见 web-ui 令牌），二者计算值相同但混用会让
+// 「颜色写法」再次分叉。2026-12-01 一次性转换完成并立零基线棘轮。
+// 注释里的说明文字不算（文档会引用旧语法作为历史），因此先剥离 `/* */` 与 `//` 注释。
+const LEGACY_RGBA_RE = /rgba\(\s*\d{1,3}\s*,\s*\d{1,3}\s*,\s*\d{1,3}\s*,/g;
+function stripComments(text) {
+  return text.replace(/\/\*[\s\S]*?\*\//g, '').replace(/(^|[^:])\/\/[^\n]*/g, '$1');
+}
+function checkLegacyRgba(entries) {
+  const out = [];
+  let scanned = 0;
+  for (const { name, text } of entries) {
+    scanned++;
+    const stripped = stripComments(text);
+    for (const m of stripped.matchAll(LEGACY_RGBA_RE)) {
+      out.push(`${name}: legacy rgba(r, g, b, a) banned by ADR-061 → rgb(r g b / a)`);
+      if (m) break; // 每个文件报一次即可（一次转换会带出整片）
+    }
+  }
+  if (entries.length === 0) out.push('legacy rgba check matched no files (glob drift)');
+  return { failures: out, scanned };
+}
+
+// ---------- 断点必须取自 13 档阶梯（ADR-083）----------
+// 现状（ADR-083 之前）：`breakpoints.css` 与 `style.css` 都把阶梯定义成
+// 320/375/480/640/768/1024/1280/1536/1920/2560/3200（+ 注入层超宽 3840/5120），
+// 但实际代码里还有 1440px（4 个文件）与 1400px（1 个文件）这类**阶梯外的临时断点**——
+// 它们既不属于阶梯、又让「同一页在不同文件里于不同宽度跳变」。
+//
+// 规则：任何 `@media (min-width|max-width: Npx)` 的 N 必须在阶梯内。
+const BREAKPOINT_STEPS = [320, 375, 480, 640, 768, 1024, 1280, 1536, 1920, 2560, 3200, 3840, 5120];
+/*
+ * 允许 `max-width: <step - 1>`：CSS 里表达「小于某一档」只能用 `max-width: N-1`（如 374 / 767），
+ * 这与阶梯是同一回事 —— 不是新断点。
+ * 容器查询（`@container … (max-width: …)`）走另一条轴（ADR-070 组件宽度），本规则不涉及。
+ */
+const BREAKPOINT_LADDER = new Set([0, ...BREAKPOINT_STEPS, ...BREAKPOINT_STEPS.map((v) => v - 1)]);
+
+/** 纯函数：找出阶梯外的断点（返回逐条说明）。 */
+function checkBreakpointLadder(entries) {
+  const failures = [];
+  let scanned = 0;
+  for (const entry of entries) {
+    const text = String(entry.text ?? entry.css ?? '');
+    // 先剥注释（**保留行号**：把注释内容换成空格但保留换行），避免被文档里的示例骗到
+    const stripped = text.replace(/\/\*[\s\S]*?\*\//g, (block) => block.replace(/[^\n]/g, ' '));
+    const lines = stripped.split(/\r?\n/);
+    lines.forEach((line, index) => {
+      if (!line.includes('@media')) return; // 只扫视口断点；`@container` 属组件宽度（ADR-070）
+      for (const match of line.matchAll(/\(\s*(?:min|max)-width:\s*(\d+)px\s*\)/g)) {
+        scanned += 1;
+        const value = Number(match[1]);
+        if (!BREAKPOINT_LADDER.has(value)) {
+          failures.push(
+            `${entry.name}:${index + 1} 阶梯外断点 ${value}px —— 只用 13 档阶梯` +
+              `（320/375/480/640/768/1024/1280/1536/1920/2560/3200）+ 注入层超宽 3840/5120；` +
+              `就近归档，不要新增临时断点`,
+          );
+        }
+      }
+    });
+  }
+  return { failures, scanned };
+}
+
+// ---------- 禁止 JS 侧断点判定（ADR-080）----------
+// 布局响应式必须由 CSS 拥有（ADR-026/ADR-070：13 档断点是唯一事实源，组件内用容器查询）。
+// JS 里做 `innerWidth < 768` 这类判定会把断点搬进运行时：SSR/测试/JSDOM 下 innerWidth 为 0，
+// 且与 CSS 断点在缩放/多显示器下不同步。
+//
+// 允许：几何计算（`rect.left > globalThis.innerWidth`，右边不是字面量）
+//       媒体特性查询（`prefers-color-scheme` / `prefers-reduced-motion` / `prefers-contrast`）
+// 禁止：`innerWidth/innerHeight` 与 ≥320 的数字字面量比较；`matchMedia('(min-width: …)')`
+const VIEWPORT_LITERAL_RE =
+  /\b(?:window\.|globalThis\.)?(?:innerWidth|innerHeight)\s*[<>]=?\s*(\d{2,4})\b|\b(\d{2,4})\s*[<>]=?\s*(?:window\.|globalThis\.)?(?:innerWidth|innerHeight)\b/g;
+const LAYOUT_MEDIA_QUERY_RE = /matchMedia\(\s*['"`]\(\s*(?:min|max)-width/g;
+
+/** 纯函数：找出 JS 侧的断点判定（返回逐条说明）。 */
+function checkJsBreakpoints(entries) {
+  const failures = [];
+  let scanned = 0;
+  for (const entry of entries) {
+    const lines = String(entry.text ?? '').split(/\r?\n/);
+    lines.forEach((line, index) => {
+      // 跳过注释行，避免文档/示例被误判
+      if (/^\s*(?:\/\/|\*|\/\*)/.test(line)) return;
+      scanned += 1;
+      for (const match of line.matchAll(VIEWPORT_LITERAL_RE)) {
+        const literal = Number(match[1] ?? match[2]);
+        if (!Number.isFinite(literal) || literal < 320) continue;
+        failures.push(
+          `${entry.name}:${index + 1} 视口字面量断点（${match[0].trim()}）—— 布局响应式交给 CSS` +
+            `（13 档断点 + 容器查询，ADR-026/070）；JS 只在几何计算里读 innerWidth`,
+        );
+      }
+      if (LAYOUT_MEDIA_QUERY_RE.test(line)) {
+        failures.push(
+          `${entry.name}:${index + 1} JS 里的 (min|max)-width 媒体查询 —— ` +
+            `断点判定应在 CSS（ADR-080）；媒体特性查询（prefers-*）不受此限`,
+        );
+      }
+    });
+  }
+  return { failures, scanned };
+}
+
+// ---------- 自定义属性「同值重复声明」（ADR-077）----------
+// 背景：`style.css` 里 `--breakpoint-*` 13 个值在 @theme 与 @layer base 各写一遍，
+// 另一批（`--warning`/`--chart-2`/`--umm-color-surface` …）在 `.dark` 块里重复了与亮色相同的值。
+// 这些重复**不改任何计算值**，只会让「改一处」变成「要记得改两处」。
+//
+// 规则：同一文件内，同一个 `--prop` 声明 ≥2 次且**值完全相同** → 失败（不同值 = 主题/密度覆盖，合法）。
+/*
+ * ADR-078：范围从 style.css 扩到**全部 CSS**（54 个文件）。判据不变：同文件内同一 `--prop` 声明
+ * ≥2 次且值完全相同 → 失败；不同值（主题/密度覆盖）放行。
+ */
+const DUP_TOKEN_DIRS = [
+  path.join(root, 'src'),
+  path.join(root, '../../packages/web-ui/src'),
+  path.join(root, '../../apps/web/src'),
+];
+
+function checkDuplicateTokenDeclarations(entries) {
+  const failures = [];
+  let scanned = 0;
+  for (const entry of entries) {
+    const css = (entry.css ?? entry.text ?? '').replace(/\/\*[\s\S]*?\*\//g, '');
+    const byName = new Map();
+    for (const match of css.matchAll(/(--[a-z0-9-]+)\s*:\s*([^;{}]+);/g)) {
+      const name = match[1];
+      const value = match[2].trim();
+      scanned += 1;
+      if (!byName.has(name)) byName.set(name, []);
+      byName.get(name).push(value);
+    }
+    for (const [name, values] of byName) {
+      if (values.length < 2) continue;
+      if (new Set(values).size !== 1) continue;
+      failures.push(
+        `${entry.name}: ${name} 声明了 ${values.length} 次且值相同（${values[0]}）—— ` +
+          `同值重复不改计算值，只会制造「改一处忘另一处」；主题/密度覆盖请用不同值`,
+      );
+    }
+  }
+  return { failures, scanned };
+}
+
+// ---------- SPA 禁用「裸像素/色值的 Tailwind 任意值」（ADR-076）----------
+// 背景：Tailwind 的任意值（`max-w-[1920px]`、`min-h-[60px]`、`rounded-[8px]`）能绕开设计系统——
+// 同一个「壳宽」在 main 与 footer 各写一遍、跨 4 档共 8 处；`rounded-[8px]` 更是绕开了
+// --ui-radius-* 的三档刻度（10/12/16）。
+//
+// 规则：任意值里出现 **px/rem/em 长度**或**颜色字面量**时，必须写成 `var(--…)`
+// （例如 `max-w-[var(--ui-shell-max)]`）。纯布局模板不受影响（`grid-cols-[auto_1fr]`、
+// `minmax(0,1fr)` 之类不含长度单位与颜色，放行）。
+const ARBITRARY_VALUE_RE = /\b[a-z-]+-\[([^\]]+)\]/g;
+const RAW_LENGTH_OR_COLOR_RE =
+  /(?:^|[^\w-])\d*\.?\d+(?:px|rem|em)\b|#[0-9a-fA-F]{3,8}\b|\b(?:rgba?|hsla?)\(/;
+
+/** 纯函数：找出「任意值里写死长度/颜色」的位置（逐条报告）。 */
+function checkSpaArbitraryValues(entries) {
+  const failures = [];
+  let scanned = 0;
+  for (const entry of entries) {
+    const text = entry.text ?? entry.css ?? '';
+    const lines = text.split(/\r?\n/);
+    lines.forEach((line, index) => {
+      for (const match of line.matchAll(ARBITRARY_VALUE_RE)) {
+        scanned += 1;
+        const value = match[1];
+        if (value.includes('var(--')) continue;
+        if (!RAW_LENGTH_OR_COLOR_RE.test(value)) continue;
+        failures.push(
+          `${entry.name}:${index + 1} ${match[0]} —— 任意值里写死长度/色值会绕开设计令牌；` +
+            `请改用 var(--…)、标准刻度（如 min-h-15）或令牌工具类（如 rounded-control）`,
+        );
+      }
+    });
+  }
+  return { failures, scanned };
+}
+
+// ---------- 抽屉内组件禁用视口断点（ADR-070）----------
+// 背景（ADR-068 的真实 bug）：`.mv-season-row` 只存在于抽屉里，却用 `@media (max-width:480px)`
+// 切紧凑布局。抽屉宽度与视口无关（560px 上限、内容盒≈512px），1440px 桌面下这条断点永不命中，
+// 于是 6 列固定轨道把按钮压成 50px，且被 axe 判 target-size(serious)。
+//
+// 规则：这些「只在抽屉/浮层里渲染」的组件前缀，禁止出现在 `@media (max-width: …)` 里，
+// 必须改用 `@container mv-drawer (max-width: …)`。判据简单到不需要解析 CSS 语义，也不会误报：
+// 列表本身就是契约的一部分——新增抽屉内组件时把前缀加进来。
+const DRAWER_SCOPED_CLASS_PREFIXES = [
+  'mv-season-', // 季编辑行/特殊季标签（TvSeasonsEditor）
+  'mv-episode-', // 分集编辑行/分页（TvEpisodesEditor）
+  'tv-series-', // 剧集层级浏览（季/集海报墙）
+];
+/*
+ * 刻意**不**包含 `.mv-drawer` 自身与 `.mv-drawer-actions`：抽屉在 ≤720px 视口会变成全宽
+ * （`width: 100vw` + 更小内边距），这是「容器自身的尺寸」——容器查询没法查询自己，只能按视口。
+ * 规则针对的是**抽屉内部的组件**：它们的可用宽度由抽屉决定，与视口无关。
+ */
+
+/** 纯函数：找出「在 max-width 媒体查询里使用抽屉内组件选择器」的违规（逐块报告）。 */
+function checkDrawerScopedMediaQueries(cssFiles) {
+  const failures = [];
+  let scanned = 0;
+  for (const entry of cssFiles) {
+    const name = entry.name;
+    const css = (entry.css ?? entry.text ?? '').replace(/\/\*[\s\S]*?\*\//g, '');
+    // 逐个媒体查询块扫描（括号计数），块外内容不看
+    const re = /@media\s*\(([^)]*)\)\s*\{/g;
+    let match;
+    while ((match = re.exec(css)) !== null) {
+      const condition = match[1];
+      if (!/max-width|width\s*<=/.test(condition)) continue;
+      // 找块结束（配平花括号）
+      let depth = 1;
+      let index = re.lastIndex;
+      while (index < css.length && depth > 0) {
+        if (css[index] === '{') depth += 1;
+        else if (css[index] === '}') depth -= 1;
+        index += 1;
+      }
+      const block = css.slice(re.lastIndex, index - 1);
+      scanned += 1;
+      for (const prefix of DRAWER_SCOPED_CLASS_PREFIXES) {
+        if (new RegExp(`\\.${prefix}[a-z0-9-]*`).test(block)) {
+          failures.push(
+            `${name}: @media (${condition}) 里出现抽屉内组件选择器 .${prefix}* —— ` +
+              `抽屉宽度与视口无关，请改用 @container mv-drawer (max-width: …)（ADR-070）`,
+          );
+        }
+      }
+    }
+  }
+  if (scanned === 0 && cssFiles.length === 0)
+    failures.push('drawer media 检查没有匹配到文件（glob 漂移）');
+  return { failures, scanned };
+}
+
+// ---------- 浮层阴影令牌化棘轮（ADR-063）----------
+// 背景：注入浮层的卡片/磁贴阴影曾在 19 个页面样式里逐处写死，并且每处还要再写一遍
+// `:host(.umm-theme--dark)` 覆盖。2026-12-01 把 4 个语义（card / card-hover / tile / tile-hover）
+// 收成 `--umm-shadow-*`，删掉 17 条 dark 覆盖规则；剩余一次性阴影按 `scripts/overlay-shadow-baseline.json`
+// 记基线，只可下降不可上升。
+function countLiteralShadows(cssFiles) {
+  let count = 0;
+  const perFile = [];
+  for (const entry of cssFiles) {
+    const name = entry.name;
+    // 调用方可能传 `css:`（真实文件映射）或 `text:`（自检语料），两者都接受
+    const css = entry.css ?? entry.text ?? '';
+    const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    let n = 0;
+    for (const m of stripped.matchAll(/box-shadow:\s*([^;{}]+);/g)) {
+      const value = m[1];
+      // 逐「颜色字面量」计数：`var(--x), 0 4px rgb(...)` 这种混写也要计入，
+      // 否则「令牌 + 手写阴影」会从棘轮缝里漏过去（bite 时实测过）。
+      const literals = [...value.matchAll(/rgb\(|#[0-9a-fA-F]{3,8}\b/g)].length;
+      n += literals;
+    }
+    if (n > 0) {
+      count += n;
+      perFile.push(`${name} (${n})`);
+    }
+  }
+  return { count, perFile };
+}
+function checkOverlayShadowBaseline(cssFiles, baseline) {
+  const { count, perFile } = countLiteralShadows(cssFiles);
+  const out = [];
+  if (cssFiles.length === 0)
+    out.push('overlay shadow baseline check matched no files (glob drift)');
+  if (count > baseline)
+    out.push(
+      `overlay box-shadow 字面量 ${count} 处，超过基线 ${baseline}：新增阴影请用 var(--umm-shadow-*) ` +
+        `（或 color-mix 到 Tier-1 令牌），确认后再下调 scripts/overlay-shadow-baseline.json`,
+    );
+  return { failures: out, count, baseline, perFile };
+}
+
+// ---------- 过渡时长令牌化棘轮（ADR-064）----------
+// 背景：注入层 + SPA 的 `transition` 里曾有 0.15s/0.2s/0.25s/0.3s 共 316 处散写（46 文件）。
+// 2026-12-01 收成 4 档 `--umm-dur-*`（150/200/250/300ms，三层同值），剩余一次性时长（0.5s/0.38s…）
+// 走基线棘轮，只可下降不可上升。
+function countLiteralDurations(entries) {
+  let count = 0;
+  for (const entry of entries) {
+    const css = entry.css ?? entry.text ?? '';
+    const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const m of stripped.matchAll(/transition(?:-duration)?:\s*([^;{}]+);/g)) {
+      const value = m[1];
+      // 逐「时长字面量」计数：var() 混写（`color var(--umm-dur-fast), opacity 0.4s`）也要计入
+      const literals = [...value.matchAll(/(?<![\w.-])(?:\d*\.\d+|\d+)(?:ms|s)(?![\w])/g)].filter(
+        (hit) => !hit[0].startsWith('0ms'),
+      ).length;
+      count += literals;
+    }
+  }
+  return count;
+}
+function checkDurationBaseline(entries, baseline) {
+  const count = countLiteralDurations(entries);
+  const out = [];
+  if (entries.length === 0) out.push('duration baseline check matched no files (glob drift)');
+  if (count > baseline)
+    out.push(
+      `transition 时长字面量 ${count} 处，超过基线 ${baseline}：请用 var(--umm-dur-fast|base|slow|slower) ` +
+        `（150/200/250/300ms），确认后再下调 scripts/overlay-duration-baseline.json`,
+    );
+  return { failures: out, count, baseline };
+}
+
+// ---------- 缓动曲线令牌化棘轮（ADR-065）----------
+// 背景：注入层有 11 条自造 `cubic-bezier` 曲线（同一「手感」在多个页面各写一遍）。
+// 2026-12-01 把最高的 3 条收成 `--umm-ease-{emphasized,out-soft,spring}`；
+// `ease` 这类关键字等于标准曲线，不强制改写（284 处，改写只会增加噪声）。
+// 剩余自定义曲线按 scripts/overlay-easing-baseline.json 记基线，只可下降不可上升。
+function countLiteralCurves(entries) {
+  let count = 0;
+  for (const entry of entries) {
+    const css = entry.css ?? entry.text ?? '';
+    const stripped = css.replace(/\/\*[\s\S]*?\*\//g, '');
+    for (const m of stripped.matchAll(
+      /(?:transition(?:-timing-function)?|animation(?:-timing-function)?|animation):\s*([^;{}]+);/g,
+    )) {
+      count += [...m[1].matchAll(/cubic-bezier\(/g)].length;
+    }
+  }
+  return count;
+}
+function checkEasingBaseline(entries, baseline) {
+  const count = countLiteralCurves(entries);
+  const out = [];
+  if (entries.length === 0) out.push('easing baseline check matched no files (glob drift)');
+  if (count > baseline)
+    out.push(
+      `自定义 cubic-bezier 字面量 ${count} 处，超过基线 ${baseline}：请用 ` +
+        `var(--umm-ease-emphasized|out-soft|spring)（或直接写 ease），确认后再下调 ` +
+        `scripts/overlay-easing-baseline.json`,
+    );
+  return { failures: out, count, baseline };
 }
 
 // ---------- self-test：纯合成语料（先于实树检查，不依赖工作树状态）----------
@@ -88,11 +661,382 @@ if (process.argv.includes('--self-test')) {
   expectPass('CRLF 完好：2 对通过（inc42 回归钉）', sample('crlf', false));
   expectFail('LF 破坏：缺 dark flip 变红', sample('lf', true), 'missing dark flip');
   expectFail('CRLF 破坏：缺 dark flip 变红', sample('crlf', true), 'missing dark flip');
+  // 密度档完整性（ADR-046 D1）
+  const tierCss = (dropRole) =>
+    [
+      ':root {',
+      '  --ui-font-size-title: 16px;',
+      '  --ui-control-md: 36px;',
+      '  --ui-control-line: #8a8a8e;',
+      '}',
+      '@media (min-width: 1920px) {',
+      '  :root {',
+      '    --ui-font-size-title: 18px;',
+      dropRole ? '' : '    --ui-control-md: 40px;',
+      '  }',
+      '}',
+    ].join('\n');
+  const tierPass = checkDensityTiers(tierCss(false), [1920]);
+  if (tierPass.failures.length === 0 && tierPass.tiers === 1 && tierPass.roles === 2)
+    console.log('  ok  密度档完好：角色齐全通过（描边颜色不计入缩放角色）');
+  else {
+    failed++;
+    console.error(`  ✗   密度档完好：${JSON.stringify(tierPass)}`);
+  }
+  const tierFail = checkDensityTiers(tierCss(true), [1920]);
+  if (tierFail.failures.some((f) => f.includes('tier missing --ui-control-md')))
+    console.log('  ok  密度档破坏：漏抄角色变红（1900px 以上停止缩放的根因）');
+  else {
+    failed++;
+    console.error(`  ✗   密度档破坏：${JSON.stringify(tierFail)}`);
+  }
+  const noTier = checkDensityTiers(':root {\n  --ui-font-size-title: 16px;\n}');
+  if (noTier.failures.some((f) => f.includes('no @media (min-width)')))
+    console.log('  ok  密度档缺失：整档没有覆盖也红（防静默跳过）');
+  else {
+    failed++;
+    console.error(`  ✗   密度档缺失：${JSON.stringify(noTier)}`);
+  }
+  const missingTier = checkDensityTiers(tierCss(false));
+  if (missingTier.failures.some((f) => f.includes('missing density tier(s) 2560,3200px')))
+    console.log('  ok  密度档集合破坏：缺 2560/3200 档变红（不再靠角色齐全兜底）');
+  else {
+    failed++;
+    console.error(`  ✗   密度档集合缺失：${JSON.stringify(missingTier)}`);
+  }
+  const extraTier = checkDensityTiers(
+    `${tierCss(false)}\n@media (min-width: 3840px) { :root { --ui-font-size-title: 22px; --ui-control-md: 44px; } }`,
+    [1920],
+  );
+  if (extraTier.failures.some((f) => f.includes('unexpected density tier(s) 3840px')))
+    console.log('  ok  密度档集合破坏：额外 3840 档变红（必须显式修订契约）');
+  else {
+    failed++;
+    console.error(`  ✗   密度档集合额外：${JSON.stringify(extraTier)}`);
+  }
+  const duplicateTier = checkDensityTiers(
+    `${tierCss(false)}\n@media (min-width: 1920px) { :root { --ui-font-size-title: 18px; --ui-control-md: 40px; } }`,
+    [1920],
+  );
+  if (duplicateTier.failures.some((f) => f.includes('duplicate density tier(s) 1920px')))
+    console.log('  ok  密度档集合破坏：重复 1920 档变红');
+  else {
+    failed++;
+    console.error(`  ✗   密度档集合重复：${JSON.stringify(duplicateTier)}`);
+  }
+  // web app 排版令牌化（ADR-046 D2）
+  const typoPass = checkAppTypography([
+    { name: 'ok.css', css: '.a { font-size: var(--ui-font-size-title); }' },
+    { name: 'ok2.css', css: '.b { font-size: inherit; /* 注释里的 18px 不计 */ }' },
+  ]);
+  if (typoPass.failures.length === 0 && typoPass.decls === 2)
+    console.log('  ok  app 排版令牌化：var()/inherit 通过（注释内字面量不计）');
+  else {
+    failed++;
+    console.error(`  ✗   app 排版令牌化：${JSON.stringify(typoPass)}`);
+  }
+  const typoFail = checkAppTypography([{ name: 'bad.css', css: '.c { font-size: 18px; }' }]);
+  if (typoFail.failures.some((f) => f.includes('must use var(--ui-font-size-*)')))
+    console.log('  ok  app 排版令牌化：字面量 px 变红');
+  else {
+    failed++;
+    console.error(`  ✗   app 排版令牌化：${JSON.stringify(typoFail)}`);
+  }
+  const typoEmpty = checkAppTypography([]);
+  if (typoEmpty.failures.some((f) => f.includes('matched nothing')))
+    console.log('  ok  app 排版令牌化：空语料也红（glob 漂移不放过）');
+  else {
+    failed++;
+    console.error(`  ✗   app 排版令牌化：${JSON.stringify(typoEmpty)}`);
+  }
+  // 原语里的 Tailwind 任意字号（ADR-048 D2）
+  const vuePass = checkVueTypography([
+    { name: 'ok.vue', source: `<span class="text-ui-body text-ui-title-lg" />` },
+    { name: 'ok2.vue', source: `<span class="text-[var(--ui-font-size-body)]" />` },
+    { name: 'ok3.vue', source: `<span class="max-w-[560px] h-[2px]" />` },
+  ]);
+  if (vuePass.failures.length === 0 && vuePass.literals === 0)
+    console.log('  ok  原语排版：角色类/var()/非字号任意值通过');
+  else {
+    failed++;
+    console.error(`  ✗   原语排版：${JSON.stringify(vuePass)}`);
+  }
+  const vueFail = checkVueTypography([{ name: 'bad.vue', source: `<span class="text-[15px]" />` }]);
+  if (vueFail.failures.some((f) => f.includes('text-ui-*')))
+    console.log('  ok  原语排版：text-[15px] 这类字面量变红');
+  else {
+    failed++;
+    console.error(`  ✗   原语排版：${JSON.stringify(vueFail)}`);
+  }
+  const leadingPass = checkRoleLineHeight([
+    { name: 'ok.vue', source: `<span class="text-ui-body" />` },
+    { name: 'icon.vue', source: `<span class="text-ui-body leading-none" />` },
+  ]);
+  const leadingFail = checkRoleLineHeight([
+    { name: 'bad.vue', source: `<span class="text-ui-small leading-4" />` },
+  ]);
+  if (
+    leadingPass.failures.length === 0 &&
+    leadingFail.failures.some((f) => f.includes('leading-4'))
+  )
+    console.log('  ok  角色行高：固定 leading 变红（leading-none 图标例外）');
+  else {
+    failed++;
+    console.error(`  ✗   角色行高：${JSON.stringify({ leadingPass, leadingFail })}`);
+  }
+  // 旧式 rgba() 禁令（ADR-061）
+  const rgbaPass = checkLegacyRgba([
+    { name: 'ok.css', text: '.a { color: rgb(0 0 0 / 8%); }' },
+    { name: 'ok2.css', text: '/* rgba(0,0,0,.25) 是历史写法 */ .b { color: red; }' },
+  ]);
+  if (rgbaPass.failures.length === 0 && rgbaPass.scanned === 2)
+    console.log('  ok  颜色语法：space-separated 通过，注释不算违规');
+  else {
+    failed++;
+    console.error(`  ✗   颜色语法：${JSON.stringify(rgbaPass)}`);
+  }
+  const rgbaFail = checkLegacyRgba([
+    { name: 'bad.css', text: '.c { box-shadow: 0 1px 2px rgba(0,0,0,.3); }' },
+  ]);
+  if (rgbaFail.failures.some((f) => f.includes('ADR-061')))
+    console.log('  ok  颜色语法：四参 rgba() 变红');
+  else {
+    failed++;
+    console.error(`  ✗   颜色语法 rgba：${JSON.stringify(rgbaFail)}`);
+  }
+  // 缓动曲线基线棘轮（ADR-065）
+  const easePass = checkEasingBaseline(
+    [{ name: 'ok.css', text: '.a { transition: color var(--umm-ease-emphasized); }' }],
+    0,
+  );
+  if (easePass.failures.length === 0 && easePass.count === 0)
+    console.log('  ok  缓动基线：令牌引用不计入字面量');
+  else {
+    failed++;
+    console.error(`  ✗   缓动基线：${JSON.stringify(easePass)}`);
+  }
+  const easeFail = checkEasingBaseline(
+    [{ name: 'bad.css', text: '.b { transition: color 200ms cubic-bezier(0.1, 0.2, 0.3, 0.4); }' }],
+    0,
+  );
+  if (easeFail.failures.some((f) => f.includes('超过基线')))
+    console.log('  ok  缓动基线：自定义曲线超基线变红');
+  else {
+    failed++;
+    console.error(`  ✗   缓动基线超限：${JSON.stringify(easeFail)}`);
+  }
+  // 过渡时长基线棘轮（ADR-064）
+  const durPass = checkDurationBaseline(
+    [{ name: 'ok.css', text: '.a { transition: color var(--umm-dur-fast); }' }],
+    0,
+  );
+  if (durPass.failures.length === 0 && durPass.count === 0)
+    console.log('  ok  时长基线：令牌引用不计入字面量');
+  else {
+    failed++;
+    console.error(`  ✗   时长基线：${JSON.stringify(durPass)}`);
+  }
+  const durFail = checkDurationBaseline(
+    [{ name: 'bad.css', text: '.b { transition: color 0.4s ease; }' }],
+    0,
+  );
+  if (durFail.failures.some((f) => f.includes('超过基线')))
+    console.log('  ok  时长基线：字面量超基线变红');
+  else {
+    failed++;
+    console.error(`  ✗   时长基线超限：${JSON.stringify(durFail)}`);
+  }
+  // 同值重复声明（ADR-077）
+  const dupPass = checkDuplicateTokenDeclarations([
+    { name: 'ok.css', text: ':root { --a: 1px; } .dark { --a: 2px; }' },
+  ]);
+  if (dupPass.failures.length === 0) console.log('  ok  重复声明：不同值（主题覆盖）放行');
+  else {
+    failed++;
+    console.error(`  ✗   重复声明误报：${JSON.stringify(dupPass)}`);
+  }
+  const dupFail = checkDuplicateTokenDeclarations([
+    { name: 'bad.css', text: ':root { --bp: 1920px; } @layer base { :root { --bp: 1920px; } }' },
+  ]);
+  if (dupFail.failures.some((f) => f.includes('值相同')))
+    console.log('  ok  重复声明：同值两处被抓到');
+  else {
+    failed++;
+    console.error(`  ✗   重复声明未拦截：${JSON.stringify(dupFail)}`);
+  }
+  // 断点阶梯（ADR-083）
+  const bpLadderPass = checkBreakpointLadder([
+    { name: 'ok.css', text: '@media (min-width: 1024px) { a { b: c } }' },
+    { name: 'ok2.css', text: '/* 1440 只是注释 */\n@media (max-width: 768px) { a { b: c } }' },
+  ]);
+  if (bpLadderPass.failures.length === 0 && bpLadderPass.scanned === 2)
+    console.log('  ok  断点阶梯：阶梯内 + 注释里的数值都放行');
+  else {
+    failed++;
+    console.error(`  ✗   断点阶梯误报：${JSON.stringify(bpLadderPass)}`);
+  }
+  const bpLadderFail = checkBreakpointLadder([
+    { name: 'bad.css', text: '@media (min-width: 1440px) { a { b: c } }' },
+  ]);
+  if (bpLadderFail.failures.some((f) => f.includes('阶梯外断点 1440px')))
+    console.log('  ok  断点阶梯：1440px 被抓到');
+  else {
+    failed++;
+    console.error(`  ✗   断点阶梯未拦截：${JSON.stringify(bpLadderFail)}`);
+  }
+  // JS 侧断点判定（ADR-080）
+  const bpPass = checkJsBreakpoints([
+    {
+      name: 'ok.vue',
+      text: 'const flip = rect.left > globalThis.innerWidth;\nmatchMedia("(prefers-color-scheme: dark)");',
+    },
+  ]);
+  if (bpPass.failures.length === 0) console.log('  ok  JS 断点：几何比较与 prefers-* 放行');
+  else {
+    failed++;
+    console.error(`  ✗   JS 断点误报：${JSON.stringify(bpPass)}`);
+  }
+  const bpFail = checkJsBreakpoints([
+    {
+      name: 'bad.vue',
+      text: 'const narrow = window.innerWidth < 768;\nmatchMedia("(min-width: 1024px)");',
+    },
+  ]);
+  if (bpFail.failures.length === 2)
+    console.log('  ok  JS 断点：字面量比较与 min-width 查询都被抓到');
+  else {
+    failed++;
+    console.error(`  ✗   JS 断点未拦截：${JSON.stringify(bpFail)}`);
+  }
+  // SPA 裸像素任意值禁用（ADR-076）
+  const arbitraryPass = checkSpaArbitraryValues([
+    {
+      name: 'ok.vue',
+      text: '<div class="max-w-[var(--ui-shell-max)] min-h-15 grid-cols-[auto_1fr]" />',
+    },
+  ]);
+  if (arbitraryPass.failures.length === 0 && arbitraryPass.scanned === 2)
+    console.log('  ok  任意值：令牌/间距刻度/布局模板放行');
+  else {
+    failed++;
+    console.error(`  ✗   任意值误报：${JSON.stringify(arbitraryPass)}`);
+  }
+  const arbitraryFail = checkSpaArbitraryValues([
+    { name: 'bad.vue', text: '<div class="max-w-[1920px] rounded-[8px] bg-[#fff]" />' },
+  ]);
+  if (arbitraryFail.failures.length === 3) console.log('  ok  任意值：裸 px/hex 三处全被抓到');
+  else {
+    failed++;
+    console.error(`  ✗   任意值未拦截：${JSON.stringify(arbitraryFail)}`);
+  }
+  // 抽屉内组件禁用视口断点（ADR-070）
+  const drawerMediaPass = checkDrawerScopedMediaQueries([
+    {
+      name: 'ok.css',
+      text: '@container mv-drawer (max-width: 540px) { .mv-season-row { gap: 8px; } }',
+    },
+  ]);
+  if (drawerMediaPass.failures.length === 0) console.log('  ok  抽屉断点：@container 放行');
+  else {
+    failed++;
+    console.error(`  ✗   抽屉断点误报：${JSON.stringify(drawerMediaPass)}`);
+  }
+  const drawerMediaFail = checkDrawerScopedMediaQueries([
+    { name: 'bad.css', text: '@media (max-width: 480px) { .mv-season-row { gap: 8px; } }' },
+  ]);
+  if (drawerMediaFail.failures.some((f) => f.includes('@container mv-drawer')))
+    console.log('  ok  抽屉断点：@media 里写抽屉组件变红');
+  else {
+    failed++;
+    console.error(`  ✗   抽屉断点未拦截：${JSON.stringify(drawerMediaFail)}`);
+  }
+  // 浮层阴影基线棘轮（ADR-063）
+  const shadowPass = checkOverlayShadowBaseline(
+    [
+      {
+        name: 'ok.css',
+        text: '.a { box-shadow: var(--umm-shadow-card); } .b { box-shadow: none; }',
+      },
+    ],
+    0,
+  );
+  if (shadowPass.failures.length === 0 && shadowPass.count === 0)
+    console.log('  ok  阴影基线：令牌引用不计入字面量');
+  else {
+    failed++;
+    console.error(`  ✗   阴影基线：${JSON.stringify(shadowPass)}`);
+  }
+  const shadowFail = checkOverlayShadowBaseline(
+    [{ name: 'bad.css', text: '.c { box-shadow: 0 4px 16px rgb(0 0 0 / 0.1); }' }],
+    0,
+  );
+  if (shadowFail.failures.some((f) => f.includes('超过基线')))
+    console.log('  ok  阴影基线：字面量超基线变红');
+  else {
+    failed++;
+    console.error(`  ✗   阴影基线超限：${JSON.stringify(shadowFail)}`);
+  }
+  // SPA 旧 shadcn 动画工具类禁令（ADR-060）
+  const animPass = checkSpaLegacyAnimationUtilities([
+    { name: 'ok.css', css: '.a { animation: fade 200ms var(--ui-ease-out); }' },
+  ]);
+  if (animPass.failures.length === 0) console.log('  ok  SPA 动效：Transition/令牌写法通过');
+  else {
+    failed++;
+    console.error(`  ✗   SPA 动效：${JSON.stringify(animPass)}`);
+  }
+  const animFail = checkSpaLegacyAnimationUtilities([
+    { name: 'bad.css', css: '.animate-in { animation-name: umm-enter; }' },
+  ]);
+  if (animFail.failures.some((f) => f.includes('ADR-060')))
+    console.log('  ok  SPA 动效：shadcn .animate-in 变红');
+  else {
+    failed++;
+    console.error(`  ✗   SPA 动效 animate-in：${JSON.stringify(animFail)}`);
+  }
+  const textTierFail = checkSpaLegacyAnimationUtilities([
+    { name: 'tier.css', css: '.text-secondary-content { color: red; }' },
+  ]);
+  if (textTierFail.failures.some((f) => f.includes('text-secondary-content')))
+    console.log('  ok  SPA 动效：旧三级文字色类变红');
+  else {
+    failed++;
+    console.error(`  ✗   SPA 文字色：${JSON.stringify(textTierFail)}`);
+  }
+  // SPA 流式字号禁令（ADR-054）
+  const spaPass = checkSpaFluidTypography([
+    { name: 'ok.css', css: '.a { font-size: var(--ui-font-size-body); }' },
+    { name: 'ok2.css', css: '.b { font-size: 12px; }' },
+  ]);
+  if (spaPass.failures.length === 0 && spaPass.decls === 2)
+    console.log('  ok  SPA 字号：固定 px / 角色令牌通过');
+  else {
+    failed++;
+    console.error(`  ✗   SPA 字号：${JSON.stringify(spaPass)}`);
+  }
+  const spaFail = checkSpaFluidTypography([
+    { name: 'bad.css', css: '.c { font-size: clamp(1rem, 1vw, 2rem); }' },
+  ]);
+  if (spaFail.failures.some((f) => f.includes('fluid font-size')))
+    console.log('  ok  SPA 字号：clamp() 流式变红');
+  else {
+    failed++;
+    console.error(`  ✗   SPA 字号 clamp：${JSON.stringify(spaFail)}`);
+  }
+  const legacyFail = checkSpaFluidTypography([
+    { name: 'legacy.css', css: '.umm-font-h1 { color: red; }' },
+  ]);
+  if (legacyFail.failures.some((f) => f.includes('legacy .umm-font-h1')))
+    console.log('  ok  SPA 字号：旧 .umm-font-* 工具类变红');
+  else {
+    failed++;
+    console.error(`  ✗   SPA 字号 legacy：${JSON.stringify(legacyFail)}`);
+  }
   if (failed > 0) {
-    console.error(`ds self-test FAILED (${failed}/4)`);
+    console.error(`ds self-test FAILED (${failed} failing cases)`);
     process.exit(1);
   }
-  console.log('ds self-test OK (4 cases)');
+  console.log('ds self-test OK (39 cases)');
   process.exit(0);
 }
 
@@ -854,6 +1798,17 @@ for (const name of overlayCssFiles) {
       );
     }
   }
+  // Custom-property bypass: `font-size: var(--umm-star-font)` used to skip the
+  // scale check entirely even when the property held 22/30/34/38/42/46px.
+  for (const m of css.matchAll(/(--umm-[\w-]*font[\w-]*):\s*(\d+(?:\.\d+)?px)\s*;/g)) {
+    ratchetDecls++;
+    const value = m[2];
+    if (!ALLOWED_FONTS.has(value)) {
+      failures.push(
+        `${name}: ${m[1]} ${value} is off the iOS font scale (allowed: 11/12/13/14/16/20/24/28/48)`,
+      );
+    }
+  }
 }
 if (overlayCssFiles.length === 0 || ratchetDecls === 0) {
   failures.push('overlay geometry ratchet matched nothing (styles dir empty or regex drift)');
@@ -867,6 +1822,242 @@ const globalTs = read('src/entrypoints/content/styles/global.ts');
 const symmetry = checkUmmSymmetry(globalTs);
 for (const f of symmetry.failures) failures.push(f);
 ok(`--umm-* light/dark key symmetry (${symmetry.pairs} pairs)`);
+
+// ---------- 5. 大屏密度档完整性 + web app 排版令牌化（ADR-046）----------
+const webUiSrcDir = path.resolve(root, '../../packages/web-ui/src');
+const density = checkDensityTiers(fs.readFileSync(path.join(webUiSrcDir, 'theme.css'), 'utf8'));
+for (const f of density.failures) failures.push(f);
+if (density.failures.length === 0)
+  ok(`theme.css density tiers complete (${density.tiers} tiers × ${density.roles} roles)`);
+
+const webAppSrcDir = path.resolve(root, '../../apps/web/src');
+/** 递归收集 .css（apps/web 无 SFC `<style>` 块，故只需扫样式文件）。 */
+function collectCss(dir, acc = []) {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) collectCss(full, acc);
+    else if (entry.name.endsWith('.css')) acc.push(full);
+  }
+  return acc;
+}
+const webAppCss = collectCss(webAppSrcDir)
+  .map((full) => ({
+    name: path.relative(path.resolve(root, '../..'), full).replaceAll('\\', '/'),
+    css: fs.readFileSync(full, 'utf8'),
+  }))
+  .sort((a, b) => a.name.localeCompare(b.name));
+const typography = checkAppTypography(webAppCss);
+for (const f of typography.failures) failures.push(f);
+if (typography.failures.length === 0)
+  ok(
+    `web app typography on role tokens (${typography.decls} font-size decls, ${webAppCss.length} files)`,
+  );
+
+// 扩展 SPA 层（libraries/styles）的流式字号禁令（ADR-054）：零基线棘轮。
+const spaStylesDir = path.join(root, 'src/libraries/styles');
+const spaCss = collectCss(spaStylesDir)
+  .map((full) => ({
+    name: path.relative(path.resolve(root, '../..'), full).replaceAll('\\', '/'),
+    css: fs.readFileSync(full, 'utf8'),
+  }))
+  .sort((a, b) => a.name.localeCompare(b.name));
+const spaLegacyAnim = checkSpaLegacyAnimationUtilities(spaCss);
+for (const f of spaLegacyAnim.failures) failures.push(f);
+if (spaLegacyAnim.failures.length === 0)
+  ok(`SPA motion: no shadcn animation utilities (${spaLegacyAnim.decls} rules scanned)`);
+
+// 旧式 rgba() 语法：扫注入层 + SPA + 标记模板里的样式（含 .ts 里的样式模板字符串与 .vue 的 <style>）。
+const rgbaSources = [];
+const collectTextFiles = (dir, acc = []) => {
+  if (!fs.existsSync(dir)) return acc;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) collectTextFiles(full, acc);
+    else if (/\.(css|vue|ts)$/.test(entry.name)) acc.push(full);
+  }
+  return acc;
+};
+for (const full of [
+  ...collectTextFiles(path.join(root, 'src/scenario')),
+  ...collectTextFiles(path.join(root, 'src/entrypoints/content')),
+  ...collectTextFiles(path.join(root, 'src/libraries/styles')),
+]) {
+  rgbaSources.push({
+    name: path.relative(path.resolve(root, '../..'), full).replaceAll('\\', '/'),
+    text: fs.readFileSync(full, 'utf8'),
+  });
+}
+const legacyRgba = checkLegacyRgba(rgbaSources);
+for (const f of legacyRgba.failures) failures.push(f);
+if (legacyRgba.failures.length === 0)
+  ok(`color syntax: no legacy rgba(r, g, b, a) (${legacyRgba.scanned} files)`);
+
+// 浮层阴影令牌化棘轮（ADR-063）：只统计「注入层」的样式文件。
+const overlayShadowFiles = collectCss(path.join(root, 'src/scenario/douban/styles'))
+  .map((full) => ({
+    name: path.relative(path.resolve(root, '../..'), full).replaceAll('\\', '/'),
+    text: fs.readFileSync(full, 'utf8'),
+  }))
+  .sort((a, b) => a.name.localeCompare(b.name));
+const shadowBaselinePath = path.join(root, 'scripts/overlay-shadow-baseline.json');
+const shadowBaseline = JSON.parse(fs.readFileSync(shadowBaselinePath, 'utf8')).literalShadows;
+const shadowCheck = checkOverlayShadowBaseline(overlayShadowFiles, shadowBaseline);
+for (const f of shadowCheck.failures) failures.push(f);
+if (shadowCheck.failures.length === 0)
+  ok(
+    `overlay shadows: ${shadowCheck.count} literals (baseline ${shadowCheck.baseline}, tokenised rest)`,
+  );
+
+// 过渡时长令牌化棘轮（ADR-064）：三层样式一起扫（浮层 / legacy 注入 / SPA）。
+const durationSources = [];
+const collectMotionFiles = (dir, acc = []) => {
+  if (!fs.existsSync(dir)) return acc;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) collectMotionFiles(full, acc);
+    else if (/\.(css|vue|ts)$/.test(entry.name)) acc.push(full);
+  }
+  return acc;
+};
+for (const full of [
+  ...collectMotionFiles(path.join(root, 'src/scenario')),
+  ...collectMotionFiles(path.join(root, 'src/entrypoints/content')),
+  ...collectMotionFiles(path.join(root, 'src/libraries/styles')),
+]) {
+  durationSources.push({
+    name: path.relative(path.resolve(root, '../..'), full).replaceAll('\\', '/'),
+    text: fs.readFileSync(full, 'utf8'),
+  });
+}
+const durationBaseline = JSON.parse(
+  fs.readFileSync(path.join(root, 'scripts/overlay-duration-baseline.json'), 'utf8'),
+).literalDurations;
+const durationCheck = checkDurationBaseline(durationSources, durationBaseline);
+for (const f of durationCheck.failures) failures.push(f);
+if (durationCheck.failures.length === 0)
+  ok(
+    `transition durations: ${durationCheck.count} literals (baseline ${durationCheck.baseline}, tokenised rest)`,
+  );
+
+// 缓动曲线令牌化棘轮（ADR-065）：与时长同一批文件（三层样式）。
+const easingBaseline = JSON.parse(
+  fs.readFileSync(path.join(root, 'scripts/overlay-easing-baseline.json'), 'utf8'),
+).literalCurves;
+const easingCheck = checkEasingBaseline(durationSources, easingBaseline);
+for (const f of easingCheck.failures) failures.push(f);
+if (easingCheck.failures.length === 0)
+  ok(
+    `transition easings: ${easingCheck.count} literal cubic-bezier (baseline ${easingCheck.baseline})`,
+  );
+
+// 抽屉内组件禁用视口断点（ADR-070）：抽屉在 apps/web（`webAppCss`），不是扩展 SPA。
+const drawerMedia = checkDrawerScopedMediaQueries(webAppCss);
+for (const f of drawerMedia.failures) failures.push(f);
+if (drawerMedia.failures.length === 0)
+  ok(`drawer-scoped breakpoints: 0 viewport @media in ${drawerMedia.scanned} max-width blocks`);
+
+/**
+ * 就近的 .vue/.ts 收集器（ADR-076）：本段在文件前段执行，不能依赖后段定义的 `collectVueSources`
+ * （const 会触发 TDZ：`Cannot access 'collectVueSources' before initialization`）。
+ */
+function collectArbitrarySources(dir, acc = []) {
+  if (!fs.existsSync(dir)) return acc;
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) collectArbitrarySources(full, acc);
+    else if (/\.(vue|ts)$/.test(entry.name)) acc.push(full);
+  }
+  return acc;
+}
+
+// SPA 裸像素/色值任意值禁令（ADR-076）：扫 apps/web + 扩展 SPA 的 .vue/.ts。
+const spaArbitrary = checkSpaArbitraryValues([
+  ...webAppCss.map((entry) => ({ name: entry.name, text: entry.css })),
+  ...[
+    ...collectArbitrarySources(path.join(root, 'src/entrypoints')),
+    ...collectArbitrarySources(webAppSrcDir),
+  ].map((full) => ({
+    name: path.relative(path.resolve(root, '../..'), full).replaceAll('\\', '/'),
+    text: fs.readFileSync(full, 'utf8'),
+  })),
+]);
+for (const f of spaArbitrary.failures) failures.push(f);
+if (spaArbitrary.failures.length === 0)
+  ok(`SPA arbitrary values: 0 raw length/color (${spaArbitrary.scanned} arbitrary values scanned)`);
+
+// 断点阶梯（ADR-083）：全部 CSS（注入层 + SPA + web-ui + web）。
+const bpLadder = checkBreakpointLadder(
+  DUP_TOKEN_DIRS.flatMap((dir) =>
+    collectCss(dir).map((full) => ({
+      name: path.relative(path.resolve(root, '../..'), full).replaceAll('\\', '/'),
+      css: fs.readFileSync(full, 'utf8'),
+    })),
+  ),
+);
+for (const f of bpLadder.failures) failures.push(f);
+if (bpLadder.failures.length === 0)
+  ok(`breakpoint ladder: 0 off-ladder breakpoints (${bpLadder.scanned} media queries)`);
+
+// JS 侧断点判定（ADR-080）：扫 web-ui 原语、web 应用、扩展 SPA。
+const jsBreakpoints = checkJsBreakpoints(
+  [
+    ...collectArbitrarySources(webAppSrcDir),
+    ...collectArbitrarySources(path.join(root, '../../packages/web-ui/src')),
+    ...collectArbitrarySources(path.join(root, 'src/entrypoints')),
+  ].map((full) => ({
+    name: path.relative(path.resolve(root, '../..'), full).replaceAll('\\', '/'),
+    text: fs.readFileSync(full, 'utf8'),
+  })),
+);
+for (const f of jsBreakpoints.failures) failures.push(f);
+if (jsBreakpoints.failures.length === 0)
+  ok(`JS breakpoints: 0 viewport-literal decisions (${jsBreakpoints.scanned} lines scanned)`);
+
+// 同值重复声明（ADR-077）：SPA 主样式文件。
+const dupDecls = checkDuplicateTokenDeclarations(
+  DUP_TOKEN_DIRS.flatMap((dir) =>
+    collectCss(dir).map((full) => ({
+      name: path.relative(path.resolve(root, '../..'), full).replaceAll('\\', '/'),
+      css: fs.readFileSync(full, 'utf8'),
+    })),
+  ),
+);
+for (const f of dupDecls.failures) failures.push(f);
+if (dupDecls.failures.length === 0)
+  ok(
+    `custom properties: 0 same-value duplicates (${dupDecls.scanned} declarations in ${DUP_TOKEN_DIRS.length} roots)`,
+  );
+
+const spaTypography = checkSpaFluidTypography(spaCss);
+for (const f of spaTypography.failures) failures.push(f);
+if (spaTypography.failures.length === 0)
+  ok(`SPA typography: no fluid font-size (${spaTypography.decls} decls, ${spaCss.length} files)`);
+
+// 原语与应用 SFC 里的任意字号（Tailwind `text-[15px]`）：CSS 守卫看不到这一层。
+const collectVueSources = (dir, acc = []) => {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) collectVueSources(full, acc);
+    else if (entry.name.endsWith('.vue')) acc.push(full);
+  }
+  return acc;
+};
+const vueSources = [...collectVueSources(webUiSrcDir), ...collectVueSources(webAppSrcDir)]
+  .map((full) => ({
+    name: path.relative(path.resolve(root, '../..'), full).replaceAll('\\', '/'),
+    source: fs.readFileSync(full, 'utf8'),
+  }))
+  .sort((a, b) => a.name.localeCompare(b.name));
+const vueTypography = checkVueTypography(vueSources);
+for (const f of vueTypography.failures) failures.push(f);
+if (vueTypography.failures.length === 0)
+  ok(`primitive/app SFC typography on roles (${vueSources.length} files, 0 arbitrary text-[..px])`);
+const roleLineHeight = checkRoleLineHeight(vueSources);
+for (const f of roleLineHeight.failures) failures.push(f);
+if (roleLineHeight.failures.length === 0)
+  ok(
+    `role line-height not pinned (${vueSources.length} files, ${roleLineHeight.matches} fixed leading)`,
+  );
 
 // ---------- result ----------
 if (failures.length) {

@@ -95,7 +95,12 @@ export async function smoke(page: Page): Promise<void> {
 
   // 3) 抽屉：打开 + 滚动锁 + Escape 关闭
   await page.locator('.mv-wall .mv-card').first().click();
-  await expect(page.locator('.mv-drawer')).toBeVisible();
+  /*
+   * 详情是 defineAsyncComponent 的懒 chunk（ADR-038）。WebKit 首次冷加载实测 3.6s，
+   * 全量套件高负载下会超过默认 5s（不是功能回归：单独复跑 3 轮均能打开）。
+   * 给冷 chunk 留 15s，仍以「是否打开」为硬断言。
+   */
+  await expect(page.locator('.mv-drawer')).toBeVisible({ timeout: 15_000 });
   const locked = await page.evaluate(() => ({
     overflow: document.body.style.overflow,
     inert: document.getElementById('app')?.hasAttribute('inert') ?? null,
@@ -103,12 +108,18 @@ export async function smoke(page: Page): Promise<void> {
   expect(locked.overflow, '抽屉打开时锁定页面滚动').toBe('hidden');
   expect(locked.inert, '抽屉打开时背景 inert').toBe(true);
   await page.keyboard.press('Escape');
-  await expect(page.locator('.mv-drawer')).toBeHidden();
+  /*
+   * 关闭断言与上面的打开断言同理：全量套件（chromium+firefox+webkit 三引擎）高负载下，
+   * WebKit 的退场过渡 + 主线程调度实测会超过默认 5s（2026-12-01 全量跑红、单独复跑 1.3min 全绿）。
+   * 放宽到 10s 只影响「等多久才判失败」，判据仍是必须消失；正常负载约 300ms 完成。
+   */
+  await expect(page.locator('.mv-drawer')).toBeHidden({ timeout: 10_000 });
 
   // 4) 对话框焦点陷阱：连续 Tab 不得逃出面板
   await page.getByRole('button', { name: '＋ 添加条目' }).click();
   const dialog = page.getByRole('dialog', { name: '添加条目' });
-  await expect(dialog).toBeVisible();
+  // CreateMovieDialog 同为 defineAsyncComponent；WebKit 冷启动实测可超过默认 5s。
+  await expect(dialog).toBeVisible({ timeout: 15_000 });
   for (let i = 0; i < 14; i += 1) await page.keyboard.press('Tab');
   expect(
     await page.evaluate(() => {
@@ -123,7 +134,7 @@ export async function smoke(page: Page): Promise<void> {
   // 4b) 校验错误态：字段错误、aria-invalid、焦点定位在 FF/WK 同样成立（数字输入行为各引擎有差异）
   await page.getByRole('button', { name: '＋ 添加条目' }).click();
   const createDialog = page.getByRole('dialog', { name: '添加条目' });
-  await expect(createDialog).toBeVisible();
+  await expect(createDialog).toBeVisible({ timeout: 15_000 });
   await createDialog.getByRole('button', { name: '创建', exact: true }).click();
   await expect(createDialog.getByText('请填写标题'), '空提交给字段错误').toBeVisible();
   await expect(page.locator('#mv-create-title'), '标题声明 aria-invalid').toHaveAttribute(

@@ -109,7 +109,13 @@ test.describe('UI_COMPONENT_STYLES — usl 变量链 + 旧 fallback 保底', () 
   });
 
   test('主题过渡存在（动态切换平滑）', () => {
-    expect(UI_COMPONENT_STYLES).toContain('transition: background-color 0.3s ease');
+    /*
+     * ADR-064：时长不再写死字面量，改断言「来自时长刻度」——这样既钉住「主题过渡存在」，
+     * 又禁止任何人再把 0.3s 这类魔法数字写回组件样式。
+     */
+    expect(UI_COMPONENT_STYLES).toContain(
+      'transition: background-color var(--umm-dur-slower) ease',
+    );
   });
 
   test('禁止裸 hex 声明：所有 hex 只在 var() fallback 内', () => {

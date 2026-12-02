@@ -111,9 +111,7 @@ test.describe('详情页合成跳转', () => {
     });
     expect(hostSubject, 'fixture URL must carry a subject id').toBe(SUBJECT_ID);
 
-    const links = page.locator(
-      `${DETAIL_OVERLAY} .umm-section-link span[style*="cursor: pointer"]`,
-    );
+    const links = page.locator(`${DETAIL_OVERLAY} .umm-section-link a`);
     const count = await links.count();
     expect(count, 'the detail page exposes no synthetic section links').toBeGreaterThan(0);
 

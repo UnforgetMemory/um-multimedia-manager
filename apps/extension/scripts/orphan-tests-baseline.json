@@ -1,6 +1,5 @@
 {
   "uncovered": [
-    "src/scenario/douban/css-map.ts",
     "src/scenario/douban/main.ts",
     "src/scenario/douban/mount-factory.ts",
     "src/scenario/douban/pages/albums/config.ts",

@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import {
   composeStylesForPage,
+  composeStylesForPageLazy,
   getPageStyleChunks,
   getRegisteredCssPresets,
 } from '@/scenario/douban/css-composer';
@@ -12,14 +13,18 @@ import {
  * 冻结三件事：
  * 1. preset 内容与顺序（BASE_SHARED 前置 + 页内追加）；
  * 2. preset 引用的 chunk 名与 css-map 登记表**双向**对齐（无缺登记、无孤儿死重）；
- * 3. composeStylesForPage 对给定 map 的选择/跳过/拼接行为。
+ * 3. composeStylesForPage 对给定 map 的选择/跳过/拼接行为；
+ * 4. lazy 版本（生产路径）的失败策略：共享块缺失必须 reject，页级块缺失只报告。
  */
 
-/** 从 css-map.ts 源码解析 cssMap 的键清单（避免 node 侧 ?raw import）。 */
+/**
+ * 从 css-assets.ts 的 CSS_CHUNK_NAMES 解析登记表（ADR-086：登记表从 css-map.ts 的
+ * 45 个 `?raw` 静态导入改成了纯名字数组，源码可直接解析，node 侧无需任何 CSS loader）。
+ */
 function parseCssMapKeys(): string[] {
-  const src = readFileSync('src/scenario/douban/css-map.ts', 'utf8');
-  const body = src.slice(src.indexOf('export const cssMap'));
-  return [...body.matchAll(/^\s+'?([a-z][a-z0-9-]*)'?:\s*\w+Css,/gm)].map((m) => m[1]!);
+  const src = readFileSync('src/scenario/douban/css-assets.ts', 'utf8');
+  const block = src.slice(src.indexOf('CSS_CHUNK_NAMES = ['), src.indexOf('] as const'));
+  return [...block.matchAll(/'([a-z][a-z0-9-]*)'/g)].map((m) => m[1] ?? '');
 }
 
 const BASE_SHARED = [
@@ -91,5 +96,48 @@ test.describe('douban css-composer — preset→样式集纯映射', () => {
     expect(css).not.toContain('/* === interest === */');
     expect(css).toContain('/* === extra === */');
     expect(css.indexOf('/* === base === */')).toBeLessThan(css.indexOf('/* === extra === */'));
+  });
+});
+
+test.describe('composeStylesForPageLazy — 生产路径的失败策略（ADR-091）', () => {
+  const loaderFor = (missingNames: string[]) => async (names: readonly string[]) => {
+    const chunks: Record<string, string> = {};
+    const missing: string[] = [];
+    for (const name of names) {
+      if (missingNames.includes(name)) missing.push(name);
+      else chunks[name] = `/* ${name} */`;
+    }
+    return { chunks, missing };
+  };
+
+  test('共享块缺失 → reject（不得以无样式壳继续挂载）', async () => {
+    const reported: string[][] = [];
+    await expect(
+      composeStylesForPageLazy('detail', loaderFor(['base']), {
+        onMissing: (missing) => reported.push(missing),
+      }),
+      '缺 base.css 必须抛错，交给 runPageMount 拆壳重试',
+    ).rejects.toThrow(/shared chunks missing: base/);
+    expect(reported, '共享块缺失不走 onMissing 降级路径').toEqual([]);
+  });
+
+  test('页级块缺失 → 返回其余 CSS 并报告缺口', async () => {
+    const reported: string[][] = [];
+    const css = await composeStylesForPageLazy('detail', loaderFor(['detail']), {
+      onMissing: (missing) => reported.push(missing),
+    });
+    expect(reported, '页级缺口必须回传').toEqual([['detail']]);
+    expect(css, '共享块仍应拼进结果').toContain('/* base */');
+    expect(css, '缺失的页级块不应出现空段').not.toContain('/* detail */');
+  });
+
+  test('全部就绪 → 按 preset 顺序拼接，且不调用 onMissing', async () => {
+    const reported: string[][] = [];
+    const css = await composeStylesForPageLazy('detail', loaderFor([]), {
+      onMissing: (missing) => reported.push(missing),
+    });
+    expect(reported).toEqual([]);
+    const order = [...css.matchAll(/\/\* ([a-z-]+) \*\//g)].map((m) => m[1]);
+    expect(order).toEqual([...getPageStyleChunks('detail')]);
   });
 });

@@ -27,11 +27,15 @@ const SCAN_DIRS = [
   '../../apps/web/tests',
   '../../apps/mcp/src',
 ];
-const SCAN_EXT = new Set(['.ts', '.js', '.vue']);
+// ADR-067：`.mjs` 之前不在列表里，导致 apps/web/tests/probes/ui-states.mjs 长到 1499 行也无人发现。
+// 探针/脚本同样是「单文件职责」契约的一部分，纳入扫描并用下面的棘轮登记存量。
+const SCAN_EXT = new Set(['.ts', '.js', '.vue', '.mjs']);
 
 /** 存量违规基线（相对仓库根，行数只降不升；空数组 = 全面达标）。 */
 const RATCHET = new Set([
   // X9-A wave split all 8 baselined files to zero; any new violation now fails hard.
+  // ADR-067 登记的 .mjs 探针存量：ADR-071/072/073/074 已全部拆分清零（基线为空 = 需求 9 真实达成）。
+  // 键的形式是 path.relative(apps/extension, file)，即 `../web/tests/…`（不是 SCAN_DIRS 里那种 ../../ 形式）
 ]);
 
 function walk(dir, out = []) {

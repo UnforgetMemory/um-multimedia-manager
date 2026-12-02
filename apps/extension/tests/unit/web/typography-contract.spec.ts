@@ -6,6 +6,10 @@
  * 同一层级在不同页面大小不一；且 500 字重不在刻度（400/600/700）内。
  *
  * 刻度单一来源：packages/web-ui/src/theme.css 的 `--ui-font-size-*` / `text-ui-*` 角色类。
+ *
+ * 2026-12-01（ADR-054）：SPA 侧最后一批流式令牌（21 个 `--umm-font-*-{size,weight,line-height}`）与
+ * 零引用的 `.umm-font-*` 工具类已从 `libraries/styles/style.css` 删除；那条链路的守卫在
+ * `npm run ds:check` 的「SPA typography: no fluid font-size」（本 spec 只守模板/内联样式）。
  * 本守卫覆盖 SPA 入口与 SPA 直接渲染的共享壳组件；同时要求 <style> 里的字号走令牌。
  */
 import { readFileSync, readdirSync, statSync } from 'node:fs';

@@ -180,7 +180,34 @@ test('入场类与视口严格一致：卡片拿到 enter 类当且仅当它落�
   expect(visible, '视口内一张卡片都没有（首屏没建卡或窗口太窄）').toBeGreaterThan(0);
   expect(visible, '全部卡片都在视口内：双向判据会退化成单向').toBeLessThan(audit.cards.length);
 
-  const mismatched = audit.cards.filter((c) => c.enter !== c.visible);
-  expect(mismatched.length, '入场类与视口不相符（入场调用断了，或逐分区那次调用丢了）').toBe(0);
+  // 入场类是 IntersectionObserver 回调写入的：回调按帧对齐，主线程繁忙时会晚落
+  // （全量套件跑到这条时实测偶发 2 张卡还没拿到类）。产品契约是「最终一致」，
+  // 因此断言**收敛**而不是冻结单帧快照——持续不一致仍会在超时后红。
+  await expect
+    .poll(
+      () =>
+        page.evaluate(
+          ({ id, cls }) => {
+            const root = document.getElementById(id)?.shadowRoot ?? null;
+            const sections = Array.from(root?.querySelectorAll<HTMLElement>(`.${cls}`) ?? []);
+            const cards = sections.flatMap((s) =>
+              Array.from(s.querySelectorAll<HTMLElement>('.umm-card')),
+            );
+            const vh = window.innerHeight;
+            return cards.filter((c) => {
+              const r = c.getBoundingClientRect();
+              const visible = r.top < vh && r.bottom > 0;
+              return c.classList.contains('umm-sht-enter') !== visible;
+            }).length;
+          },
+          { id: OVERLAY_ID, cls: SECTION_CLASS },
+        ),
+      {
+        message: '入场类与视口不相符（入场调用断了，或逐分区那次调用丢了）',
+        timeout: 5_000,
+        intervals: [50, 100, 200, 400],
+      },
+    )
+    .toBe(0);
   await page.close();
 });

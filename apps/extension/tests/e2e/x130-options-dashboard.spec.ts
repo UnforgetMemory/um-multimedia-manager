@@ -23,7 +23,7 @@ test.describe('概览数据中心仪表台', () => {
     });
     await expect(extPage.getByRole('heading', { name: '数据中心' })).toBeVisible();
 
-    // KPI 带（7 张）
+    // KPI 带（4 张）
     await expect(extPage.locator('[data-analytics-kpi]')).toHaveCount(4);
     // 趋势面积图：30 个数据点
     const trend = extPage.locator('[data-analytics-trend]');

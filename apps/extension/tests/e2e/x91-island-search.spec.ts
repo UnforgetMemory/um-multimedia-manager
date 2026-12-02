@@ -297,10 +297,14 @@ test.describe('导航岛搜索：两条归一时序 / 分频道跳转 / IME / lo
 
     const opened = await waitTabs(extContext, known);
     expect(opened.length, '首次回车应开一个标签').toBe(1);
+    /*
+     * 第二次回车必须落在 800ms 的 loading 窗口内，所以**紧接着**上一次回车按下去，
+     * 断言放到后面：此前先断言 `toBeDisabled()` + spinner 再按，全量跑时两次往返可能
+     * 已经跨过窗口边界（实测 2026-12-01：单跑 17 passed、全量跑红为「又开了标签」）。
+     */
+    await input.press('Enter');
     await expect(page.locator(SUBMIT)).toBeDisabled();
     await expect(page.locator('.umm-island-spinner')).toBeVisible();
-
-    await input.press('Enter');
     await page.waitForTimeout(600);
     // Count every new page, not just committed ones: an about:blank popup is
     // still a second `window.open` (filtering those out is what made an earlier

@@ -47,6 +47,7 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
+const { stripComments } = require('./lib/strip-comments.cjs');
 
 const root = path.resolve(__dirname, '..');
 /**
@@ -282,6 +283,7 @@ function codeOf(abs) {
  * 此类写法在本仓库当前不存在；若未来引入，需改走 AST 解析。
  */
 function extractImports(code) {
+  code = stripComments(code);
   const specs = [];
   const patterns = [
     /(?:from|import)\s*(?:type\s*)?\(?\s*['"]([^'"]+)['"]/g,
@@ -478,6 +480,55 @@ for (const abs of files) {
 }
 log(`  ok  E. 已检查 ${contentScriptCount} 个内容脚本文件`);
 
+// ---------- E3. 注入界面的交互语义（ADR-051）----------
+// 背景：浮层里「可点元素」曾长期是 `<div>/<span>` + click handler —— 键盘不可达、屏幕阅读器
+// 识别不到，而且让 e2e 只能锁 role=button/tabindex 这类合成语义（ADR-050 里 6 条长红就是这么来的）。
+// 现在可点元素一律是真 `<a>`/`<button>`（实测全仓此类裸挂 click 的 div/span 归零）。
+// 这条是**零基线棘轮**：新增 `<div @click>` 必须写成 role + tabindex（或改用 a/button）。
+const INTERACTIVE_TAG_RE = /<(div|span)\b/g;
+const CLICK_MARK_RE = /@click|onclick|addEventListener\(\s*['"]click/;
+/** 取起始标签的属性区（到该标签的 `>` 为止；引号内的 `>` 不截断）。 */
+function startTagOf(code, fromIndex) {
+  let quote = '';
+  for (let i = fromIndex; i < code.length && i < fromIndex + 1500; i++) {
+    const ch = code[i];
+    if (quote) {
+      if (ch === quote) quote = '';
+      continue;
+    }
+    if (ch === '"' || ch === "'" || ch === '`') quote = ch;
+    else if (ch === '>') return code.slice(fromIndex, i + 1);
+  }
+  return '';
+}
+let interactiveSemanticsChecked = 0;
+let bareClickDivs = 0;
+for (const abs of files) {
+  const rel = relOf(abs);
+  if (!isContentScript(rel) && !rel.includes('scenario/')) continue;
+  if (!/\.(vue|ts)$/.test(rel)) continue;
+  const code = codeOf(abs);
+  interactiveSemanticsChecked++;
+  for (const match of code.matchAll(INTERACTIVE_TAG_RE)) {
+    const tag = startTagOf(code, match.index);
+    if (!tag || !CLICK_MARK_RE.test(tag)) continue;
+    // 键盘/语义兜底：role + tabindex 二者都有才算可接受（只写一个仍是不可达/无角色）
+    const hasRole = /\brole\s*=|\b:role\s*=/.test(tag);
+    const hasTabindex = /\btabindex\s*=|\b:tabindex\s*=/.test(tag);
+    if (hasRole && hasTabindex) continue;
+    bareClickDivs++;
+    const line = code.slice(0, match.index).split('\n').length;
+    fail(
+      `E3. 注入界面里的 <${match[1]}> 裸挂 click（需 role+tabindex，或改用 <a>/<button>）：` +
+        `${rel}:${line}`,
+    );
+  }
+}
+log(
+  `  ok  E3. 已检查 ${interactiveSemanticsChecked} 个注入界面文件的交互语义` +
+    `（裸 click 的 div/span：${bareClickDivs}）`,
+);
+
 // ---------- F. 解析/策略分离契约 ----------
 
 /**
@@ -513,6 +564,81 @@ for (const abs of files) {
   });
 }
 log(`  ok  F. 已检查 ${unpackCallSites} 个 unpackageDataset 调用点`);
+
+// ---------- H. 共享层 composable 的消费方数量（ADR-039 / ADR-049）----------
+// ADR-039：「≥2 个真实消费方才提取」。这条规则此前**没有守卫**——共享层（web-ui 原语库、
+// extension feature/、douban shared/）里出现只有一个消费方的 composable 也不会有任何信号，
+// 实测 `feature/composables/use-debounced-query.ts` 就只有 `use-record-lookup` 一个消费者。
+//
+// 判据：只统计**非测试**导入方（测试直连模块不算消费方——那正是被清理的那种情形）。
+// 范围刻意只覆盖「共享层」：应用/页面本地（`apps/web/src/movies/use-*.ts`、
+// `scenario/**/pages/*/composables/`）允许单消费者——它们是 600 行尺寸上限的泄压阀
+// （实测 MoviesView.vue 592 行 / 上限 600），属「内聚拆分」而非「复用抽象」。
+// 共享层目录（相对仓库根）。scenario 下各级 shared/composables 由下方递归收集。
+const REPO_ROOT_DIR = path.resolve(root, '..', '..');
+const SHARED_COMPOSABLE_ROOTS = [
+  'packages/web-ui/src/composables',
+  'apps/extension/src/feature/composables',
+];
+/** 收集所有「共享层」composable 文件（含 scenario 下各级 shared/composables）。 */
+function collectSharedComposables() {
+  const out = [];
+  const addDir = (absDir) => {
+    for (const entry of fs.readdirSync(absDir, { withFileTypes: true })) {
+      if (entry.isFile() && /^use-[a-z0-9-]+\.ts$/.test(entry.name)) {
+        out.push(path.join(absDir, entry.name));
+      }
+    }
+  };
+  for (const rel of SHARED_COMPOSABLE_ROOTS) {
+    const abs = path.resolve(REPO_ROOT_DIR, rel);
+    if (fs.existsSync(abs)) addDir(abs);
+  }
+  const scenarioRoot = path.resolve(REPO_ROOT_DIR, 'apps/extension/src/scenario');
+  const walkShared = (d) => {
+    for (const entry of fs.readdirSync(d, { withFileTypes: true })) {
+      if (!entry.isDirectory()) continue;
+      const full = path.join(d, entry.name);
+      if (entry.name === 'composables' && full.split(path.sep).includes('shared')) addDir(full);
+      else walkShared(full);
+    }
+  };
+  if (fs.existsSync(scenarioRoot)) walkShared(scenarioRoot);
+  return out;
+}
+// 消费方统计要跨 workspace（web-ui 原语库、apps/web、extension），因此独立走一遍全仓 src，
+// 不复用 arch 的 extension-only 文件集（那会把 web-ui 的消费者算成 0）。
+const consumerSources = [];
+const walkConsumers = (dir) => {
+  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
+    const full = path.join(dir, entry.name);
+    if (entry.isDirectory()) {
+      if (!/node_modules|dist|tests|test-results/.test(entry.name)) walkConsumers(full);
+    } else if (/\.(vue|ts)$/.test(entry.name) && !entry.name.endsWith('.d.ts')) {
+      consumerSources.push({ abs: full, code: fs.readFileSync(full, 'utf8') });
+    }
+  }
+};
+for (const rel of ['packages/web-ui/src', 'apps/web/src', 'apps/extension/src']) {
+  const abs = path.resolve(REPO_ROOT_DIR, rel);
+  if (fs.existsSync(abs)) walkConsumers(abs);
+}
+const sharedComposables = collectSharedComposables();
+for (const abs of sharedComposables) {
+  const base = path.basename(abs, '.ts');
+  const importRe = new RegExp(
+    `from\\s+['"][^'"]*\\/${base}['"]|import\\(\\s*['"][^'"]*\\/${base}['"]`,
+  );
+  const consumers = consumerSources.filter((s) => s.abs !== abs && importRe.test(s.code));
+  if (consumers.length < 2) {
+    fail(
+      `H. 共享层 composable 消费方不足（${consumers.length}）：` +
+        `${path.relative(REPO_ROOT_DIR, abs).replace(/\\/g, '/')}` +
+        `（ADR-039/049：≥2 个真实消费方才放共享层；单消费者请下沉到消费方目录）`,
+    );
+  }
+}
+log(`  ok  H. 已检查 ${sharedComposables.length} 个共享层 composable 的消费方数量`);
 
 // ---------- 兄弟模块深路径（警告）—— 已退役（2026-10-09） ----------
 // 原规则针对 D6 前的 `features/` 兄弟子包；层名已改 `feature/`、子包拆入

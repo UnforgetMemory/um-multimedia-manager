@@ -124,10 +124,13 @@ test.describe('useLocaleSync', () => {
   test('a local LANGUAGE change flows into the global i18n locale', async () => {
     const h = await mountLocaleSync();
     try {
+      expect(dom.window.document.documentElement.lang, '挂载时同步当前语言').toBe('zh-CN');
       fire({ language: { oldValue: 'zh-CN', newValue: 'en' } }, 'local');
       expect(h.localeValue()).toBe('en');
+      expect(dom.window.document.documentElement.lang, '切换英文后 html lang 必须跟随').toBe('en');
       fire({ language: { oldValue: 'en', newValue: 'zh-CN' } }, 'local');
       expect(h.localeValue()).toBe('zh-CN');
+      expect(dom.window.document.documentElement.lang).toBe('zh-CN');
     } finally {
       h.unmount();
     }

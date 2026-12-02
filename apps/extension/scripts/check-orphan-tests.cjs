@@ -23,6 +23,7 @@
  */
 const fs = require('node:fs');
 const path = require('node:path');
+const { stripComments } = require('./lib/strip-comments.cjs');
 
 const ROOT = path.resolve(__dirname, '..');
 /** 仓库根（W3 起本脚本位于 apps/extension/scripts）——packages/... 相对它解析。 */
@@ -73,6 +74,7 @@ function readRel(rel) {
 
 // Same specifier patterns as check-architecture.cjs (static/dynamic import, require).
 function extractImports(code) {
+  code = stripComments(code);
   const specs = [];
   const patterns = [
     /(?:from|import)\s*(?:type\s*)?\(?\s*['"]([^'"]+)['"]/g,
@@ -125,9 +127,7 @@ function resolveSpecifier(spec, fromRel) {
  * line-based rule reads their specifier rows as non-export statements.
  */
 function isPureReexportBarrel(code) {
-  const withoutComments = code
-    .replace(/\/\*[\s\S]*?\*\//g, '')
-    .replace(/(^|\n)\s*\/\/[^\n]*/g, '$1');
+  const withoutComments = stripComments(code);
   const statements = withoutComments
     .split(';')
     .map((chunk) => chunk.replace(/\s+/g, ' ').trim())
@@ -165,10 +165,24 @@ const SCOPE_ROOTS = [
 
 function collectScope() {
   const out = [];
+  const scanFailures = [];
   for (const { dir, base } of SCOPE_ROOTS) {
     const abs = path.join(base, dir);
-    if (!fs.existsSync(abs)) continue;
-    out.push(...walk(abs).map((a) => path.relative(base, a).split(path.sep).join('/')));
+    if (!fs.existsSync(abs)) {
+      scanFailures.push(`${dir} (missing)`);
+      continue;
+    }
+    const files = walk(abs);
+    if (files.length === 0) {
+      scanFailures.push(`${dir} (empty)`);
+      continue;
+    }
+    out.push(...files.map((a) => path.relative(base, a).split(path.sep).join('/')));
+  }
+  if (scanFailures.length > 0) {
+    console.error('❌ orphan-tests: scope scan failed closed (missing/empty roots):');
+    for (const failure of scanFailures) console.error(`   - ${failure}`);
+    process.exit(1);
   }
   return out
     .filter(
@@ -202,6 +216,12 @@ function selfTest() {
     "export { rootClasses } from './root-classes';",
   ].join('\n');
   const empty = '\n';
+  const commentedImports = [
+    "// import './commented-line';",
+    "/* import './commented-block'; require('./commented-require'); */",
+    "import { real } from './real';",
+  ].join('\n');
+  const urlString = 'const url = "https://example.com/a//b";\nimport \'./real\';\n';
   const cases = [
     ['pure barrel is exempt', isPureReexportBarrel(barrel), true],
     ['comment text does not block exemption', isPureReexportBarrel(withCommentOnlyLogic), true],
@@ -211,6 +231,16 @@ function selfTest() {
     ['export default is NOT exempt', isPureReexportBarrel(withDefault), false],
     ['exported arrow helper is NOT exempt', isPureReexportBarrel(withArrow), false],
     ['empty file is NOT exempt', isPureReexportBarrel(empty), false],
+    [
+      'commented imports do not count as coverage',
+      JSON.stringify(extractImports(commentedImports)),
+      JSON.stringify(['./real']),
+    ],
+    [
+      'comment markers inside strings do not eat real imports',
+      JSON.stringify(extractImports(urlString)),
+      JSON.stringify(['./real']),
+    ],
   ];
   let failed = 0;
   for (const [name, actual, want] of cases) {

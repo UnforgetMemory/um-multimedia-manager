@@ -15,7 +15,7 @@
  */
 import { spawn, spawnSync } from 'node:child_process';
 import { createServer } from 'node:net';
-import { readdirSync, existsSync } from 'node:fs';
+import { readFileSync, readdirSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,6 +25,27 @@ const HERE = fileURLToPath(new URL('.', import.meta.url));
 const REPO_ROOT = fileURLToPath(new URL('../../../../', import.meta.url));
 
 const externalUrl = process.env.UMM_WEB_URL;
+/**
+ * 并发度（默认 1 = 串行，保持既有行为）。
+ *
+ * 每个探针自带 Chromium 与页面上下文，彼此不共享状态；唯一共享的是 Vite dev 与本地 API。
+ * 串行跑全量约 3.5–4 min，其中 ui-states 单探针就占 ~48s。`--jobs 3` 用来压 CI 墙钟时间，
+ * 默认不开启——并发会抬高峰值负载，而探针里有若干时序断言（见各探针的写死超时）。
+ * 用法：`npm run web:probes -- --jobs 3` 或 `UMM_PROBE_JOBS=3`。
+ */
+function readJobs() {
+  const argv = process.argv.slice(2);
+  const flagIndex = argv.findIndex((arg) => arg === '--jobs' || arg.startsWith('--jobs='));
+  const raw =
+    flagIndex >= 0
+      ? (argv[flagIndex].split('=')[1] ?? argv[flagIndex + 1] ?? '')
+      : (process.env.UMM_PROBE_JOBS ?? '1');
+  const jobs = Number.parseInt(String(raw), 10);
+  return Number.isFinite(jobs) && jobs > 0 ? Math.min(jobs, 6) : 1;
+}
+const JOBS = readJobs();
+/** `--verbose`：连通过的探针也回放输出（默认只在失败时回放，保持汇总紧凑）。 */
+const VERBOSE = process.argv.includes('--verbose');
 const PORT = Number(process.env.UMM_PROBE_PORT ?? 5175);
 let API_PORT = Number(process.env.UMM_PROBE_API_PORT ?? 8790);
 const BASE_URL = externalUrl ?? `http://127.0.0.1:${PORT}/`;
@@ -168,24 +189,74 @@ if (!externalUrl) {
  * 探针是确定性的：真回归会两次都失败；偶发失败来自同机负载（Chrome 进程/磁盘 IO 抖动）。
  * 因此允许**一次自动重试**，并在汇总里显式标注「重试后通过」——不掩盖真实回归。
  */
-const results = [];
-for (const probe of probes) {
-  console.log(`\n━━━ ${probe} ━━━`);
+/**
+ * 异步跑一个探针进程。
+ *
+ * ADR-079：**始终捕获**输出（不再只在 JOBS>1 时），因为要解析每条探针的 `"passes": N` 用于
+ * 「断言总数 ↔ 文档」对账。失败时回放、`--verbose` 时全回放；成功默认静默（汇总里已有逐条结论）。
+ */
+/** 从探针输出里取最后一行 `"passes": N`（各探针的 summary 形状一致）。 */
+function parseAssertions(output) {
+  const matches = [...String(output).matchAll(/"passes":\s*(\d+)/g)];
+  return matches.length === 0 ? null : Number(matches.at(-1)[1]);
+}
+
+/** 逐条探针的断言数（对账用；只有通过的探针才有值）。 */
+const assertionsPerProbe = new Map();
+
+function spawnProbe(probe, capture) {
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [HERE + probe], {
+      stdio: capture ? ['ignore', 'pipe', 'pipe'] : 'inherit',
+      env: { ...process.env, UMM_WEB_URL: BASE_URL },
+    });
+    let output = '';
+    if (capture) {
+      child.stdout?.on('data', (chunk) => (output += String(chunk)));
+      child.stderr?.on('data', (chunk) => (output += String(chunk)));
+    }
+    child.on('close', (code) => resolve({ status: code ?? 1, output }));
+  });
+}
+
+/** 跑单个探针（含一次自动重试），返回结果。 */
+async function runProbe(probe) {
   const startedAt = Date.now();
   let attempts = 0;
   let status = 1;
   while (attempts < 2 && status !== 0) {
     attempts += 1;
-    const run = spawnSync(process.execPath, [HERE + probe], {
-      stdio: 'inherit',
-      env: { ...process.env, UMM_WEB_URL: BASE_URL },
-    });
-    status = run.status ?? 1;
+    const { status: code, output } = await spawnProbe(probe, true);
+    status = code;
+    if (output && (VERBOSE || status !== 0)) process.stdout.write(output);
     if (status !== 0 && attempts === 1) {
       console.log(`↻ ${probe} 首次失败（可能是负载抖动），重试一次…`);
     }
+    if (status === 0) assertionsPerProbe.set(probe, parseAssertions(output));
   }
-  results.push({ probe, status, attempts, ms: Date.now() - startedAt });
+  return { probe, status, attempts, ms: Date.now() - startedAt };
+}
+
+const results = [];
+if (JOBS <= 1) {
+  for (const probe of probes) {
+    console.log(`\n━━━ ${probe} ━━━`);
+    results.push(await runProbe(probe));
+  }
+} else {
+  console.log(`并发度 ${JOBS}（探针共用同一 Vite dev + 本地 API）`);
+  let cursor = 0;
+  const worker = async () => {
+    for (;;) {
+      const index = cursor;
+      cursor += 1;
+      if (index >= probes.length) return;
+      const probe = probes[index];
+      console.log(`\n━━━ ${probe} ━━━`);
+      results[index] = await runProbe(probe);
+    }
+  };
+  await Promise.all(Array.from({ length: Math.min(JOBS, probes.length) }, worker));
 }
 
 const failed = results.filter((result) => result.status !== 0);
@@ -206,18 +277,73 @@ console.log(
     .map((result) => `${result.probe} ${(result.ms / 1000).toFixed(1)}s`)
     .join(' · ')}）`,
 );
-console.log(`预算：全量 ≈3–4 min（单探针 >20s 需说明理由，见 packages/web-ui/QUALITY.md）`);
+console.log(
+  `预算：全量 ≈3–4 min（单探针 >20s 需说明理由，见 packages/web-ui/QUALITY.md）；并发度 ${JOBS}`,
+);
+/*
+ * Per-probe assertion reconciliation (ADR-079/096). Totals alone are insufficient:
+ * two probes can swap counts while the sum stays constant, and stale documentation
+ * rows must not hide behind a matching total.
+ */
+const QUALITY_DOC = new URL('../../../../packages/web-ui/QUALITY.md', import.meta.url);
+const documentedRows = () => {
+  try {
+    const doc = readFileSync(QUALITY_DOC, 'utf8');
+    const rows = [...doc.matchAll(/^\|\s*`?(ui-[a-z0-9-]+)`?\s*\|\s*(\d+)\s*\|/gm)];
+    return rows.map((row) => ({ probe: row[1], count: Number(row[2]) }));
+  } catch {
+    return [];
+  }
+};
+const measured = [...assertionsPerProbe.values()].reduce((sum, n) => sum + (n ?? 0), 0);
+const { reconcileAssertions } = await import('./helpers/reconcile-assertions.mjs');
+/** QUALITY rows use the bare probe name; disk entries carry `.mjs`. */
+const probeName = (file) => file.replace(/\.mjs$/, '');
+const reconciliation = reconcileAssertions({
+  documentedRows: documentedRows(),
+  assertionsPerProbe: new Map(
+    [...assertionsPerProbe].map(([file, count]) => [probeName(file), count]),
+  ),
+  probes: probes.map(probeName),
+});
+const assertionsMatch = reconciliation.ok;
+if (reconciliation.documentedProbes === 0) {
+  console.log('\n⚠ 断言对账跳过：未能从 packages/web-ui/QUALITY.md 解析探针表');
+} else if (assertionsMatch) {
+  console.log(
+    `\n断言对账 ✓ ${reconciliation.measuredTotal} 条 == 文档 ${reconciliation.documentedTotal} 条（${reconciliation.documentedProbes} 条探针，逐探针一致）`,
+  );
+} else {
+  const details = reconciliation.mismatches
+    .map((m) => {
+      if (m.kind === 'count-mismatch') return `${m.probe} 文档 ${m.documented}/实测 ${m.actual}`;
+      if (m.kind === 'missing-measurement') return `${m.probe} 未取到断言数`;
+      if (m.kind === 'doc-only') return `${m.probe} 仅在文档中登记`;
+      return `${m.probe ?? '探针表'} ${m.kind}`;
+    })
+    .join('；');
+  console.log(
+    `\n✖ 断言对账失败：实测 ${reconciliation.measuredTotal} 条 / 文档 ${reconciliation.documentedTotal} 条` +
+      `（文档探针 ${reconciliation.documentedProbes} 条 / 磁盘 ${probes.length} 条）` +
+      `；${details}`,
+  );
+}
+
 // 机器可读单行（CI/脚本可 grep 前缀解析；不改变退出码语义）
 console.log(
   `PROBES_SUMMARY ${JSON.stringify({
     probes: results.length,
+    jobs: JOBS,
     passed: results.length - failed.length,
     totalMs,
     avgMs,
     retried: retried.map((result) => result.probe),
     slowest: slowest.map(({ probe, ms }) => ({ probe, ms })),
     failed: failed.map((result) => result.probe),
+    assertions: measured,
+    assertionsDocumented: reconciliation.documentedTotal,
+    assertionMismatches: reconciliation.mismatches,
   })}`,
 );
 console.log(`\n${results.length - failed.length}/${results.length} 个探针通过`);
-process.exit(failed.length === 0 ? 0 : 1);
+process.exit(failed.length === 0 && assertionsMatch ? 0 : 1);

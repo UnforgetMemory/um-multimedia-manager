@@ -1,15 +1,22 @@
 /**
- * Package script to create distributable ZIP file with version control
+ * Package script: bump the version, build fresh artifacts, and create a ZIP.
  * Features:
  * - Automatic version bumping (major/minor/patch)
- * - Git tag creation
  * - Changelog generation
  * - ZIP packaging with timestamp
- * - Build verification before packaging
+ * - Fresh build before packaging
+ * - **No automatic git add/commit/tag** — release actions require human confirmation.
  */
 
 import { execSync } from 'child_process';
-import { readFileSync, writeFileSync, existsSync, mkdirSync, createWriteStream } from 'fs';
+import {
+  readFileSync,
+  writeFileSync,
+  existsSync,
+  mkdirSync,
+  readdirSync,
+  createWriteStream,
+} from 'fs';
 import { join } from 'path';
 import { fileURLToPath } from 'url';
 import { dirname } from 'path';
@@ -32,9 +39,6 @@ const releasesDir = join(rootDir, 'releases');
 const CONFIG = {
   // 版本号递增策略
   versionBump: process.argv[2] || 'patch', // 'major' | 'minor' | 'patch' | 'none'
-
-  // 是否创建 Git tag
-  createGitTag: true,
 
   // 是否生成 changelog
   generateChangelog: true,
@@ -160,25 +164,15 @@ async function main() {
   console.log('📦 UMM Extension Packager\n');
   console.log('='.repeat(60));
 
-  // 1. 验证构建产物
-  console.log('\n📋 Step 1: Verifying build artifacts...');
-  if (!existsSync(distDir)) {
-    console.error('❌ Error: dist directory not found. Please run "npm run build" first.');
-    process.exit(1);
-  }
-
-  const distFiles = execCommand('ls dist', { ignoreError: true }).split('\n').filter(Boolean);
-  console.log(`✓ Found ${distFiles.length} files in dist directory`);
-
-  // 2. 读取当前版本
-  console.log('\n📋 Step 2: Reading current version...');
+  // 1. 读取当前版本并计算新版本（必须在构建前，manifest 才能带上新版本）
+  console.log('\n📋 Step 1: Reading current version...');
   const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf-8'));
 
   const currentVersion = packageJson.version;
   console.log(`Current version: ${currentVersion}`);
   console.log(`Version bump strategy: ${CONFIG.versionBump}`);
 
-  // 3. 计算新版本号
+  // 2. 计算并写入新版本号
   let newVersion = currentVersion;
   if (CONFIG.versionBump !== 'none') {
     newVersion = bumpVersion(currentVersion, CONFIG.versionBump);
@@ -207,8 +201,8 @@ async function main() {
     console.log('⚠ Skipping version bump (strategy: none)');
   }
 
-  // 4. 检查 Git 状态
-  console.log('\n📋 Step 3: Checking Git status...');
+  // 3. 检查 Git 状态（只读，不做 add/commit/tag）
+  console.log('\n📋 Step 3: Checking Git status (read-only)...');
   const branch = getCurrentBranch();
   console.log(`Current branch: ${branch}`);
 
@@ -221,7 +215,7 @@ async function main() {
     }
   }
 
-  // 5. 生成 changelog
+  // 4. 生成 changelog
   if (CONFIG.generateChangelog && newVersion !== currentVersion) {
     console.log('\n📋 Step 4: Generating changelog...');
     const changelog = generateChangelog(newVersion, currentVersion);
@@ -235,8 +229,17 @@ async function main() {
     console.log(`✓ Changelog saved to: ${changelogPath}`);
   }
 
+  // 5. 构建全新产物（CSS publicDir 同步、WXT、fix-paths 都由 npm run build 负责）
+  console.log('\n📋 Step 5: Building fresh artifacts...');
+  execSync('npm run build', { cwd: rootDir, stdio: 'inherit' });
+  if (!existsSync(distDir)) {
+    throw new Error('Build finished but dist directory is still missing');
+  }
+  const distFiles = readdirSync(distDir);
+  console.log(`✓ Found ${distFiles.length} entries in dist directory`);
+
   // 6. 创建 ZIP 文件
-  console.log('\n📋 Step 5: Creating ZIP package...');
+  console.log('\n📋 Step 6: Creating ZIP package...');
   const timestamp = formatTimestamp();
   const zipFileName = CONFIG.zipFileNamePattern
     .replace('{version}', newVersion)
@@ -251,21 +254,7 @@ async function main() {
   await createZip(distDir, zipPath);
   console.log(`✓ ZIP package created: ${zipPath}`);
 
-  // 7. 创建 Git tag（可选）
-  if (CONFIG.createGitTag && newVersion !== currentVersion) {
-    console.log('\n📋 Step 6: Creating Git tag...');
-    try {
-      execCommand(`git add package.json wxt.config.ts`);
-      execCommand(`git commit -m "chore: bump version to ${newVersion}"`);
-      execCommand(`git tag -a v${newVersion} -m "Release version ${newVersion}"`);
-      console.log(`✓ Git tag v${newVersion} created`);
-      console.log('💡 Tip: Run "git push origin main --tags" to push the tag');
-    } catch (error) {
-      console.warn('⚠ Failed to create Git tag (this is optional)');
-    }
-  }
-
-  // 8. 输出总结
+  // 7. 输出总结（提交与打 tag 必须人工确认，脚本绝不代劳）
   console.log('\n' + '='.repeat(60));
   console.log('✅ Packaging completed successfully!\n');
   console.log(`📦 Version: ${currentVersion} → ${newVersion}`);
@@ -274,9 +263,7 @@ async function main() {
   console.log('\nNext steps:');
   console.log('  1. Test the extension by loading the ZIP contents in Chrome');
   console.log('  2. Submit to Chrome Web Store (if applicable)');
-  if (CONFIG.createGitTag && newVersion !== currentVersion) {
-    console.log('  3. Push git changes and tags: git push origin main --tags');
-  }
+  console.log('  3. Review the diff, then commit/tag/push manually after confirmation');
   console.log('='.repeat(60));
 }
 

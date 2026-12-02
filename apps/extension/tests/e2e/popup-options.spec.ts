@@ -30,6 +30,12 @@ test('popup dashboard renders stat cards with numeric values', async ({ extPage 
     )
     .toBe(true);
   expect(await statValues.count()).toBeGreaterThanOrEqual(8);
+
+  /*
+   * ADR-069：成功路径**不得**出现失败横幅（此前 popup 只认 dataReady，失败时骨架屏无限转）。
+   * 用 aria 语义取横幅而不是类名：UiAlert 的 error tone 会给 role=alert。
+   */
+  await expect(extPage.getByRole('alert')).toHaveCount(0);
 });
 
 test('options settings save shows an accessible live-region toast', async ({

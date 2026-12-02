@@ -96,3 +96,38 @@ test('签名：多值排序无关；空筛选面稳定', async () => {
   expect(api?.signature.value).toBe('a,b|1,2|7');
   scope.stop();
 });
+
+test('A→B→A：在途请求期间回到已加载筛选面，必须重新取数（ADR-093）', async () => {
+  const filters = makeFilters();
+  const calls: string[] = [];
+  const scope = effectScope();
+  let api: ReturnType<typeof useMediaServerFilters> | undefined;
+  scope.run(() => {
+    api = useMediaServerFilters({
+      filters,
+      reload: () => void calls.push(api?.signature.value ?? ''),
+    });
+  });
+  await flush();
+  api?.markLoaded(); // A 已加载
+  await flush();
+
+  filters.markIds = new Set(['mark-b']); // → B（请求在途，尚未 markLoaded）
+  await flush();
+  expect(calls, '切到 B 触发一次').toEqual(['mark-b||']);
+
+  filters.markIds = new Set(); // → 回到 A（B 仍在途）
+  await flush();
+  expect(calls, '回到已加载的 A 也必须重取：否则在途的 B 响应会被记成 A 并显示 B 的数据').toEqual([
+    'mark-b||',
+    '||',
+  ]);
+
+  // 最后完成的请求（A）回写后，再切回 A 不应重复请求
+  api?.markLoaded();
+  await flush();
+  filters.markIds = new Set();
+  await flush();
+  expect(calls.length, '稳定后同一筛选面不重复请求').toBe(2);
+  scope.stop();
+});

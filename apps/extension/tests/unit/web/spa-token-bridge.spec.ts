@@ -18,6 +18,8 @@ const ROOT = fileURLToPath(new URL('../../../../../', import.meta.url));
 const read = (rel: string): string => readFileSync(`${ROOT}${rel}`, 'utf8');
 
 const STYLE_CSS = read('apps/extension/src/libraries/styles/style.css');
+const BRIDGE_CSS = read('apps/extension/src/libraries/styles/webui-bridge.css');
+const THEME_CSS = read('packages/web-ui/src/theme.css');
 const STATIC_CSS = read('apps/extension/src/libraries/styles/tokens.static.css');
 const POPUP_HTML = read('apps/extension/src/entrypoints/popup/index.html');
 const OPTIONS_HTML = read('apps/extension/src/entrypoints/options/index.html');
@@ -88,5 +90,78 @@ test.describe('SPA 令牌桥（ADR-033 D9）', () => {
       expect(html, `${name} 暗色预涂`).toContain('background-color: #000000;');
       expect(html, `${name} 残留旧暖纸色`).not.toMatch(/#f7f4ef|#0c0a09/);
     }
+  });
+
+  /*
+   * ADR-091: the bridge has no @layer, so any alias it repeats wins over style.css's
+   * @layer base. Theme-aware on-colors and status aliases therefore live in style.css only.
+   */
+  test('bridge 不重复定义主题感知别名（无 layer 会压过 style.css）', () => {
+    const singleSourced = [
+      '--destructive-foreground',
+      '--success-on',
+      '--warning-on',
+      '--error-on',
+      '--info-on',
+      '--sidebar-primary-foreground',
+      '--umm-color-status-unknown',
+      '--umm-color-status-unwatched',
+      '--umm-color-status-watched',
+      '--umm-color-status-done',
+      '--umm-color-error',
+    ];
+    const duplicated = singleSourced.filter((name) => new RegExp(`${name}:`).test(BRIDGE_CSS));
+    expect(duplicated, `bridge 重复定义（会压过主题翻转）：${duplicated.join(', ')}`).toEqual([]);
+  });
+
+  test('on-color 在两套主题都达到 AA 4.5（源码解析，不需要浏览器）', () => {
+    const luminance = (hex: string): number => {
+      const channels = [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16) / 255);
+      const [r = 0, g = 0, b = 0] = channels.map((c) =>
+        c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4,
+      );
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    const contrast = (a: string, b: string): number => {
+      const [hi = 0, lo = 0] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+      return (hi + 0.05) / (lo + 0.05);
+    };
+    const declarations = (css: string, name: string): string[] =>
+      [...css.matchAll(new RegExp(`${name}:\\s*([^;]+);`, 'g'))].map((m) => (m[1] ?? '').trim());
+    const resolve = (value: string): string => {
+      const ref = value.match(/var\((--[a-z0-9-]+)\)/)?.[1];
+      if (!ref) return value;
+      const found = [
+        ...STATIC_CSS.matchAll(new RegExp(`${ref}:\\s*(#[0-9a-fA-F]{6})`, 'g')),
+      ][0]?.[1];
+      return found ?? value;
+    };
+
+    const darkStart = STYLE_CSS.indexOf('  .dark {');
+    const darkBlock = STYLE_CSS.slice(darkStart, STYLE_CSS.indexOf('\n  }', darkStart));
+    const themeColor = (name: string, index: number): string =>
+      (declarations(THEME_CSS, name)[index] ?? '').replace(/\/\*.*?\*\//g, '').trim();
+
+    const pairs: Array<[string, string, number]> = [
+      ['--success-on', '--ui-success', 0],
+      ['--warning-on', '--ui-warn', 0],
+      ['--error-on', '--ui-danger', 0],
+      ['--info-on', '--ui-brand', 0],
+    ];
+    const failures: string[] = [];
+    for (const [onName, fillName, index] of pairs) {
+      const lightOn = resolve(LIGHT.match(new RegExp(`${onName}:\\s*([^;]+);`))?.[1] ?? '');
+      const darkOn = resolve(darkBlock.match(new RegExp(`${onName}:\\s*([^;]+);`))?.[1] ?? '');
+      const lightFill = themeColor(fillName, index);
+      const darkFill = themeColor(fillName, index + 1);
+      for (const [theme, on, fill] of [
+        ['light', lightOn, lightFill],
+        ['dark', darkOn, darkFill],
+      ] as const) {
+        const ratio = contrast(on.toLowerCase(), fill.toLowerCase());
+        if (ratio < 4.5) failures.push(`${theme} ${onName} on ${fill}: ${ratio.toFixed(2)}`);
+      }
+    }
+    expect(failures, `对比度不足 4.5:1：${failures.join(' · ')}`).toEqual([]);
   });
 });

@@ -177,6 +177,23 @@ const read = (probe) =>
       ).length,
       starColors: stars.map((b) => s(b).color),
       starFontSizes: stars.map((b) => s(b).fontSize),
+      // 字号必须等于角色令牌的解析值（ADR-048）：钉死 px 会在密度档/刻度调整时假红
+      roleTitle: (() => {
+        const el = document.createElement('span');
+        el.style.fontSize = 'var(--ui-font-size-title)';
+        document.body.append(el);
+        const value = getComputedStyle(el).fontSize;
+        el.remove();
+        return value;
+      })(),
+      roleBody: (() => {
+        const el = document.createElement('span');
+        el.style.fontSize = 'var(--ui-font-size-body)';
+        document.body.append(el);
+        const value = getComputedStyle(el).fontSize;
+        el.remove();
+        return value;
+      })(),
       valueText: root.querySelector('span.tabular-nums')?.textContent?.trim() ?? '',
       valueColor: root.querySelector('span.tabular-nums')
         ? s(root.querySelector('span.tabular-nums')).color
@@ -211,7 +228,13 @@ check(
   JSON.stringify(b.starAriaHidden),
 );
 check(
-  b.starFontSizes.every((v) => v === '17px'),
+  b.starFontSizes.every((v) => v === b.roleTitle),
+  'rating.size.md.role',
+  JSON.stringify({ sizes: b.starFontSizes, role: b.roleTitle }),
+);
+// 基准 = title 角色（16px）；角色断言在上一行，这里钉住基准防止刻度悄悄变
+check(
+  b.starFontSizes.every((v) => v === '16px'),
   'rating.size.md',
   JSON.stringify(b.starFontSizes),
 );
@@ -220,7 +243,13 @@ check(b.valueColor === 'rgb(99, 99, 102)', 'rating.value-color', b.valueColor);
 
 const sm = await read('rating-sm');
 check(
-  sm.starFontSizes.every((v) => v === '15px'),
+  sm.starFontSizes.every((v) => v === sm.roleBody),
+  'rating.size.sm.role',
+  JSON.stringify({ sizes: sm.starFontSizes, role: sm.roleBody }),
+);
+// 基准 = body 角色（14px）；与 md/title 保持原来的 2px 差（旧值 17−15 也是 2）
+check(
+  sm.starFontSizes.every((v) => v === '14px'),
   'rating.size.sm',
   JSON.stringify(sm.starFontSizes),
 );

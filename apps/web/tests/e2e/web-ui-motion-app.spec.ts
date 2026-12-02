@@ -113,6 +113,7 @@ test.describe('减弱动效（prefers-reduced-motion: reduce）应用级', () =>
           swap: read('mv-swap-enter-active'),
           fade: read('mv-fade-enter-active'),
           rows: read('mv-rows-enter-active'),
+          view: read('view-switch-enter-active'),
         };
       });
       expect(converged.reduce, '媒体特性生效').toBe(true);
@@ -130,6 +131,103 @@ test.describe('减弱动效（prefers-reduced-motion: reduce）应用级', () =>
           document.getAnimations().filter((animation) => animation.playState === 'running').length,
       );
       expect(running, 'reduce 下切换后无运行中动画').toBe(0);
+
+      // 顶层视图切换（电影 → 记录镜像）：reduce 下同样瞬时完成、不残留动画
+      await page.keyboard.press('Escape');
+      await expect(page.locator('.mv-drawer')).toBeHidden();
+      await page.locator('button[data-view="records"]').click();
+      await expect(page.locator('.records')).toBeVisible({ timeout: 15_000 });
+      await page.waitForTimeout(60);
+      const viewRunning = await page.evaluate(
+        () =>
+          document.getAnimations().filter((animation) => animation.playState === 'running').length,
+      );
+      expect(viewRunning, 'reduce 下视图切换后无运行中动画').toBe(0);
+    } finally {
+      teardown(booted);
+    }
+  });
+
+  test('顶层视图切换过渡：进入淡入完成且到达新视图（电影 ↔ 记录镜像）', async ({ page }) => {
+    const booted = await boot('movies');
+    try {
+      await page.goto(booted.base, { waitUntil: 'networkidle' });
+      await expect(page.locator('.mv-wall .mv-card').first()).toBeVisible({ timeout: 20_000 });
+
+      // 电影 → 记录镜像：旧视图立即卸载、新视图淡入挂载
+      await page.locator('button[data-view="records"]').click();
+      await expect(page.locator('.records')).toBeVisible({ timeout: 10_000 });
+      await expect(page.locator('.mv-shell')).toHaveCount(0);
+
+      // 记录镜像 → 电影：回切同样完成，过渡 class 不残留
+      await page.locator('button[data-view="movies"]').click();
+      await expect(page.locator('.mv-wall')).toBeVisible({ timeout: 10_000 });
+      await expect(page.locator('.records')).toHaveCount(0);
+      await expect(page.locator('.view-switch-enter-active')).toHaveCount(0);
+    } finally {
+      teardown(booted);
+    }
+  });
+});
+
+test.describe('抽屉动效（正常动效偏好）', () => {
+  test('抽屉：appear 入场 / 离场动画与底部磨砂层', async ({ page }) => {
+    const booted = await boot('movies');
+    try {
+      /*
+       * 宿主机可能开启 reduce motion / reduce transparency（Windows 关闭透明效果）：
+       * 前者会让动画瞬时结束，后者会让磨砂按设计回退不透明。显式钉 no-preference
+       * 才测得到默认动效与磨砂层。
+       */
+      const cdp = await page.context().newCDPSession(page);
+      await cdp.send('Emulation.setEmulatedMedia', {
+        features: [
+          { name: 'prefers-reduced-motion', value: 'no-preference' },
+          { name: 'prefers-reduced-transparency', value: 'no-preference' },
+        ],
+      });
+      await page.goto(booted.base, { waitUntil: 'networkidle' });
+      await expect(page.locator('.mv-wall .mv-card').first()).toBeVisible({ timeout: 20_000 });
+      await page.locator('.mv-wall .mv-card').first().click();
+      const drawer = page.locator('.mv-drawer');
+      await expect(drawer).toBeVisible({ timeout: 15_000 });
+
+      const waitAnimation = (animationName: string) =>
+        page.evaluate(
+          (name) =>
+            new Promise<boolean>((resolve) => {
+              const deadline = performance.now() + 3000;
+              const tick = () => {
+                const running = document.getAnimations() as Array<
+                  Animation & { animationName?: string }
+                >;
+                if (running.some((animation) => animation.animationName === name)) resolve(true);
+                else if (performance.now() > deadline) resolve(false);
+                else requestAnimationFrame(tick);
+              };
+              tick();
+            }),
+          animationName,
+        );
+
+      expect(await waitAnimation('ui-drawer-panel-in'), 'appear 入场动画').toBe(true);
+
+      const frosted = await page.evaluate(() => {
+        const bar = document.querySelector<HTMLElement>('.mv-drawer-actions');
+        if (!bar) return null;
+        const style = getComputedStyle(bar);
+        return {
+          // 构建器会把 unprefixed 合并到 -webkit- 前缀；两者拼起来判断实际生效值
+          backdrop: `${style.backdropFilter} ${style.webkitBackdropFilter}`,
+          background: style.backgroundImage,
+        };
+      });
+      expect(frosted?.backdrop, '底栏磨砂 blur').toContain('blur');
+      expect(frosted?.background, '底栏渐变').toContain('gradient');
+
+      await drawer.getByRole('button', { name: '关闭' }).click();
+      expect(await waitAnimation('ui-drawer-panel-out'), '离场动画').toBe(true);
+      await expect(drawer).toBeHidden({ timeout: 5_000 });
     } finally {
       teardown(booted);
     }

@@ -5,6 +5,11 @@ import { t } from '@/entrypoints/content/i18n';
 import { JSDOM } from 'jsdom';
 import { runSehuatangSearchApp } from '@/scenario/sehuatang/app-search';
 import { runSehuatangIndexApp } from '@/scenario/sehuatang/app-home';
+import { __injectSehuatangOverlayCss } from '@/scenario/sehuatang/overlay';
+import { SEHUATANG_OVERLAY_CSS } from '@/scenario/sehuatang/styles';
+
+__injectSehuatangOverlayCss(SEHUATANG_OVERLAY_CSS);
+test.afterAll(() => __injectSehuatangOverlayCss(undefined));
 
 /**
  * 色花堂页面端到端渲染测试（app-search / app-home，灵动岛统一布局）。

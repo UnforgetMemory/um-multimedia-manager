@@ -7,6 +7,8 @@ import { t } from '@/entrypoints/content/i18n';
 import { __bindRecordEventSinkForTests, runSehuatangOverlayApp } from '@/scenario/sehuatang/app';
 import { __bindErrorNotifierForTests } from '@/scenario/sehuatang/app-notify';
 import { invalidateGlobalStats } from '@/scenario/sehuatang/background-reads';
+import { __injectSehuatangOverlayCss } from '@/scenario/sehuatang/overlay';
+import { SEHUATANG_OVERLAY_CSS } from '@/scenario/sehuatang/styles';
 import {
   emitRecord,
   getBatchCalls,
@@ -65,6 +67,8 @@ test.describe.configure({ mode: 'serial' });
 // 夹具的全局安装登记到「本文件」名下：initFileSandbox 必须早于任何安装动作，
 // 否则本文件的还原钩子注册不上（afterAll 只按 chunk 触发，救不回整份文件）。
 initFileSandbox();
+__injectSehuatangOverlayCss(SEHUATANG_OVERLAY_CSS);
+test.afterAll(() => __injectSehuatangOverlayCss(undefined));
 installOverlayGlobals();
 
 /** 「后台不可达」呈现出口的记录（(message, error) 对）；模块级数组，逐条归零。 */

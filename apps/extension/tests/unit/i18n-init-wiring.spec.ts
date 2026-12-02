@@ -112,10 +112,10 @@ function findViolations(verdicts: Verdict[]): string[] {
 }
 
 // 已知缺口基线（只能缩小；补好却不删基线也判红）。
-// sehuatang-early：它 import 了浮岛构建器（内含 `t('sht.search_placeholder')`）只为画首帧
-//   背景，document_start 路径不执行那条函数——静态可达性的保守高估，非实际渲染中文。
+// sehuatang-early 已改为从零依赖叶片 `scenario/sehuatang/background` 取背景函数，
+// 不再经浮岛构建器间接消费 locale（ADR-113），因此基线清空。
 // （原登记于此的 sehuatang-main 缺 startLocaleSync() 已在 X103 补上，基线随之删除。）
-const UNINITIALIZED_GAPS = ['src/entrypoints/sehuatang-early.content/index.ts'];
+const UNINITIALIZED_GAPS: string[] = [];
 const LIVE_SYNC_GAPS: string[] = [];
 
 const HAN = /[\u3400-\u4dbf\u4e00-\u9fff]/;
@@ -151,7 +151,9 @@ test.describe('内容入口 locale 初始化守卫', () => {
     expect(doubanMain?.graphSize).toBeGreaterThan(100);
     expect(doubanMain?.consumers.length).toBeGreaterThan(3);
     const rendering = verdicts.filter((v) => v.consumers.length > 0);
-    expect(rendering.length).toBeGreaterThanOrEqual(4);
+    // douban-early 已改用 tiny subtitle leaf（ADR-114），不再消费完整 i18n；
+    // 其余 3 个渲染入口仍必须被枚举到，防止守卫空转。
+    expect(rendering.length).toBeGreaterThanOrEqual(3);
   });
 
   test('每个消费 locale 的入口都能走到初始化调用；无未知新增缺口', () => {
@@ -185,9 +187,9 @@ test.describe('内容入口 locale 初始化守卫', () => {
     expect(main?.hasAsyncInit, 'douban-main 走不到 initI18n()').toBe(true);
     expect(main?.hasLiveSync, 'douban-main 走不到 startLocaleSync()').toBe(true);
     const early = verdicts.find((v) => v.entry === 'src/entrypoints/douban-early.content/index.ts');
-    expect(early?.consumers.length, 'douban-early 应以 t() 消费 locale').toBeGreaterThan(0);
+    expect(early?.consumers.length, 'douban-early 已改用首帧字幕叶片，不应再消费完整 i18n').toBe(0);
     expect(early?.runAt).toBe('document_start');
-    expect(early?.hasSyncInit, 'douban-early 需同步定调 initI18nSync()').toBe(true);
+    expect(early?.hasSyncInit, '不再需要初始化完整 i18n').toBe(false);
   });
 });
 

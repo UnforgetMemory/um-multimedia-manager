@@ -88,16 +88,58 @@ jobs:
       - run: npx playwright install --with-deps chromium firefox
       # 全量单测（tests/unit，Playwright chromium）；合并跑而非分波自测，见回访 §7-2
       - run: npm run test:unit
+
+  web-e2e:
+    name: Web E2E (shard ${{ matrix.shard }}/2)
+    needs: typecheck
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium firefox
       # Web 端到端（apps/web：真 server + vite preview/直出 + chromium；无扩展依赖，可无头跑）
       # 其中跨引擎冒烟会在 firefox 已安装时自动跑（未安装则 skip；webkit 仅本机验证）
       # 生产形态用例要求 dist 存在——先构建（Static Gates 的 web:build 在另一 job，不可依赖）
+      # 分片：42 个 spec 按 `--shard` 均分（Playwright 按文件切，不按耗时），单 shard 实测
+      # 3.7–4.5 min（串行全量 7.9 min）；两片并行后该步骤墙钟 ≈4.5 min。
       - run: npm run web:build
-      - run: npm run test:e2e -w @umm/web
+      - run: npm run test:e2e -w @umm/web -- --shard=${{ matrix.shard }}/2
 
-      # 扩展级 e2e 冒烟子集：全量约 9 分钟不进 CI；选「真 server 全环」一条防跨层漂移
-      # （该用例曾因 Web 默认视图/ schema 版本变化而失效，而 CI 未跑扩展 e2e 长期无人发现）
+  extension-e2e-smoke:
+    name: Extension E2E (smoke)
+    needs: typecheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: '.nvmrc'
+          cache: 'npm'
+      - run: npm ci
+      - run: npx playwright install --with-deps chromium firefox
+
+      # 扩展级 e2e 冒烟子集：全量约 17 分钟（77 specs / 321 用例）不进 CI；这里选「防静默漂移」的四条：
+      # - x115：真 server 全环（曾因 Web 默认视图/schema 版本变化失效，而 CI 未跑扩展 e2e 长期无人发现）
+      # - x44 / x65 / x94：可交互元素形状契约（span/div + click handler → 真 <a> 的 a11y 改造后，
+      #   这三条曾在**其余门禁全绿**的情况下长期红着——锁 DOM 形状的用例必须进 CI）
+      # 本地实测：11 用例 / 23.2s。
       - run: npm run build
-      - run: npm run test:e2e -- tests/e2e/x115-options-local-mirror-live.spec.ts
+      - name: Content script budget (ratchet)
+        run: npm run bundle:check
+      - run: >-
+          npm run test:e2e --
+          tests/e2e/x115-options-local-mirror-live.spec.ts
+          tests/e2e/x44-island-navigation.spec.ts
+          tests/e2e/x65-detail-links.spec.ts
+          tests/e2e/x94-statbar-interactions.spec.ts
 
   ui-probes:
     name: UI Probes
@@ -111,12 +153,16 @@ jobs:
           cache: 'npm'
       - run: npm ci
       - run: npx playwright install --with-deps chromium
-      # @umm/web-ui 原语探针（22 个探针 / 1070 条断言）：交互态、焦点环、几何契约、对比度、ARIA 语义。
+      # @umm/web-ui 原语探针（28 个探针 / 1085 条断言）：交互态、焦点环、几何契约、对比度、ARIA 语义。
       # 探针需要 dev server（用 /@fs/ 直接加载 packages/web-ui/src 源码）；run.mjs 会自起
       # Vite dev + 本地 API（临时 SQLite）并在结束时清理，因此无需前置步骤。
-      # UI Probes 预算：全量 ≈3–4 min（探针内部合计 ≈3.1 min；单探针 >20s 需说明理由，见 packages/web-ui/QUALITY.md）。
+      # UI Probes 预算：串行全量 ≈3.6 min（探针内部合计 ≈3.1 min；单探针 >20s 需说明理由，见 packages/web-ui/QUALITY.md）。
+      # 并发度 3（UMM_PROBE_JOBS）：实测墙钟 230s → 74s，28/28 全绿、0 重试（探针各自独立 Chromium，
+      # 只共享 Vite dev + 本地 API）。探针内部时长不变，失败时仍会回放该探针的完整输出。
       # runner 首败自动重试一次，汇总行以 PASS* 标记重试通过；出现 FAIL 立即非零退出。
       - name: UI Probes（runner 汇总写 Step Summary）
+        env:
+          UMM_PROBE_JOBS: '3'
         run: |
           set -euo pipefail
           npm run web:probes 2>&1 | tee probes.log
@@ -146,6 +192,8 @@ jobs:
           node-version-file: '.nvmrc'
           cache: 'npm'
       - run: npm ci
+      # Public assets must exist before WXT starts; post-build copying is skipped by `wxt zip`.
+      - run: node apps/extension/scripts/copy-douban-css.mjs
       - run: npm exec --workspace @umm/extension -- wxt build -b ${{ matrix.browser }}
       - name: Fix paths (Chrome only)
         if: matrix.browser == 'chrome'

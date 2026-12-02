@@ -157,8 +157,11 @@ test.describe('UmmStatBar：四个 profile 页的点击与回车激活', () => {
       expect(row, `统计项 ${JSON.stringify(label)} 在宿主没有对应的计数行`).toBeTruthy();
       matched++;
       expect(value.replace(/,/g, ''), `项 ${label} 的值不等于宿主计数`).toBe(row!.count);
-      await expect(item).toHaveAttribute('role', 'button');
-      await expect(item).toHaveAttribute('tabindex', '0');
+      // 统计项现在是**真链接**（a11y 改造后）：不再合成 role=button，而是真实 <a>。
+      // 断言更强的契约：href 就是宿主自己那条、新标签打开、noopener 保底。
+      await expect(item).toHaveAttribute('href', row!.href);
+      await expect(item).toHaveAttribute('target', '_blank');
+      expect(await item.getAttribute('rel'), '新标签必须带 noopener').toContain('noopener');
 
       const known = new Set(extContext.pages());
       await item.click();
@@ -209,7 +212,8 @@ test.describe('UmmStatBar：四个 profile 页的点击与回车激活', () => {
       const targets: { label: string; url: string }[] = [];
       for (let i = 0; i < count; i++) {
         const item = clickable.nth(i)!;
-        await expect(item).toHaveAttribute('tabindex', '0');
+        await expect(item).toHaveAttribute('target', '_blank');
+        expect(await item.getAttribute('rel'), '新标签必须带 noopener').toContain('noopener');
         const label = (await item.locator('.umm-statbar-lbl').innerText()).trim();
         const known = new Set(extContext.pages());
         await item.click();
@@ -265,7 +269,10 @@ test.describe('UmmStatBar：四个 profile 页的点击与回车激活', () => {
         await item.evaluate((el) => el.classList.contains('umm-statbar-item--clickable')),
         `第 ${i} 项无链接却被标成可点`,
       ).toBe(false);
-      await expect(item).toHaveAttribute('tabindex', '-1');
+      // 无链接项不是可交互元素：既没有 href，也不是 <a>（原来手动 tabindex=-1，
+      // 现在靠「非交互标签」本身表达语义，更强）
+      expect(await item.getAttribute('href'), '无链接项不得带 href').toBeNull();
+      expect(await item.evaluate((el) => el.tagName), '无链接项必须是 DIV').toBe('DIV');
     }
 
     const known = new Set(extContext.pages());

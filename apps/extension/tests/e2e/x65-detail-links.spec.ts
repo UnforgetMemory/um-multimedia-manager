@@ -60,7 +60,7 @@ test('海报点击落在宿主 #mainpic 自己带的那条链接上', async ({ e
   expect(hostHref, 'fixture lost its #mainpic anchor').not.toBe('');
 
   const opened = await popupUrl(extContext, page, () =>
-    page.locator(`${OVERLAY} .umm-poster > div`).first().click(),
+    page.locator(`${OVERLAY} .umm-poster > a`).first().click(),
   );
   expect(opened).toBe(hostHref);
   await page.close();

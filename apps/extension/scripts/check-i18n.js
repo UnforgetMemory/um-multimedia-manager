@@ -10,7 +10,7 @@
  *   --strict: Exit with error if any locale is below 100%
  */
 
-import { readFileSync, readdirSync } from 'fs';
+import { existsSync, readFileSync, readdirSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 
@@ -75,9 +75,23 @@ function getContentLocaleFiles() {
     .map((f) => join(CONTENT_LOCALES_DIR, f));
 }
 
-/** 单文件键集。locale 文件内部已无 locale 标识符，故无需排除名单。 */
-function extractKeysFromContentFile(filePath) {
-  return extractKeysFromText(readFileSync(filePath, 'utf-8'));
+/**
+ * 单文件键集。支持 `export default { ...zhTW, ... }` 的基底派生（zh-HK，ADR-113）：
+ * 合并被 import 且被 spread 的基底文件键集；其他 locale 行为不变。
+ */
+function extractKeysFromContentFile(filePath, seen = new Set()) {
+  if (seen.has(filePath)) return new Set();
+  seen.add(filePath);
+  const source = readFileSync(filePath, 'utf-8');
+  const keys = extractKeysFromText(source);
+  for (const match of source.matchAll(/import\s+(\w+)\s+from\s+['"]\.\/([\w-]+)['"]/g)) {
+    const [, binding, baseName] = match;
+    if (!new RegExp(`\\.\\.\\.${binding}\\b`).test(source)) continue;
+    const basePath = join(dirname(filePath), `${baseName}.ts`);
+    if (!existsSync(basePath)) continue;
+    for (const key of extractKeysFromContentFile(basePath, seen)) keys.add(key);
+  }
+  return keys;
 }
 
 // Per-locale block-aware key extraction: every locale file must carry the

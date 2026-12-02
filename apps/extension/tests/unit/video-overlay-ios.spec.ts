@@ -104,7 +104,7 @@ test.describe('video overlay status palette — ADR-040 iOS role map', () => {
   test('sStatusBtn: active = fill + white, inactive = per-theme accent; radius 10 / fast motion', () => {
     const active = sStatusBtn(1, 1, false);
     expect(active).toContain('background:#8944ab');
-    expect(active).toContain('color:#fff');
+    expect(active).toContain('color:var(--umm-ink-on-fill,#fff)');
     expect(active).toContain('border-radius:var(--umm-status-control-radius,10px)');
     expect(active).toContain('transition:background-color 120ms');
 

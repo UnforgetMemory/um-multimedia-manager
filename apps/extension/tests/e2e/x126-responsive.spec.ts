@@ -150,6 +150,14 @@ test.describe('options / popup 跨断点自适应', () => {
               ),
             },
           },
+          scroller: (() => {
+            const el = document.querySelector('.overflow-y-auto');
+            return el ? { scrollable: el.scrollHeight > el.clientHeight } : null;
+          })(),
+          ctaInsideScroller: (() => {
+            const scroller = document.querySelector('.overflow-y-auto');
+            return scroller && cta ? scroller.contains(cta) : null;
+          })(),
           cta: r
             ? {
                 left: Math.round(r.left),
@@ -172,6 +180,9 @@ test.describe('options / popup 跨断点自适应', () => {
       expect(info.frame.app, 'popup #app 应填满固定窗口').toEqual({ width: 600, height: 400 });
       expect(info.cta, 'popup 应有管理面板 CTA').not.toBeNull();
       expect(info.cta!.inView, 'CTA 应完整在视口内').toBe(true);
+      // 内容高于 400px 画布时必须由卡片区内部滚动，CTA 固定在底栏（否则矮内容多的用户看不到出口）
+      expect(info.ctaInsideScroller, 'CTA 不应在滚动区内').toBe(false);
+      expect(info.scroller?.scrollable, '卡片区应是滚动容器').toBe(true);
     } finally {
       await popup.close();
     }

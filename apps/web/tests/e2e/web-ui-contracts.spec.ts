@@ -412,7 +412,7 @@ test.describe('原语不变式（记录镜像）', () => {
         }
       });
       await switchTargets.nth(1).click();
-      // 加载态：8 条骨架行（与数据行同高 37px，表格不塌陷）+ sr-only 的「加载中…」状态播报
+      // 加载态：8 条骨架行（与数据行同高 38px，表格不塌陷）+ sr-only 的「加载中…」状态播报
       const skeletonRows = table.locator('tbody tr[aria-hidden="true"]');
       await expect(skeletonRows, '换库显示骨架行').toHaveCount(8);
       const skeletonGeometry = await page.evaluate(() => {
@@ -424,7 +424,7 @@ test.describe('原语不变式（记录镜像）', () => {
           statusSrOnly: status?.closest('td')?.classList.contains('sr-only') ?? null,
         };
       });
-      expect(skeletonGeometry.height, '骨架行与数据行同高（37px）').toBe(37);
+      expect(skeletonGeometry.height, '骨架行与数据行同高（38px）').toBe(38);
       // 数据加载后真实行也必须同高（否则骨架→数据会纵向跳位）
       await expect(table.locator('tbody tr[aria-hidden="true"]')).toHaveCount(0, {
         timeout: 15_000,
@@ -433,7 +433,7 @@ test.describe('原语不变式（记录镜像）', () => {
         .locator('tbody tr')
         .first()
         .evaluate((row) => Math.round(row.getBoundingClientRect().height));
-      expect(realRowHeight, '真实数据行高度与骨架行一致').toBe(37);
+      expect(realRowHeight, '真实数据行高度与骨架行一致').toBe(38);
       expect(skeletonGeometry.status, 'sr-only 状态文案').toBe('加载中…');
       expect(skeletonGeometry.statusSrOnly, '状态文案视觉隐藏但可被读屏读出').toBe(true);
       await page.unroute('**/api/records**');

@@ -1,0 +1,4 @@
+{
+  "literalDurations": 70,
+  "_note": "ADR-064：注入层 + SPA 的 transition 时长字面量数量（逐 `0.4s` / `300ms` 计数，var() 纯引用不计；混写也计入）。只可下降不可上升：新增动效请用 var(--umm-dur-fast|base|slow|slower)（150/200/250/300ms），确认后再下调本基线。"
+}

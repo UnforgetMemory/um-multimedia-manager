@@ -92,11 +92,21 @@ process.kill(process.pid, 'SIGKILL');
   const result = spawnSync(process.execPath, ['-e', script, dbPath], {
     cwd: REPO_ROOT,
     encoding: 'utf8',
+    // Playwright 会给子进程设 FORCE_COLOR，而测试运行器自己设了 NO_COLOR：
+    // 两者同在时 Node 会往 stderr 打一条「NO_COLOR is ignored」警告（与脚本无关）。
+    // 这里两个都清掉，让 stderr 只承载真实错误。
+    env: { ...process.env, NO_COLOR: undefined, FORCE_COLOR: undefined },
   });
   // Windows 上 SIGKILL 由 TerminateProcess 模拟：exit code 可能为 1、signal 为 null；
   // POSIX 上是 signal=SIGKILL。关键证据是「提交完成」且进程未走正常 close。
   expect(result.stdout.trim(), `子进程应先完成提交：${result.stderr}`).toBe('committed');
-  expect(result.stderr).toBe('');
+  // 兜底：即使环境又注入别的告警，也只认「真正的错误行」（Node 自身告警不算脚本失败）。
+  const envNoise = /FORCE_COLOR|NO_COLOR|ExperimentalWarning|--trace-warnings/;
+  const realStderr = result.stderr
+    .split(/\r?\n/)
+    .filter((line) => line.trim() !== '' && !envNoise.test(line))
+    .join('\n');
+  expect(realStderr, `子进程 stderr 不得有真实错误：${result.stderr}`).toBe('');
   expect(
     result.signal !== null || (result.status !== null && result.status !== 0),
     '子进程必须被强制终止（不能正常 close）',
