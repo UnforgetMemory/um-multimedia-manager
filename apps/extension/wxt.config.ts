@@ -1,5 +1,7 @@
 import { defineConfig } from 'wxt';
 import tailwindcss from '@tailwindcss/vite';
+import { execFileSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { devVersionSegment } from './src/libraries/utils/dev-version';
 
 /**
@@ -22,6 +24,7 @@ const DEV_NAME = `${PROD_NAME} (DEV)`;
  * top-level fields cannot.
  */
 const isDevBuild = !!process.env.UMM_DEV;
+const EXTENSION_ROOT = fileURLToPath(new URL('.', import.meta.url));
 
 /** Full human-readable dev version, e.g. "5.12.0-dev.20260819.1425". */
 function devVersionName(): string {
@@ -36,6 +39,16 @@ function devVersionName(): string {
 
 export default defineConfig({
   modules: ['@wxt-dev/module-vue'],
+  hooks: {
+    // Every WXT build path (npm scripts, CI matrix, release workflow) must
+    // materialize the static CSS assets before publicDir is copied. Keeping
+    // this here prevents a caller from building a ZIP without overlay.css.
+    'build:before': () => {
+      for (const script of ['scripts/copy-douban-css.mjs', 'scripts/copy-sehuatang-css.mjs']) {
+        execFileSync(process.execPath, [script], { cwd: EXTENSION_ROOT, stdio: 'inherit' });
+      }
+    },
+  },
   alias: {
     '@': './src',
   },

@@ -198,3 +198,9 @@ jobs:
       - name: Fix paths (Chrome only)
         if: matrix.browser == 'chrome'
         run: node apps/extension/scripts/fix-paths.js
+      - name: Bundle integrity (Chrome build)
+        if: matrix.browser == 'chrome'
+        run: npm run bundle:check
+      - name: Verify Sehuatang overlay CSS (Firefox build)
+        if: matrix.browser == 'firefox'
+        run: test -s apps/extension/dist/firefox-mv2/sehuatang-css/overlay.css

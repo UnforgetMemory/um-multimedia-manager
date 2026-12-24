@@ -47,6 +47,9 @@ jobs:
           cd apps/extension/dist
           zip -r ../../../umm-${{ steps.version.outputs.VERSION }}-firefox.zip firefox-mv2/
 
+      - name: Bundle integrity (CSS assets + ratchet)
+        run: npm run bundle:check
+
       - name: Create Release
         uses: softprops/action-gh-release@v3
         with:

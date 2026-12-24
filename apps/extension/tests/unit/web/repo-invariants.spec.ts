@@ -197,4 +197,23 @@ test.describe('仓库不变量', () => {
     const agents = readFileSync(path.join(REPO_ROOT, 'AGENTS.md'), 'utf8');
     expect(agents, 'AGENTS 的运行时基线与 manifest 一致').toContain('Chrome ' + baseline![1]);
   });
+
+  test('发布构建必须生成静态 CSS 资产：WXT build:before + release bundle 校验', () => {
+    // ADR-116 把 Sehuatang 的 21.6 KiB overlay CSS 移出 bundle；任何构建路径
+    // 漏跑 copy-sehuatang-css 都会让插件在站点上 fail-closed 还原原页面。
+    const wxt = readFileSync(path.join(REPO_ROOT, 'apps/extension/wxt.config.ts'), 'utf8');
+    expect(wxt, 'WXT 配置声明 build:before').toContain("'build:before'");
+    expect(wxt, 'WXT 配置生成豆瓣 CSS').toContain('copy-douban-css.mjs');
+    expect(wxt, 'WXT 配置生成色花堂 CSS').toContain('copy-sehuatang-css.mjs');
+
+    const release = readFileSync(
+      path.join(REPO_ROOT, '.github', 'workflows', 'release.yml'),
+      'utf8',
+    );
+    expect(release, 'Release 工作流发布前校验产物资产').toContain('npm run bundle:check');
+
+    const ci = readFileSync(path.join(REPO_ROOT, '.github', 'workflows', 'ci.yml'), 'utf8');
+    expect(ci, 'CI Build 校验 Chrome 构建产物').toContain('npm run bundle:check');
+    expect(ci, 'CI Build 校验 Firefox overlay CSS').toContain('sehuatang-css/overlay.css');
+  });
 });
