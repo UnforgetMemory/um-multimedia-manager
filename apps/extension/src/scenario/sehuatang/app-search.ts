@@ -181,10 +181,11 @@ export function initSearchClickDimmer(grid: HTMLElement, onDim?: () => void): vo
 
 /** 隐藏原搜索结果容器（DOM 保留，规避站点行为）。 */
 function hideOriginalContent(): void {
-  // .tl = 搜索结果外层容器
+  // .tl = 搜索结果外层容器；.pgs 可能出现上下多处，必须全部隐藏。
   for (const sel of ['.tl', '.pgs']) {
-    const node = document.querySelector(sel) as HTMLElement | null;
-    if (node) node.style.display = 'none';
+    for (const node of Array.from(document.querySelectorAll(sel))) {
+      (node as HTMLElement).style.display = 'none';
+    }
   }
 }
 
@@ -219,7 +220,11 @@ export async function runSehuatangSearchApp(): Promise<void> {
       extractSearchKeyword(document.location?.href ?? '') || meta?.keyword || '';
 
     // 提取分页（#threadlist 之后是 .pgs.mbm > .pg，结构与列表页同源）。
-    const pagination = extractPagination(document.querySelector('.pgs .pg'));
+    // Prefer the bottom pager: a top .pgs block can render only prev/next and
+    // would otherwise mask the numbered pagination underneath.
+    const pagination = extractPagination(
+      document.querySelector('.pgs.mbm .pg') ?? document.querySelector('.pgs .pg'),
+    );
 
     // 隐藏原内容（DOM 保留）。
     hideOriginalContent();

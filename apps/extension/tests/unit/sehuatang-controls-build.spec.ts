@@ -100,6 +100,24 @@ test.describe('构建器（JSDOM smoke）', () => {
     ).toBe(false);
   });
 
+  test('分页条：只有上一页/下一页链接时仍保留导航（不因无页码数据返回 null）', () => {
+    const dom = new JSDOM('<body></body>', { url: BASE_URL });
+    const data: PaginationData = {
+      current: 0,
+      total: 0,
+      prevHref: 'https://www.sehuatang.net/search.php?page=1',
+      nextHref: 'https://www.sehuatang.net/search.php?page=3',
+      pages: [],
+      jumpTemplate: '',
+    };
+    const bar = buildPager(dom.window.document, data)!;
+    expect(bar).not.toBeNull();
+    const navs = bar.querySelectorAll('a.umm-sht-pg-nav');
+    expect(navs).toHaveLength(2);
+    expect(navs[1]!.getAttribute('href')).toBe(data.nextHref);
+    expect(bar.querySelector('.umm-sht-pg-total')).toBeNull();
+  });
+
   test('空数据 → null；动作按钮：返回链接 + 发新帖按钮', () => {
     const dom = new JSDOM('<body></body>', { url: BASE_URL });
     const empty: PaginationData = {

@@ -53,7 +53,16 @@ export function buildTabsBar(doc: Document, tabs: TypeTab[]): HTMLElement | null
 
 /** 现代窗口化分页条：‹ 1 … 4 5 [6] 7 8 … 1495 › + 跳转 + 计数器。空数据 → null。 */
 export function buildPager(doc: Document, data: PaginationData): HTMLElement | null {
-  if (data.current === 0 && data.total === 0 && data.pages.length === 0) return null;
+  // A paginator with only prev/next links still carries navigation data. Do
+  // not drop it merely because the site renders no numbered pages.
+  if (
+    data.current === 0 &&
+    data.total === 0 &&
+    data.pages.length === 0 &&
+    !data.prevHref &&
+    !data.nextHref
+  )
+    return null;
 
   const bar = el(doc, 'div', 'umm-sht-pager');
 

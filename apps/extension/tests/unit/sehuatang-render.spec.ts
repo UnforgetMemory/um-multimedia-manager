@@ -130,6 +130,7 @@ const SEARCH_META =
   '<div id="ct"><h2>结果: <em>找到 "<span>ABC</span>" 相关内容 3 个</em></h2></div>';
 
 const SEARCH_PGS = `
+  <div class="pgs"><div class="pg"></div></div>
   <div class="pgs mbm"><div class="pg">
     <strong>1</strong>
     <a href="search.php?mod=forum&amp;searchsubmit=yes&amp;srchtxt=ABC&amp;page=2">2</a>
@@ -148,6 +149,10 @@ test.describe('app-search 端到端渲染（灵动岛统一布局）', () => {
     const shell = shellOf(dom);
     // --island：底部遮挡补偿 padding 的挂钩（原 --list 语义扩展为任何挂岛页面）
     expect(shell.className).toContain('umm-sht-shell--island');
+    // 上/下两处原生分页都必须隐藏，不能只隐藏第一个 .pgs。
+    const nativePgs = Array.from(dom.window.document.querySelectorAll('.pgs')) as HTMLElement[];
+    expect(nativePgs.length).toBeGreaterThan(1);
+    expect(nativePgs.every((node) => node.style.display === 'none')).toBe(true);
 
     // header：无搜索框（岛是全站唯一搜索入口）；顶部居中簇 = 🏠 首页 + ☰ 菜单
     const header = shell.querySelector('.umm-sehuatang-header') as HTMLElement;
