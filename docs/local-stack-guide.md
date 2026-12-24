@@ -8,7 +8,7 @@
 | -------- | ------------------------------------ | ------------------------------------------------------------- |
 | 扩展     | `@umm/extension`（`apps/extension`） | 采集与管理记录；**数据权威源**（IndexedDB）                   |
 | 本地后端 | `@umm/server`（`apps/server`）       | 只读镜像（SQLite）+ 接收推送（ingest）；同源托管 Web 构建产物 |
-| 管理界面 | `@umm/web`（`apps/web`）             | 库浏览/搜索/详情/导出/三语/深浅色（只读）                     |
+| 管理界面 | `@umm/web`（`apps/web`）             | 电影墙/记录镜像/数据仓库（分析检索）/三语/深浅色（只读）      |
 | MCP      | `@umm/mcp`（`apps/mcp`）             | 只读工具面（stdio），供 AI 客户端查询镜像                     |
 
 ```
@@ -43,6 +43,8 @@ npm run server      # 默认 http://127.0.0.1:8787 —— API + Web UI 同源
 | `UMM_SERVER_ACCESS_LOG`               | `errors`            | 访问日志模式：`off` / `errors`（4xx·5xx + 慢请求）/ `all`；输出到 stderr，UUID 段折叠为 `:id`                                                 |
 | `UMM_SERVER_SLOW_REQUEST_MS`          | `1000`              | 慢请求阈值（ms），范围 1–600000；达到即记日志（即使 2xx）                                                                                     |
 | `UMM_SERVER_INTEGRITY_CHECK`          | `quick`             | 启动时数据库完整性检查：`off` / `quick`（页级，默认）/ `full`（含索引）。页级损坏的库 SQLite 仍能打开，不查就会带着坏库继续跑；健康库上毫秒级 |
+| `UMM_SERVER_SERVICE_TOKEN`            | 未设置              | 设置后**写接口**要求 `X-UMM-Token` 匹配（读接口保持开放）；未设置时与改造前一致——仅回环可写 |
+| `UMM_SERVER_RATE_LIMIT_MAX`           | `0`                 | 每 IP 每分钟请求上限；`0` = 关闭。超限返回 `429` + `retry-after: 60` |
 
 ### 3.2 Web 开发模式（热更新）
 
@@ -50,6 +52,11 @@ npm run server      # 默认 http://127.0.0.1:8787 —— API + Web UI 同源
 npm run server   # 另开终端
 npm run web      # vite dev（/api 与 /health 代理到 127.0.0.1:8787）
 ```
+
+**三个视图**：默认「我的媒体库」；顶栏可切「记录镜像」（IndexedDB 镜像浏览）与
+「数据仓库」（`/api/warehouse/overview|search|events`：概览、类型/状态/平台/评分/年份/题材分布、
+高分榜、近 7 日活动、跨实体检索、服务流事件）。事件持久化在 SQLite（保留 30 天，重启后仍可回看）；
+数据仓库的检索结果可直接打开电影墙详情（hash 深链接 `#media=<id>`）。
 
 ### 3.3 扩展
 

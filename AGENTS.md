@@ -115,7 +115,7 @@ CI 侧（7 个 job，`typecheck` 之后并行）：`Type Check` → `Static Gate
 > P5-1（2026-10-09）：SQLite 持久化（better-sqlite3 13.x；`@types/better-sqlite3` 仅用稳定核心面）。显式 SQL + `user_version` 迁移轴；`SqliteRecordRepository` 实现 domain 的 `IRecordRepository`。浏览器运行时禁引（`arch:check` G 规则）。**存储粒度（2026-10-11 设计裁定）**：平台×媒体类型「一类型一表」（如 `douban_movie`）——写入线收扩展存量形状 `'<provider>_records'`，服务端按键 `'{type}::{id}'` 前缀派生；查询/列举面以表名寻址。
 
 - `open.ts` — 打开库（WAL + `synchronous=NORMAL` + `busy_timeout`）
-- `migrations.ts` — `migrate()`（事务内 `user_version` 推进；`CURRENT_SCHEMA_VERSION` 单一源；v2 = v1 单表 → 类型多表，保数据迁移 + rating 整数化，不可派生行拒迁；v3 = media 主体表 + media_provider_link 关联表追加，ADR-031；v4 = marks 标注层两表追加（mark_links 关联键 = mediaId），ADR-032）
+- `migrations.ts` — `migrate()`（事务内 `user_version` 推进；`CURRENT_SCHEMA_VERSION` 单一源；v2 = v1 单表 → 类型多表，保数据迁移 + rating 整数化，不可派生行拒迁；v3 = media 主体表 + media_provider_link 关联表追加，ADR-031；v4 = marks 标注层两表追加（mark_links 关联键 = mediaId），ADR-032；v12 = 分析面索引：media 四条（updated/kind/status/rating 与列表 ORDER BY 同键序）+ 派生表逐表 `updatedAt` 索引，ADR-119；v13 = `flow_event` 持久化 outbox（seq/id/at/type 索引）+ media status/rating 值域触发器，ADR-121；v14 = 派生记录表 status/rating 值域触发器（新表建表即带），ADR-122；v15 = media year 1800–2200 / runtime 0–10000 触发器 + `idx_media_year`，ADR-124；v16 = `idx_media_kind_year`（年份筛选/facets），ADR-127）
 - `store-tables.ts` — 表名派生与白名单（`douban_records` + `movie::…` → `douban_movie`；SQLite 表名不可参数化 ⇒ 校验 `[a-z0-9_]+` 后带引号拼接）
 - `record-repository.ts` — 记录读写 + upsert（`recordVersion`＝当前值+1；按键前缀分派类型表；sync 的「权威全集」覆盖该 provider 全部类型表——本轮未出现的类型表整体清空）
 
@@ -128,13 +128,24 @@ CI 侧（7 个 job，`typecheck` 之后并行）：`Type Check` → `Static Gate
 
 ### 本地后端（`apps/server/`，workspace 包 `@umm/server`，P5-2）
 
-> 独立 Node API（ADR-028 D2；`node:http` + zod，无框架）。tsx 直跑 TS 源码（`npm run server`）——Node 原生 ESM 不兼容仓库风格的无扩展名相对导入（实测 `ERR_MODULE_NOT_FOUND`）。默认回环 `127.0.0.1:8787`（`UMM_SERVER_HOST/PORT/DB` 覆盖）；权威源仍是扩展 IndexedDB（ADR-028 D1：server 先做只读镜像 + ingest 推入口）。
+> 独立 Node API（ADR-028 D2；**ADR-118 起 HTTP 核心 = Fastify 5 + zod**，替代原 `node:http` 手写路由）。tsx 直跑 TS 源码（`npm run server`）。默认回环 `127.0.0.1:8787`（`UMM_SERVER_HOST/PORT/DB` 覆盖）；权威源仍是扩展 IndexedDB（ADR-028 D1：server 只读镜像 + ingest 推入口）。本期范围限定「数据存储 + 分析/搜索业务」（ADR-118），**wire 契约不变**，web/MCP 零改动可连。
 
-- `main.ts` — CLI 入口（loadConfig → createApp.listen + SIGINT/SIGTERM；`orphan:check` 按副作用入口登记豁免）
-- `app.ts` — `createApp()`：openDatabase + migrate + HTTP 服务装配（`HttpError` → JSON 错误；500 兜底）
-- `routes.ts` — `GET /health`（ok + schemaVersion）/ `POST /api/ingest/records`（zod 校验；**store 为 `'<provider>_records'` 写入线形状**；`mode: upsert | sync`——upsert 增量分批 ≤1000；sync = 该 provider 权威全集（按键前缀分派类型表，未出现的类型表整体清空）、空集清空、单请求 ≤50k，快照式镜像的删除传播）/ `GET /api/stores`（列举「平台×类型」表（如 `douban_movie`）及计数）/ `GET /api/records`（**以表名寻址**；可选 status / q 子串搜索（key/url/comment，LIKE 元字符转义）+ limit/offset；响应含 **`total`**=当前过滤条件下的总条数，分页/条数文案以此为准）/ **media 面**（ADR-031 W-E：`GET/POST /api/media`、`GET/PATCH /api/media/{id}`——CAS 409 携 `current` 现值；列表响应含 **`stats`**＝全库统计（total/watched/average，**忽略任何筛选**，供 hero 摘要））/ **marks 面**（ADR-032 MD-2：`GET/POST /api/marks`、`PATCH/DELETE /api/marks/{id}`、`PUT /api/media/{id}/marks` 整 set）/ 其余 GET = **静态托管**（`apps/web/dist` 存在即接管；SPA 回落 index；解码后再做前缀护栏防 `../` 逃逸——`%2e%2e` 由 URL 解析层折叠、`..%2f` 由本护栏拦，单测钉住）。**`npm run server` 一条命令即完整本地栈**（API + UI 同源）
-- HTTP 线形契约在 `packages/contracts/src/api.ts`（记录线）/ `api-media.ts`（media 线）/ `api-marks.ts`（marks 线，zod 为唯一权威）；应用操作层在 `packages/application`（media-ops / marks-ops）；server 的 console 是运维输出通道（不在 console:check 棘轮范围，见守卫头注）
+- `main.ts` — CLI 入口（loadConfig → createApp → `app.listen` + SIGINT/SIGTERM 优雅关闭；`orphan:check` 按副作用入口登记豁免）
+- `app.ts` — `createApp()`：openDatabase + 完整性检查 + migrate + 仓储/应用服务 + `FlowRegistry` + Fastify 组合根；对外仍暴露 `app.server`（兼容既有测试直接 listen）。`close()/closeGracefully()` 关服务与关库
+- `plugins/` — 接入层护栏：`security`（安全头 + Host 白名单防 DNS rebinding）/ `observability`（访问日志）+ `governance`（可选 service token `UMM_SERVER_SERVICE_TOKEN` + 限流 `UMM_SERVER_RATE_LIMIT_MAX`）/ `transport`（Content-Type 闸门、preParsing 体积闸、br/gzip 压缩）/ `error-handler`（HttpError/Fastify 错误码 → JSON）
+- `flow/` — 服务流编排：`registry`（具名 `Flow<I,O>` 注册中心）/ `events`（ADR-121 起 SQLite 持久化 `flow_event`，启动 prune 30 天；无 DB 时保留有界内存形态）/ `flows`（ingest.records / ingest.media / media.create / media.update / media.delete / marks.set；新增业务注册新 flow 即接入，不动路由骨架）
+- `warehouse/analytics.ts` — 分析搜索层（本期新业务）：`getOverview`（按 kind/status/platform 聚合 + 镜像行数 + 近 7 日事件活动 + byRating 固定 11 档 / byYear Top10 / topGenres Top10（JSON 容错）/ topRated 5 条；`watched` 只认 status=2、均分只算 rating>0、byStatus 固定 0..3 四档、平台分布分母=关联数）/ `search`（跨 media + 全部 `<provider>_<type>` 表的字面 LIKE 检索，动态表名白名单校验；支持 `offset`/`source`/`hasMore` 分页，每来源取 offset+limit+1；media 的 url=null、posterUrl 单独返回）
+- `routes/` — `system`（`/health` 真碰库、`/api/server-info`）/ `records`（`/api/ingest/records`、`/api/stores`、`/api/records` 列表与单条，wire 语义同旧版）/ `media`（ADR-031 media 面 + seasons-audit + ADR-123 CAS 删除 + ADR-125 备份导出 + ADR-134 备份原子导入 + ADR-127 `/api/media/facets` 与 `year`/`decade` 筛选）/ `marks`（ADR-032 marks 面）/ `warehouse`（`/api/warehouse/overview|search|events|audit`，audit 支持 ADR-140 `deep=1` + ADR-135/136 孤儿 mark/provider links 显式清理；默认只读体检）/ `static`（web/dist 同源托管 + SPA 回落，安全头直写 raw）
+- HTTP 线形契约在 `packages/contracts/src/api.ts`（记录线）/ `api-media.ts` / `api-marks.ts` / `api-warehouse.ts`（分析搜索线，zod 为唯一权威）；应用操作层在 `packages/application`；server 的 console 是运维输出通道（不在 console:check 棘轮范围）
 - 扩展侧手动镜像（P5-3）：`LOCAL_SERVER_SYNC` 消息 → `handlers/local-server.ts`（读设置 `localServerUrl`，缺省回环 8787）→ `provider/local-server/` 三件（client/sync-all/pusher）→ 对 `RECORD_STORES` 逐 store 整包 sync；UI = Sync 页「本地镜像」子页（地址保存 + 立即同步 + 结果展示）；manifest 静态 `http://127.0.0.1/*`（暂定，optional 备选待裁）；自动触发（chrome.alarms/写扩散）待裁决
+
+### Web 管理界面（`apps/web/`，`@umm/web`）
+
+> 三个顶层视图（默认「我的媒体库」）：`movies/`（海报墙 + 详情编辑 + 标注）、`records/`（IndexedDB 镜像浏览）、`warehouse/`（ADR-118/119/121/124 分析检索面：概览 / 类型·状态·平台·评分·年份·题材分布 / 近 7 日活动 / 高分榜 / 跨实体检索 / 持久化服务流事件）。视图切换状态由 `App.vue` 持有并持久化（`view.ts`）；详情深链接走 hash `#media=<id>`。
+
+- `warehouse/` — `api.ts`（overview/search/events/audit 只读端点 + backup 导出/原子导入 + 孤儿清理，检索带 offset/source）/ `backup-parse.ts`（客户端只做 JSON/形状守卫，不引 zod；写库走 server，ADR-134）/ `presentation.ts`（统计卡、分布条、近 7 日活动纯函数）/ `locales.ts`（视图级三语词典）/ `WarehouseView.vue`（每页 10 条 + 加载更多 + 请求代号防旧响应覆盖；页头「导出/导入备份」，ADR-125/134；「完整性审计」按需体检 + 孤儿关联显式清理 + JSON 报告导出，ADR-129/135/136/140/142；类型/状态/平台/年份/评分/题材分布可点击 → 电影墙预选筛选，ADR-137/138/139/141/143；平台 chip 独立清除）；检索结果点「打开详情」经 `open-media` 事件切回电影墙并写 hash，记录结果只渲染 http(s) 外链
+- `movies/` — 详情抽屉查看态含「删除」（ADR-123）：`DELETE /api/media/{id}?expectedVersion` → 父级移除卡片/修正 total/刷新 stats；409 交给 ConflictRecovery、404 视为已删除；删除后 toast「撤销」用完整快照重建 media/links/marks（ADR-130，懒加载 `delete-undo.ts`）；筛选面板题材/年份/年代选项优先 `/api/media/facets`，为空时用已加载 entries 兜底（ADR-127/128/132/133，懒加载 Dialog 内取数）；排序支持 updated/title/rating/year
+- 首屏纪律：视图一律 `defineAsyncComponent`；数据仓库词典**不进主词典**——`WarehouseView` setup 调 `registerMessages(WAREHOUSE_MESSAGES)` 并入扁平表（ADR-120），否则 60+ 三语键会把首屏 gzip 推过 ADR-111 棘轮
 
 ### 消息流
 
@@ -168,7 +179,7 @@ Content/Popup → chrome.runtime.sendMessage({ type, payload })
 - 设置存储：`apps/extension/src/engine/settings/items.ts` 类型化 item 层（物理键=STORAGE_KEYS，fallback 单源，ADR-017）；新增设置字段在此定义 item 并补 AppSettings 类型
 - **Composable 提取纪律（ADR-039 + ADR-049）**：**共享层**（`packages/web-ui/src/composables`、`feature/composables`、`scenario` 下各级 `shared/composables`）必须 ≥2 个**非测试**导入方，由 `arch:check` 的 H 段强制（测试直连不算消费方）；**应用/页面本地**（`apps/web/src/movies/`、`scenario` 页面自己的 `composables/`）允许单消费者——它们是 600 行尺寸上限的泄压阀 + 内聚拆分，但必须 `use-*.ts` 且与消费者同目录。无消费方的 `useMediaQuery`/`useBreakpoint` 不建（布局 CSS-first，13 档断点唯一事实源）。跨标签页 storage 镜像走 `useStorageMirror`（`feature/composables/`），web 未保存拦截走 `useUnsavedGuard`（`apps/web/src/movies/`）；web-ui 原语测量走 `useMeasuredElement`（`packages/web-ui/src/composables/`，只抽象触发时机与清理，几何计算留在原语——ADR-042）；Options 页「输入→识别→防抖查库」状态机走 `useRecordLookup`（`entrypoints/options/`，防抖实现 `use-debounced-query` 与之同目录，ADR-043/049）。
 - **Web 首屏性能约束（ADR-038）**：详情/对话框按需 `defineAsyncComponent`（不要静态 import 进 App/MoviesView）；首屏前 4 张海报 `eager + fetchpriority=high + decoding=async`，其余 `lazy + decoding=async`；首屏外卡片用成对 `content-visibility:auto` + `contain-intrinsic-size:auto 21rem`；`web-bundle-budget` 预算 120/400/25 KiB 不因优化放宽。
-- **web i18n 运行时（ADR-041）**：`apps/web/src/i18n.ts` 是自研轻量 shim（查表 / `{name}` 插值 / 英语 2 形态复数 / 响应式 locale），词典仍在 `src/locales/`；**不要在 apps/web 里 import `vue-i18n`**（换掉它是首屏 −17.4 KiB gzip 的来源）。新增文案只改三语词典；若需要 linked message / 自定义复数 / 数字日期格式，先修订 ADR-041。
+- **web i18n 运行时（ADR-041 + ADR-120）**：`apps/web/src/i18n.ts` 是自研轻量 shim（查表 / `{name}` 插值 / 英语 2 形态复数 / 响应式 locale），主词典在 `src/locales/`（只放壳层共享键）；**按需视图自带 `locales.ts` 并经 `registerMessages` 注册**（键前缀 = 视图名，三语键集/ASCII/无管道守卫 + 不撞主词典）。**不要在 apps/web 里 import `vue-i18n`**（换掉它是首屏 −17.4 KiB gzip 的来源）；若需要 linked message / 自定义复数 / 数字日期格式，先修订 ADR-041。
 
 ## 添加新站点
 
@@ -199,14 +210,14 @@ apps/
 │   ├── tests/ · scripts/     # 单元/扩展级 e2e/fixtures · 16 门禁 + 打包探针
 │   ├── wxt.config.ts · tsconfig.json · playwright*.config.ts
 │   └── package.json          # 版本单一源（`package:*` 与 wxt.config VERSION 同步）
-├── server/                   # @umm/server：本地 Node 后端（P5-2：node:http + zod + @umm/database；tsx 直跑 TS）
-│   ├── src/                  # config / app / routes / http / main（默认回环 127.0.0.1:8787）
+├── server/                   # @umm/server：本地 Node 后端（P5-2 → ADR-118：Fastify 5 + zod + @umm/database；tsx 直跑 TS）
+│   ├── src/                  # config / app / plugins / flow / routes / warehouse / main（默认回环 127.0.0.1:8787）
 │   └── package.json          # start/dev（根 `npm run server(:dev)` 代理）
-├── web/                      # @umm/web：本地管理界面 Vite SPA（Phase 6 + ADR-032：**电影模块 = 默认视图**（海报墙/详情/编辑/标注管理，双主题等权）；记录镜像为第二 tab；三语界面（zh-CN/zh-TW/en，浏览器语言检测+localStorage 偏好）；线形只依赖 contracts）
-│   ├── src/                  # main / App.vue / api.ts / locales/；movies/（MoviesView / MovieDetail / PosterCard / api.ts / movies.css）
+├── web/                      # @umm/web：本地管理界面 Vite SPA（Phase 6 + ADR-032：**电影模块 = 默认视图**（海报墙/详情/编辑/标注管理，双主题等权）；记录镜像第二 tab；数据仓库第三 tab（ADR-118/119）；三语界面（视图级词典按需注册，ADR-120）；线形只依赖 contracts）
+│   ├── src/                  # main / App.vue / api.ts / i18n.ts / locales/；movies/ · records/ · warehouse/
 │   └── package.json          # dev/build/preview/test:e2e（根 `npm run web(:build|:preview|:e2e)` 代理）
 └── mcp/                      # @umm/mcp：MCP stdio 服务（Phase 8 只读工具面；工具经 HTTP 打 apps/server，不触数据库）
-    ├── src/                  # server.ts（createUmmMcpServer：list_stores/search_records/get_record + list_media/get_media/list_marks）+ main.ts（stdio 入口，stdout 归协议、日志走 stderr）
+    ├── src/                  # server.ts（createUmmMcpServer：list_stores/search_records/get_record + list_media/get_media/list_marks + get_media_facets + warehouse overview/search/audit/events/backup；audit 支持 deep，list_media 支持 platform/year/decade 过滤，ADR-131/145/146/147/148）+ main.ts（stdio 入口，stdout 归协议、日志走 stderr）
     └── package.json          # start（根 `npm run mcp` 代理）
 
 packages/
