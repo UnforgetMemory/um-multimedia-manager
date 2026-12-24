@@ -22,7 +22,8 @@
  *   8. 底部「灵动岛」（buildFloatbar）：搜索框 + 分页——搜索结果页原生无
  *      #scbar（夹具实证），岛补全站唯一搜索入口；分页复用 buildPager
  *      （搜索页 .pg 结构与列表页同源，跳转模板由站点原 DOM 提供）；
- *      空结果分支岛仅搜索框。
+ *      站点空结果分支岛仅搜索框；「结果全部被无关分区过滤」不是空结果页，
+ *      站点分页数据必须保留（否则后续页的有效结果不可达）。
  *
  * 视觉契约：消费现有 --umm-* 令牌（与列表页同款），不写裸色值；卡片结构
  * 复用 .umm-card 基础类（hover/grid 行为一致）。
@@ -232,8 +233,10 @@ export async function runSehuatangSearchApp(): Promise<void> {
     shell.appendChild(grid);
 
     // 全空反馈：过滤后 0 条（站点空结果 / 结果全部来自无关分区）→ 复用列表页
-    // 空态插图，文案区分两种情形；无卡可渲染时跳过分页与后续 dimmer 链路，
-    // 岛降级为仅搜索入口（仍可改关键词重搜）。
+    // 空态插图，文案区分两种情形；无卡可渲染时只跳过 dimmer 链路。分页仍按
+    // 站点数据保留——「全部被过滤」不等于「没有下一页」，丢掉分页会把后续页
+    // 里的有效结果锁死；站点真空结果没有 .pgs 时 buildPager 自然返回 null，
+    // 岛退化为仅搜索入口（仍可改关键词重搜）。
     if (kept.length === 0) {
       shell.appendChild(
         buildEmptyState(
@@ -246,7 +249,12 @@ export async function runSehuatangSearchApp(): Promise<void> {
               },
         ),
       );
-      const emptyIsland = buildFloatbar(document, { search: true, searchValue: initialKeyword });
+      const emptyPager = buildPager(document, pagination);
+      const emptyIsland = buildFloatbar(document, {
+        search: true,
+        searchValue: initialKeyword,
+        pager: emptyPager,
+      });
       if (emptyIsland) shell.appendChild(emptyIsland.pill);
       overlay.mountContent(shell);
       infoLog(

@@ -240,7 +240,7 @@ test.describe('app-search 端到端渲染（灵动岛统一布局）', () => {
     expect(shell.querySelector('.umm-sht-search-grid')!.children).toHaveLength(0);
   });
 
-  test('全噪音过滤：空态「结果均来自无关分区」；岛仍保留搜索入口', async () => {
+  test('全噪音过滤：空态「结果均来自无关分区」；分页数据保留、岛可翻到后续页', async () => {
     const dom = mountPage(
       `${SEARCH_META}<ul id="threadlist">${searchRow('444', 143)}${searchRow('555', 143)}</ul>${SEARCH_PGS}`,
     );
@@ -253,7 +253,16 @@ test.describe('app-search 端到端渲染（灵动岛统一布局）', () => {
 
     const pill = shell.querySelector('#umm-sht-floatbar') as HTMLElement;
     expect(pill.querySelector('.umm-sht-searchbox')).not.toBeNull();
-    expect(pill.querySelector('.umm-sht-pager')).toBeNull();
+    // 分页是浏览器径：「结果全被过滤」不代表站点只有一页，丢掉 pager 会让
+    // 后续页里的有效结果不可达（本次缺陷的回归锚点）。
+    const pager = pill.querySelector('.umm-sht-pager') as HTMLElement;
+    expect(pager).not.toBeNull();
+    expect(pager.textContent).toContain('1 / 3');
+    expect(pager.querySelectorAll('.umm-sht-pg-page')).toHaveLength(3);
+    // 有分页 → 策略性优先展示分页舱，搜索舱可经 ⇅ 轮替进入。
+    expect(pager.getAttribute('data-umm-slot')).toBe('active');
+    expect(pill.querySelector('.umm-sht-island-stage')).not.toBeNull();
+    expect(pill.querySelector('.umm-sht-island-switch')).not.toBeNull();
   });
 
   test('DOM 守卫：无 #threadlist 且无「结果:」meta → dismiss 还原（overlay host 移除）', async () => {
