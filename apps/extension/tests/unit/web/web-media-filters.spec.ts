@@ -20,6 +20,9 @@ test.describe('媒体库筛选模型', () => {
       markIds: new Set<string>(),
       genres: new Set<string>(),
       minRating: '',
+      platform: '',
+      year: '',
+      decade: '',
     };
     let reloads = 0;
     const t = (key: string): string => key;
@@ -45,7 +48,7 @@ test.describe('媒体库筛选模型', () => {
     expect(reloads).toBe(2);
   });
 
-  test('状态/排序选项：全部 + 4 状态；排序三档', () => {
+  test('状态/排序选项：全部 + 4 状态；排序四档（含年份）', () => {
     const filters: MediaFilters = {
       q: '',
       status: '',
@@ -54,6 +57,9 @@ test.describe('媒体库筛选模型', () => {
       markIds: new Set<string>(),
       genres: new Set<string>(),
       minRating: '',
+      platform: '',
+      year: '',
+      decade: '',
     };
     let reloads = 0;
     const { statusModel, statusOptions, sortOptions } = useMediaFilters({
@@ -65,7 +71,12 @@ test.describe('媒体库筛选模型', () => {
     });
 
     expect(statusOptions.value.map((option) => option.value)).toEqual(['', '0', '1', '2', '3']);
-    expect(sortOptions.value.map((option) => option.value)).toEqual(['updated', 'title', 'rating']);
+    expect(sortOptions.value.map((option) => option.value)).toEqual([
+      'updated',
+      'title',
+      'rating',
+      'year',
+    ]);
     statusModel.value = '2';
     expect(filters.status).toBe('2');
     expect(reloads).toBe(1);
@@ -74,11 +85,7 @@ test.describe('媒体库筛选模型', () => {
   });
 
   test('客户端筛选 composable：题材选项统计/切换/清空与商品评分隐藏', async () => {
-    const { reactive, ref } = await import('vue');
-    const entries = ref([
-      { media: { id: 'a', kind: 'tv', genres: ['科幻', '悬疑'], rating: 9 } },
-      { media: { id: 'b', kind: 'tv', genres: ['剧情'], rating: 0 } },
-    ] as unknown as never[]);
+    const { reactive } = await import('vue');
     const filters: MediaFilters = reactive({
       q: '',
       status: '',
@@ -87,13 +94,11 @@ test.describe('媒体库筛选模型', () => {
       markIds: new Set<string>(),
       genres: new Set<string>(),
       minRating: '',
+      platform: '',
+      year: '',
+      decade: '',
     });
-    const client = useMediaClientFilters({ entries, filters, t: (key) => key });
-    expect(client.genreOptions.value.map((option) => option.value)).toEqual([
-      '剧情',
-      '科幻',
-      '悬疑',
-    ]);
+    const client = useMediaClientFilters({ filters, t: (key) => key });
     expect(client.showRatingFilter.value).toBe(true);
     client.toggleGenre('科幻');
     expect([...filters.genres]).toEqual(['科幻']);
@@ -109,8 +114,7 @@ test.describe('媒体库筛选模型', () => {
   });
 
   test('切类型自动清空题材/评分筛选（不留上一个类型的选中项）', async () => {
-    const { reactive, ref, nextTick } = await import('vue');
-    const entries = ref([] as unknown as never[]);
+    const { reactive, nextTick } = await import('vue');
     const filters: MediaFilters = reactive({
       q: '',
       status: '',
@@ -119,8 +123,11 @@ test.describe('媒体库筛选模型', () => {
       markIds: new Set<string>(),
       genres: new Set(['摇滚']),
       minRating: '8',
+      platform: '',
+      year: '',
+      decade: '',
     });
-    useMediaClientFilters({ entries, filters, t: (key) => key });
+    useMediaClientFilters({ filters, t: (key) => key });
     // 切到图书：上一种类的题材（摇滚）在新类型里不存在，必须清掉，
     // 否则会出现「筛选生效但没有对应 chip 可取消」的死角。
     filters.kind = 'book';

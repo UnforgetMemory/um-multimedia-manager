@@ -1,10 +1,8 @@
 /**
  * 电影模块 mock 数据层（快速迭代用）：与 server 线同接口（`MoviesApi`）的全内存实现。
- *
  * 启用面：**dev 缺省启用**（`npm run web` 即看片墙，不需要起后端）；
  * `VITE_MOVIES_MOCK=0` 切回真 API；**构建产物恒走真 API**（e2e/preview 不受污染）。
  *
- * 语义对齐 server（`apps/server/src/routes.ts` + `packages/application/src/media-ops.ts`）：
  * CAS（`expectedVersion` 不符抛 `MediaConflictError` 带服务端现值）、手工来源登记
  * （`sources[field].manual = true`）、marks CRUD + usageCount、`setMediaMarks` 整 set 幂等。
  */
@@ -327,19 +325,27 @@ export function createMockMoviesApi(): MoviesApi {
       ...(query.genres === undefined ? {} : { genres: query.genres }),
       ...(query.minRating === undefined ? {} : { minRating: query.minRating }),
     };
-    const filtered = rows.filter((row) =>
-      matchesCriteria(
-        {
-          kind: row.media.kind,
-          title: row.media.title,
-          originalTitle: row.media.originalTitle,
-          status: row.media.status,
-          rating: row.media.rating,
-          genres: row.media.genres ?? [],
-          markIds: row.markIds,
-        },
-        criteria,
-      ),
+    const filtered = rows.filter(
+      (row) =>
+        (query.year === undefined || row.media.year === query.year) &&
+        (query.decade === undefined ||
+          (row.media.year !== null &&
+            row.media.year >= query.decade &&
+            row.media.year < query.decade + 10)) &&
+        (query.platform === undefined ||
+          row.links.some((link) => link.platform === query.platform)) &&
+        matchesCriteria(
+          {
+            kind: row.media.kind,
+            title: row.media.title,
+            originalTitle: row.media.originalTitle,
+            status: row.media.status,
+            rating: row.media.rating,
+            genres: row.media.genres ?? [],
+            markIds: row.markIds,
+          },
+          criteria,
+        ),
     );
     const sort = query.sort ?? 'updated';
     const ordered = [...filtered].sort((a, b) => {
@@ -349,6 +355,12 @@ export function createMockMoviesApi(): MoviesApi {
         return left === right ? 0 : left < right ? -1 : 1;
       }
       if (sort === 'rating') return b.media.rating - a.media.rating;
+      if (sort === 'year') {
+        if (a.media.year === b.media.year) return 0;
+        if (a.media.year === null) return 1;
+        if (b.media.year === null) return -1;
+        return b.media.year - a.media.year;
+      }
       return a.media.updatedAt === b.media.updatedAt
         ? 0
         : a.media.updatedAt < b.media.updatedAt
@@ -378,7 +390,6 @@ export function createMockMoviesApi(): MoviesApi {
       stats,
     });
   }
-
   function createMedia(input: MediaCreateRequest): Promise<MediaEntryResponse> {
     const at = now();
     const sources: Record<string, MediaSourceStamp> = {};
@@ -555,11 +566,23 @@ export function createMockMoviesApi(): MoviesApi {
     });
   }
 
+  function deleteMedia(id: string, expectedVersion: number): Promise<void> {
+    const index = rows.findIndex((row) => row.media.id === id);
+    if (index < 0) return Promise.reject(new Error(`HTTP 404: media not found: ${id}`));
+    const row = rows[index]!;
+    if (row.media.recordVersion !== expectedVersion) {
+      return Promise.reject(new MediaConflictError(entryOf(row)));
+    }
+    rows.splice(index, 1);
+    return Promise.resolve();
+  }
+
   return {
     fetchMedia,
     fetchMediaDetail: async (id) => entryOf(findRow(id)),
     createMedia,
     updateMedia,
+    deleteMedia,
     fetchMarks,
     createMark,
     updateMark,

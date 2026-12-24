@@ -25,7 +25,7 @@ test.describe('视图偏好', () => {
     expect(loadStoredView(fakeStorage({ [VIEW_STORAGE_KEY]: 'nope' }))).toBeNull();
   });
 
-  test('已知视图可读回（movies / records）', () => {
+  test('已知视图可读回（movies / records / warehouse）', () => {
     for (const view of VIEWS) {
       const storage = fakeStorage();
       storeView(view, storage);

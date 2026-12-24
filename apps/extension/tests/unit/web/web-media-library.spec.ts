@@ -39,6 +39,9 @@ function filtersOf(overrides: Partial<MediaFilters> = {}): MediaFilters {
     markIds: new Set<string>(),
     genres: new Set<string>(),
     minRating: '',
+    platform: '',
+    year: '',
+    decade: '',
     ...overrides,
   };
 }
@@ -102,6 +105,8 @@ test.describe('库装载状态机', () => {
         status: '2',
         markIds: new Set(['m1']),
         minRating: '8',
+        year: '',
+        decade: '',
       },
     });
     await h.library.loadEntries();

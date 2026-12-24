@@ -215,14 +215,6 @@ a:hover {
   }
 }
 
-/* 用户要求减弱透明时，chrome 回到不透明页面底（内容可读性优先于材质观感） */
-@media (prefers-reduced-transparency: reduce) {
-  .topbar {
-    --topbar-backdrop: none;
-    background: var(--ui-page);
-  }
-}
-
 .topbar h1 {
   font-size: var(--ui-font-size-title-lg);
   margin: 0;

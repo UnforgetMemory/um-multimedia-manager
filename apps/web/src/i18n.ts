@@ -16,7 +16,7 @@
  * - `t(key, { count })` 走复数选择：en `count === 1` 取单数形态，其余取复数；zh 只取第一形态。
  */
 import { ref, type Ref } from 'vue';
-import { MESSAGES, type WebLocale } from './locales';
+import { LOCALES, MESSAGES, type WebLocale } from './locales';
 
 export type TranslateParams = Record<string, unknown>;
 export type Translate = (key: string, named?: TranslateParams) => string;
@@ -30,6 +30,17 @@ export function getLocale(): Ref<WebLocale> {
 
 export function setLocale(next: WebLocale): void {
   locale.value = next;
+}
+
+/**
+ * 视图级词典注册（ADR-120）：功能 chunk 自带文案，加载时并入全局扁平表。
+ *
+ * 为什么：首屏只该背壳的文案；把数据仓库这类按需视图的 60+ 键塞进主词典会让
+ * 首屏 gzip 越过棘轮预算（实测 +0.85 KB 就超 74 KiB）。视图 chunk 同步注册再渲染，
+ * 首帧文案已就位；主词典保持与首屏功能同规模。
+ */
+export function registerMessages(extra: Record<WebLocale, Record<string, string>>): void {
+  for (const target of LOCALES) Object.assign(MESSAGES[target], extra[target]);
 }
 
 /** 英语 2 形态复数选择；无管道符或非英语/无 count 时取第一形态。 */

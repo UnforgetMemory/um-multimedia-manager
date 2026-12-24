@@ -286,6 +286,46 @@ test.describe('自动化无障碍扫描（axe-core）', () => {
     }
   });
 
+  test('数据仓库：概览 / 检索结果 / 深色 / 窄屏无 serious·critical 违规', async ({ page }) => {
+    const booted = await boot('movies');
+    try {
+      await page.goto(`${booted.base}/`, { waitUntil: 'networkidle' });
+      await page.locator('button[data-view="warehouse"]').click();
+      await expect(page.locator('.wh-stat')).toHaveCount(6);
+      const overviewViolations = await runAxe(page, 'warehouse');
+      expect(overviewViolations, describe(overviewViolations, 'warehouse')).toEqual([]);
+
+      // 检索调用表单：label/description/live region 全部接线后的结果态
+      await page.locator('.wh-search input[type="search"]').fill('星际');
+      await page.getByRole('button', { name: '检索' }).click();
+      await expect(page.locator('.wh-result')).toHaveCount(1);
+      const resultViolations = await runAxe(page, 'warehouse-results');
+      expect(resultViolations, describe(resultViolations, 'warehouse-results')).toEqual([]);
+
+      // 空态（action 按钮在 EmptyState 插槽内）
+      await page.locator('.wh-search input[type="search"]').fill('zzzz-no-match');
+      await page.getByRole('button', { name: '检索' }).click();
+      await expect(page.getByText('没有匹配结果')).toBeVisible({ timeout: 15_000 });
+      const emptyViolations = await runAxe(page, 'warehouse-empty');
+      expect(emptyViolations, describe(emptyViolations, 'warehouse-empty')).toEqual([]);
+
+      // 深色 + 窄屏（分布条与结果卡换行）
+      await page.evaluate(() => {
+        document.documentElement.dataset.theme = 'dark';
+        document.documentElement.classList.add('dark');
+      });
+      await page.waitForTimeout(300);
+      const darkViolations = await runAxe(page, 'warehouse-dark');
+      expect(darkViolations, describe(darkViolations, 'warehouse-dark')).toEqual([]);
+      await page.setViewportSize({ width: 390, height: 844 });
+      await page.waitForTimeout(400);
+      const narrowViolations = await runAxe(page, 'warehouse-390');
+      expect(narrowViolations, describe(narrowViolations, 'warehouse-390')).toEqual([]);
+    } finally {
+      teardown(booted);
+    }
+  });
+
   test.describe('校验错误态无障碍', () => {
     test('创建/编辑/标注校验错误出现时也无可访问性违规', async ({ page }) => {
       const booted = await boot('movies');

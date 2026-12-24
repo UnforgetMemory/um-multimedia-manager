@@ -104,6 +104,11 @@ test.describe('apps/web 电影模块 API 客户端', () => {
       if (captured.url === '/api/marks/m1' && captured.method === 'DELETE') {
         return json({ deleted: true })(captured, res);
       }
+      if (captured.method === 'DELETE' && captured.url?.startsWith('/api/media/m1?')) {
+        res.writeHead(204, { 'content-type': 'application/json' });
+        res.end();
+        return;
+      }
       return json({ media: { id: 'm' }, mark: { id: 'm1' }, marks: [] })(captured, res);
     });
     try {
@@ -111,6 +116,7 @@ test.describe('apps/web 电影模块 API 客户端', () => {
       await api.createMedia({ kind: 'movie', title: '甲' });
       await api.updateMedia('m1', { expectedVersion: 1, title: '乙' });
       await api.setMediaMarks('m1', ['k1', 'k2']);
+      await api.deleteMedia('m1', 2);
       await api.createMark({ name: '标注' });
       await api.updateMark('m1', { color: null });
       await api.deleteMark('m1');
@@ -119,12 +125,13 @@ test.describe('apps/web 电影模块 API 客户端', () => {
         'POST /api/media',
         'PATCH /api/media/m1',
         'PUT /api/media/m1/marks',
+        'DELETE /api/media/m1?expectedVersion=2',
         'POST /api/marks',
         'PATCH /api/marks/m1',
         'DELETE /api/marks/m1',
       ]);
       expect(JSON.parse(stub.captured[2]?.body ?? '')).toEqual({ markIds: ['k1', 'k2'] });
-      expect(JSON.parse(stub.captured[4]?.body ?? '')).toEqual({ color: null });
+      expect(JSON.parse(stub.captured[5]?.body ?? '')).toEqual({ color: null });
     } finally {
       await stub.close();
     }

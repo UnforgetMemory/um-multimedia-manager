@@ -16,6 +16,9 @@ function makeFilters(): MediaFilters {
     markIds: new Set<string>(),
     genres: new Set<string>(),
     minRating: '' as MediaFilters['minRating'],
+    platform: '',
+    year: '',
+    decade: '',
   });
 }
 
@@ -81,19 +84,25 @@ test('签名：多值排序无关；空筛选面稳定', async () => {
     api = useMediaServerFilters({ filters, reload: () => {} });
   });
   await flush();
-  expect(api?.signature.value).toBe('||');
+  expect(api?.signature.value).toBe('|||||');
 
   filters.markIds = new Set(['b', 'a']);
   await flush();
-  expect(api?.signature.value).toBe('a,b||');
+  expect(api?.signature.value).toBe('a,b|||||');
 
   filters.genres = new Set(['2', '1']);
   await flush();
-  expect(api?.signature.value).toBe('a,b|1,2|');
+  expect(api?.signature.value).toBe('a,b|1,2||||');
 
   filters.minRating = '7';
   await flush();
-  expect(api?.signature.value).toBe('a,b|1,2|7');
+  expect(api?.signature.value).toBe('a,b|1,2|7|||');
+  filters.year = '2020';
+  await flush();
+  expect(api?.signature.value).toBe('a,b|1,2|7||2020|');
+  filters.decade = '2010';
+  await flush();
+  expect(api?.signature.value).toBe('a,b|1,2|7||2020|2010');
   scope.stop();
 });
 
@@ -114,13 +123,13 @@ test('A→B→A：在途请求期间回到已加载筛选面，必须重新取�
 
   filters.markIds = new Set(['mark-b']); // → B（请求在途，尚未 markLoaded）
   await flush();
-  expect(calls, '切到 B 触发一次').toEqual(['mark-b||']);
+  expect(calls, '切到 B 触发一次').toEqual(['mark-b|||||']);
 
   filters.markIds = new Set(); // → 回到 A（B 仍在途）
   await flush();
   expect(calls, '回到已加载的 A 也必须重取：否则在途的 B 响应会被记成 A 并显示 B 的数据').toEqual([
-    'mark-b||',
-    '||',
+    'mark-b|||||',
+    '|||||',
   ]);
 
   // 最后完成的请求（A）回写后，再切回 A 不应重复请求

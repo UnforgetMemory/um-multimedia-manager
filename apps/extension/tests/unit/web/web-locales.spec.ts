@@ -146,7 +146,7 @@ test.describe('轻量 i18n 运行时（ADR-041）', () => {
 
 /**
  * 首帧标题字典守卫：index.html 内联脚本里的 INITIAL_TITLES 必须与 locales 的
- * app.title / nav.movies / nav.records 一致 —— 首帧标题写错时用户会看到过期语言。
+ * app.title / nav.movies / nav.records / nav.warehouse 一致 —— 首帧标题写错时用户会看到过期语言。
  */
 test.describe('首帧标题字典', () => {
   test('index.html 的 INITIAL_TITLES 与三语词典一致（不得漂移）', () => {
@@ -158,21 +158,33 @@ test.describe('首帧标题字典', () => {
     expect(match, 'index.html 缺少 initial-titles 数据岛').toBeTruthy();
     const titles = JSON.parse(match?.[1] ?? '{}') as Record<
       string,
-      { app: string; movies: string; records: string }
+      { app: string; movies: string; records: string; warehouse: string }
     >;
-    const expectations: Array<[WebLocale, 'app.title' | 'nav.movies' | 'nav.records']> = [
+    const expectations: Array<
+      [WebLocale, 'app.title' | 'nav.movies' | 'nav.records' | 'nav.warehouse']
+    > = [
       ['zh-CN', 'app.title'],
       ['zh-CN', 'nav.movies'],
       ['zh-CN', 'nav.records'],
+      ['zh-CN', 'nav.warehouse'],
       ['zh-TW', 'app.title'],
       ['zh-TW', 'nav.movies'],
       ['zh-TW', 'nav.records'],
+      ['zh-TW', 'nav.warehouse'],
       ['en', 'app.title'],
       ['en', 'nav.movies'],
       ['en', 'nav.records'],
+      ['en', 'nav.warehouse'],
     ];
     for (const [locale, key] of expectations) {
-      const field = key === 'app.title' ? 'app' : key === 'nav.movies' ? 'movies' : 'records';
+      const field =
+        key === 'app.title'
+          ? 'app'
+          : key === 'nav.movies'
+            ? 'movies'
+            : key === 'nav.records'
+              ? 'records'
+              : 'warehouse';
       expect(titles[locale]?.[field], `${locale} ${key}`).toBe(MESSAGES[locale][key]);
     }
   });

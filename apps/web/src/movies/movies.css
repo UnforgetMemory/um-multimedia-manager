@@ -712,12 +712,6 @@
   -webkit-backdrop-filter: var(--topbar-backdrop);
 }
 
-@media (prefers-reduced-transparency: reduce) {
-  .shell.shell--wide .topbar {
-    background: var(--ui-page);
-  }
-}
-
 /*
  * 电影视图（宽壳）的品牌只改字族/字重/字距，**不重复声明字号**：
  * 字号唯一源在 styles.css 的 `.topbar h1`（title-lg 阶梯 + ≤720 降一档 title）。

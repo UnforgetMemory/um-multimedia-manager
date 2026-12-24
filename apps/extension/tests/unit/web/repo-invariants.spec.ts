@@ -141,6 +141,8 @@ test.describe('仓库不变量', () => {
     // bundle-budget 同类：dist 缺席（CI 的 test:unit 先于 build）时动态跳过，产物在即必跑。
     const SKIP_ALLOWLIST = new Set([
       'apps/web/tests/e2e/web-ui-cross-browser.spec.ts',
+      // CDP 媒体特性模拟仅 Chromium 支持；跨引擎跑该 spec 时动态跳过（ADR-117）。
+      'apps/web/tests/e2e/web-reduced-transparency.spec.ts',
       'apps/extension/tests/unit/bundle-budget.spec.ts',
     ]);
     const unexpectedSkips = skipHits.filter((hit) => !SKIP_ALLOWLIST.has(hit.split(':')[0] ?? ''));

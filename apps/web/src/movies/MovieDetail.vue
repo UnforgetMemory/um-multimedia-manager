@@ -31,7 +31,7 @@ import { resetMarkCreateOperation, resolveMarkCreateOperation } from './create-o
 import { useProductCoverAspect } from './use-product-cover-aspect';
 import { useMovieEditSession } from './use-movie-edit-session';
 import UnsavedChangesDialog from './UnsavedChangesDialog.vue';
-import type { MoviesApi } from './api';
+import { ApiHttpError, MediaConflictError, type MoviesApi } from './api';
 import { describeError } from '../error-text';
 import { usePosterFailures } from './use-poster-failures';
 const props = defineProps<{
@@ -48,6 +48,8 @@ const emit = defineEmits<{
   saved: [payload: { before: MediaSnapshot; updated: MediaEntryResponse }];
   'marks-changed': [];
   'route-change': [change: { seasonIndex?: number; episodeNumber?: number }];
+  /** CAS 删除成功：携带完整条目供父级移除/提示撤销（ADR-130）。 */
+  deleted: [entry: MediaEntryResponse];
 }>();
 
 const { t } = useI18n();
@@ -159,6 +161,45 @@ const {
   performSave,
   loadConflictCurrent,
 } = session;
+
+const deleteOpen = ref(false);
+const deleting = ref(false);
+watch(
+  () => props.entry.media.id,
+  () => {
+    deleteOpen.value = false;
+    deleting.value = false;
+  },
+);
+
+/**
+ * CAS 删除：与保存共用 conflict 呈现；404 视为已删除（并发/重复点击），
+ * 不让用户卡在一个已不存在的条目上。
+ */
+async function performDelete(): Promise<void> {
+  if (deleting.value) return;
+  deleting.value = true;
+  error.value = '';
+  try {
+    await props.api.deleteMedia(media.value.id, media.value.recordVersion);
+    deleteOpen.value = false;
+    emit('deleted', props.entry);
+    beginClose();
+  } catch (e: unknown) {
+    deleteOpen.value = false;
+    if (e instanceof MediaConflictError) {
+      conflict.value = e.current;
+    } else if (e instanceof ApiHttpError && e.status === 404) {
+      emit('deleted', props.entry);
+      beginClose();
+    } else {
+      error.value = describeError(e, t);
+      pushToast(t('mv.toast.deleteFailed', { message: error.value }), { tone: 'error' });
+    }
+  } finally {
+    deleting.value = false;
+  }
+}
 
 /** 保存入口：校验失败时把焦点移到出错字段（焦点策略留在组件里）。 */
 function requestSave(): void {
@@ -387,6 +428,9 @@ async function createAndTag(): Promise<void> {
         </section>
 
         <div class="mv-row mv-drawer-actions">
+          <UiButton variant="danger" @click="deleteOpen = true">
+            {{ t('mv.detail.delete') }}
+          </UiButton>
           <UiButton ref="editButton" variant="primary" @click="startEdit">
             {{ t('mv.detail.edit') }}
           </UiButton>
@@ -450,6 +494,19 @@ async function createAndTag(): Promise<void> {
       tone="primary"
       @cancel="confirmSave = false"
       @confirm="performSave"
+    />
+
+    <UiConfirmDialog
+      :open="deleteOpen"
+      :title="t('mv.delete.title')"
+      :hint="t('mv.delete.hint', { title: media.title ?? media.id })"
+      :confirm-label="t('mv.delete.confirm')"
+      :cancel-label="t('mv.detail.cancel')"
+      :loading="deleting"
+      :busy-label="t('mv.delete.busy')"
+      tone="danger"
+      @cancel="deleteOpen = false"
+      @confirm="performDelete"
     />
 
     <!-- 未保存修改确认：抽屉内嵌套对话框，Escape 只关这个确认框 -->

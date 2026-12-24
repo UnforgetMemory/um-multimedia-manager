@@ -76,7 +76,7 @@ async function runBrowseAssertions(page: Page, baseUrl: string): Promise<void> {
   );
   await page.goto(baseUrl, { waitUntil: 'networkidle' });
 
-  await expect(page.getByText(/schema v11/)).toBeVisible({ timeout: 15_000 });
+  await expect(page.getByText(/schema v16/)).toBeVisible({ timeout: 15_000 });
   expect((await prefetched).ok(), '记录 chunk 在切 tab 前已空闲预取').toBe(true);
   await openRecordsView(page);
   await expect(page.getByText('movie::1292052')).toBeVisible();
@@ -196,7 +196,7 @@ test('导出：整库 JSON（下载内容现场解析核对）', async ({ page }
     await waitHttp(`http://127.0.0.1:${serverPort}/health`, 30_000);
     await seedRecords(serverPort);
     await page.goto(`http://127.0.0.1:${serverPort}/`, { waitUntil: 'networkidle' });
-    await expect(page.getByText(/schema v11/)).toBeVisible({ timeout: 15_000 });
+    await expect(page.getByText(/schema v16/)).toBeVisible({ timeout: 15_000 });
     await openRecordsView(page);
 
     const downloadPromise = page.waitForEvent('download');

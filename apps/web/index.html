@@ -7,9 +7,24 @@
     <!-- 首帧标题字典（JSON 数据岛：内联脚本 JSON.parse；单测直接比对 locales 防漂移） -->
     <script type="application/json" id="initial-titles">
       {
-        "zh-CN": { "app": "UMM 本地库", "movies": "我的媒体库", "records": "记录镜像" },
-        "zh-TW": { "app": "UMM 本地庫", "movies": "我的媒體庫", "records": "記錄鏡像" },
-        "en": { "app": "UMM Local Library", "movies": "My Library", "records": "Records Mirror" }
+        "zh-CN": {
+          "app": "UMM 本地库",
+          "movies": "我的媒体库",
+          "records": "记录镜像",
+          "warehouse": "数据仓库"
+        },
+        "zh-TW": {
+          "app": "UMM 本地庫",
+          "movies": "我的媒體庫",
+          "records": "記錄鏡像",
+          "warehouse": "資料倉庫"
+        },
+        "en": {
+          "app": "UMM Local Library",
+          "movies": "My Library",
+          "records": "Records Mirror",
+          "warehouse": "Data Warehouse"
+        }
       }
     </script>
     <script>
@@ -45,7 +60,8 @@
           }
           root.lang = locale;
           var titles = JSON.parse(document.getElementById('initial-titles').textContent)[locale];
-          var view = localStorage.getItem('umm:web-view') === 'records' ? 'records' : 'movies';
+          var storedView = localStorage.getItem('umm:web-view');
+          var view = storedView === 'records' || storedView === 'warehouse' ? storedView : 'movies';
           document.title = titles[view] + ' · ' + titles.app;
         } catch (error) {
           // 同上：语言标记失败不阻塞页面

@@ -20,6 +20,9 @@ function makeFilters(over: Partial<MediaFilters> = {}): MediaFilters {
     markIds: new Set<string>(),
     genres: new Set<string>(),
     minRating: '',
+    platform: '',
+    year: '',
+    decade: '',
     ...over,
   };
 }

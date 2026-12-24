@@ -34,7 +34,14 @@ import {
 import { createMoviesApi, type MoviesApi } from './api';
 import { createMockMoviesApi } from './mock';
 import { useMediaDeepLink } from './use-media-deep-link';
-import { countActiveFilters, useMediaFilters, type MediaFilters } from './use-media-filters';
+import {
+  countActiveFilters,
+  type MediaPresetEmits,
+  type MediaPresetProps,
+  useMediaFilters,
+  watchMediaPresets,
+  type MediaFilters,
+} from './use-media-filters';
 import { useMediaClientFilters } from './use-media-client-filters';
 import type { CreateMovieForm } from './CreateMovieDialog.vue';
 import { createMarkActions } from './mark-actions';
@@ -43,6 +50,8 @@ import './movies.css';
 import { describeError } from '../error-text';
 import { submitCreateEntry } from './create-entry';
 import type { PendingCreateOperation } from './create-operation';
+const props = defineProps<MediaPresetProps>();
+const emit = defineEmits<MediaPresetEmits>();
 import { createDebounced } from './debounce';
 import { useDetailSelection } from './use-detail-selection';
 import { buildHeroStats, resolveWallEmptyState } from './media-wall-state';
@@ -50,21 +59,13 @@ import { useMediaLibrary } from './use-media-library';
 import { useMediaServerFilters } from './use-media-server-filters';
 import { createMediaSaveActions } from './media-save-actions';
 
-/**
- * 非首屏需要的重组件一律异步加载：详情抽屉与三个对话框都在用户操作后才出现，
- * 它们各自的 chunk（详情还包含季集浏览器/编辑表单等专属依赖）不占首屏 JS。
- * 异步还不够——挂载点同时用 `v-if` 只在打开/选中时才渲染，否则组件一上屏
- * 就会立刻下载 chunk，拆了体积白拆。加载时组件为空，用户操作后由 Vue 在
- * chunk 就绪时挂载（UiDialog/UiDrawer 的初始焦点逻辑在挂载时照常生效）。
- */
+/** 详情/对话框按需异步加载，且 v-if 只在打开时渲染，避免首屏下载 chunk。 */
 const MovieDetail = defineAsyncComponent(() => import('./MovieDetail.vue'));
 const MediaFilterDialog = defineAsyncComponent(() => import('./MediaFilterDialog.vue'));
 const CreateMovieDialog = defineAsyncComponent(() => import('./CreateMovieDialog.vue'));
 const MarksManageDialog = defineAsyncComponent(() => import('./MarksManageDialog.vue'));
 
-/**
- * 数据源：dev 缺省内存 mock（`VITE_MOVIES_MOCK=0` 切真 API）；构建产物恒走真 server。
- */
+/** 数据源：dev 默认 mock，`VITE_MOVIES_MOCK=0` 和生产构建走真 server。 */
 const mockMode = import.meta.env.DEV && import.meta.env.VITE_MOVIES_MOCK !== '0';
 const api: MoviesApi = mockMode ? createMockMoviesApi() : createMoviesApi();
 const { t } = useI18n();
@@ -80,12 +81,12 @@ const filters = reactive<MediaFilters>({
   markIds: new Set<string>(),
   genres: new Set<string>(),
   minRating: '',
+  platform: '',
+  year: '',
+  decade: '',
 });
 
-/**
- * 库数据装载（ADR-059）：列表/总数、追加分页、全库统计、标注清单、请求序号守卫。
- * 抽出前这约 90 行内联在组件里，占了门禁额度的大头。
- */
+/** 库装载（ADR-059）：分页、统计、标注与请求序号守卫。 */
 const {
   entries,
   total,
@@ -172,14 +173,13 @@ onMounted(() => {
 const visibleEntries = computed(() => entries.value);
 
 const {
-  genreOptions,
   genreFilterLabel,
   showRatingFilter,
   ratingOptions,
   toggleGenre,
   clearClientFilters,
+  clearPlatformFilter,
 } = useMediaClientFilters({
-  entries,
   filters,
   t: (key, named) => t(key, named ?? {}) as string,
 });
@@ -247,10 +247,34 @@ const {
   onStatus,
   onSort,
   onMinRating,
+  onYear,
+  onDecade,
 } = useMediaFilters({
   filters,
   t: (key, named) => t(key, named ?? {}),
   reload: () => void loadEntries(),
+});
+
+watchMediaPresets({
+  presets: {
+    year: props.yearPreset,
+    minRating: props.minRatingPreset,
+    genre: props.genrePreset,
+    kind: props.kindPreset,
+    status: props.statusPreset,
+    platform: props.platformPreset,
+  },
+  on: {
+    year: onYear,
+    minRating: onMinRating,
+    genre: (genre) => (filters.genres = new Set([genre])),
+    kind: onKind,
+    status: onStatus,
+    platform: (platform) => (filters.platform = platform),
+  },
+  consume(): void {
+    emit('preset-consumed');
+  },
 });
 
 const applyUpdated = detailSelection.applyUpdated;
@@ -261,6 +285,55 @@ const { onSaved } = createMediaSaveActions({
   notify: (message, options) => pushToast(message, options),
   applyUpdated,
 });
+
+/**
+ * CAS 删除成功先登记，等抽屉真正关闭（after-leave）再移除卡片：
+ * 立即移除会让 `selected` 变 null、抽屉在离场动画前卸载，`close` 事件不触发，
+ * 详情 hash 不会被清理（用户刷新后回到 404 深链接）。
+ */
+const pendingDeleted = ref<MediaEntryResponse | null>(null);
+
+function onDeleted(entry: MediaEntryResponse): void {
+  pendingDeleted.value = entry;
+}
+
+/** 抽屉关闭：先收尾详情路由，再应用待删除条目（移除卡片/修正总数/刷新统计/提示）。 */
+function onDetailClose(): void {
+  detailSelection.closeDetail();
+  const deleted = pendingDeleted.value;
+  if (deleted === null) return;
+  pendingDeleted.value = null;
+  const id = deleted.media.id;
+  const removed = entries.value.find((entry) => entry.media.id === id);
+  entries.value = entries.value.filter((entry) => entry.media.id !== id);
+  total.value = Math.max(0, total.value - 1);
+  void refreshLibraryStats();
+  if (removed) {
+    pushToast(t('mv.toast.deleted', { title: removed.media.title ?? id }), {
+      tone: 'success',
+      actionLabel: t('mv.toast.undo'),
+      onAction: () => void undoDelete(deleted),
+    });
+  }
+}
+
+/**
+ * 删除撤销：用删除前完整条目重建 media/links/marks（ADR-130）。
+ * 动态加载重建模块，避免把请求构造/更新逻辑推回首屏；成功后重拉列表与统计。
+ */
+async function undoDelete(entry: MediaEntryResponse): Promise<void> {
+  try {
+    const { recreateDeletedMedia } = await import('./delete-undo');
+    const restored = await recreateDeletedMedia(api, entry);
+    pushToast(t('mv.toast.restored', { title: restored.media.title ?? entry.media.id }), {
+      tone: 'success',
+    });
+    await loadEntries();
+    await refreshLibraryStats();
+  } catch (error: unknown) {
+    pushToast(t('mv.toast.restoreFailed', { message: describeError(error, t) }), { tone: 'error' });
+  }
+}
 
 /** 全库统计优先：搜索/筛选不应把 hero 摘要变成「0 部影片」（格式化见 media-wall-state）。 */
 const heroStats = computed(() => buildHeroStats(libraryStats.value, marks.value.length));
@@ -468,9 +541,10 @@ const { saveMark, removeMark } = createMarkActions({
       @route-change="updateRoute"
       :all-marks="marks"
       :api="api"
-      @close="detailSelection.closeDetail()"
+      @close="onDetailClose"
       @updated="applyUpdated"
       @saved="onSaved"
+      @deleted="onDeleted"
       @marks-changed="loadMarks"
     />
 
@@ -482,20 +556,24 @@ const { saveMark, removeMark } = createMarkActions({
       :search-input="searchInput"
       :status-options="statusOptions"
       :sort-options="sortOptions"
-      :genre-options="genreOptions"
       :genre-filter-label="genreFilterLabel"
       :show-rating-filter="showRatingFilter"
       :rating-options="ratingOptions"
+      :entries="entries"
       :marks="marks"
       @close="filterOpen = false"
       @update:search-input="searchInput = $event"
       @update:status="onStatus"
       @update:sort="onSort"
       @update:min-rating="onMinRating"
+      @update:year="onYear"
+      @update:decade="onDecade"
+      @update:platform="filters.platform = $event"
       @toggle-genre="toggleGenre"
       @toggle-mark="toggleMarkFilter"
       @clear-marks="clearMarkFilter"
       @clear-client="clearClientFilters"
+      @clear-platform="clearPlatformFilter"
     />
 
     <!-- 添加影片 -->
@@ -509,7 +587,6 @@ const { saveMark, removeMark } = createMarkActions({
       @close="closeCreateDialog"
       @submit="submitCreate"
     />
-    <!-- 标注管理 -->
     <MarksManageDialog
       v-if="manageOpen"
       :open="manageOpen"

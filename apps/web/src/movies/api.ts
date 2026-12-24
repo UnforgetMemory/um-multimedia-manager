@@ -29,6 +29,7 @@ export interface MoviesApi {
   fetchMediaDetail(id: string): Promise<MediaEntryResponse>;
   createMedia(input: MediaCreateRequest): Promise<MediaEntryResponse>;
   updateMedia(id: string, input: MediaUpdateRequest): Promise<MediaEntryResponse>;
+  deleteMedia(id: string, expectedVersion: number): Promise<void>;
   fetchMarks(): Promise<MarksResponse>;
   createMark(input: MarkCreateRequest): Promise<{ mark: MarkDef }>;
   updateMark(id: string, input: MarkUpdateRequest): Promise<{ mark: MarkDef }>;
@@ -73,6 +74,9 @@ export function createMoviesApi(base = ''): MoviesApi {
       const body = (await response.json()) as { current: MediaEntryResponse };
       throw new MediaConflictError(body.current);
     }
+    if (response.status === 204) {
+      return undefined as T;
+    }
     if (!response.ok) {
       let detail = '';
       try {
@@ -108,6 +112,9 @@ export function createMoviesApi(base = ''): MoviesApi {
       if (query.minRating !== undefined && query.minRating > 0) {
         params.set('minRating', String(query.minRating));
       }
+      if (query.platform !== undefined) params.set('platform', query.platform);
+      if (query.year !== undefined) params.set('year', String(query.year));
+      if (query.decade !== undefined) params.set('decade', String(query.decade));
       return request<MediaListResponse>(`/api/media?${params.toString()}`);
     },
     fetchMediaDetail: (id) => request<MediaEntryResponse>(`/api/media/${encodeURIComponent(id)}`),
@@ -117,6 +124,11 @@ export function createMoviesApi(base = ''): MoviesApi {
         ...json(input),
         method: 'PATCH',
       }),
+    deleteMedia: (id, expectedVersion) =>
+      request<void>(
+        `/api/media/${encodeURIComponent(id)}?expectedVersion=${String(expectedVersion)}`,
+        { method: 'DELETE' },
+      ),
     fetchMarks: () => request<MarksResponse>('/api/marks'),
     createMark: (input) => request<{ mark: MarkDef }>('/api/marks', json(input)),
     updateMark: (id, input) =>

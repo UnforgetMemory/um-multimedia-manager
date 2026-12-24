@@ -90,6 +90,9 @@ export function useMediaLibrary(deps: MediaLibraryDeps): MediaLibrary {
       ...(markIds.length > 0 ? { markIds } : {}),
       ...(genres.length > 0 ? { genres } : {}),
       ...(filters.minRating !== '' ? { minRating: Number(filters.minRating) } : {}),
+      ...(filters.platform !== '' ? { platform: filters.platform } : {}),
+      ...(filters.year !== '' ? { year: Number(filters.year) } : {}),
+      ...(filters.decade !== '' ? { decade: Number(filters.decade) } : {}),
       kind: filters.kind,
     };
   }

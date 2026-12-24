@@ -30,6 +30,9 @@ const props = withDefaults(
     genreFilterLabel: string;
     showRatingFilter: boolean;
     ratingOptions: FilterOption[];
+    yearOptions: FilterOption[];
+    decadeOptions: FilterOption[];
+    platformOptions: FilterOption[];
     marks: MarkSummary[];
     /** 嵌入 Modal 时隐藏页面级动作（管理标注/创建/快捷键），只保留检索筛选。 */
     showActions?: boolean;
@@ -44,12 +47,16 @@ const emit = defineEmits<{
   'update:status': [value: string];
   'update:sort': [value: string];
   'update:minRating': [value: string];
+  'update:year': [value: string];
+  'update:decade': [value: string];
+  'update:platform': [value: string];
   manage: [];
   create: [];
   toggleGenre: [genre: string];
   toggleMark: [id: string];
   clearMarks: [];
   clearClient: [];
+  clearPlatform: [];
 }>();
 
 const { t } = useI18n();
@@ -115,7 +122,15 @@ const createLabel = computed(() => t('mv.create.open'));
       </template>
     </div>
 
-    <div v-if="genreOptions.length > 0 || showRatingFilter" class="mv-filters mv-filter-meta">
+    <div
+      v-if="
+        genreOptions.length > 0 ||
+        showRatingFilter ||
+        yearOptions.length > 0 ||
+        decadeOptions.length > 0
+      "
+      class="mv-filters mv-filter-meta"
+    >
       <div
         v-if="genreOptions.length > 0"
         class="mv-filter-group"
@@ -152,8 +167,66 @@ const createLabel = computed(() => t('mv.create.open'));
         />
       </div>
 
+      <div
+        v-if="yearOptions.length > 0"
+        class="mv-filter-group"
+        role="group"
+        :aria-label="t('mv.filters.year')"
+      >
+        <span class="mv-filter-label">{{ t('mv.filters.year') }}</span>
+        <UiSelect
+          :model-value="filters.year"
+          class="mv-filter-select"
+          shape="pill"
+          :options="[{ value: '', label: t('mv.filters.yearAny') }, ...yearOptions]"
+          :aria-label="t('mv.filters.year')"
+          @update:model-value="emit('update:year', $event)"
+        />
+      </div>
+
+      <div
+        v-if="decadeOptions.length > 0"
+        class="mv-filter-group"
+        role="group"
+        :aria-label="t('mv.filters.decade')"
+      >
+        <span class="mv-filter-label">{{ t('mv.filters.decade') }}</span>
+        <UiSelect
+          :model-value="filters.decade"
+          class="mv-filter-select"
+          shape="pill"
+          :options="[{ value: '', label: t('mv.filters.decadeAny') }, ...decadeOptions]"
+          :aria-label="t('mv.filters.decade')"
+          @update:model-value="emit('update:decade', $event)"
+        />
+      </div>
+
+      <div v-if="filters.platform !== ''" class="mv-filter-group" role="group">
+        <span class="mv-filter-label">{{ t('mv.filters.platform') }}</span>
+        <UiChip :pressed="true" @click="emit('clearPlatform')">
+          {{ filters.platform }}
+        </UiChip>
+      </div>
+      <div v-if="platformOptions.length > 0" class="mv-filter-group" role="group">
+        <span class="mv-filter-label">{{ t('mv.filters.platform') }}</span>
+        <UiSelect
+          :model-value="filters.platform"
+          class="mv-filter-select"
+          shape="pill"
+          :options="[{ value: '', label: t('mv.filters.platformAny') }, ...platformOptions]"
+          :aria-label="t('mv.filters.platform')"
+          @update:model-value="emit('update:platform', $event)"
+        />
+      </div>
+
       <UiButton
-        v-if="filters.genres.size > 0 || filters.minRating !== ''"
+        v-if="
+          filters.genres.size > 0 ||
+          filters.minRating !== '' ||
+          filters.year !== '' ||
+          filters.decade !== '' ||
+          filters.platform !== ''
+        "
         variant="ghost"
         size="sm"
         class="mv-filter-reset"

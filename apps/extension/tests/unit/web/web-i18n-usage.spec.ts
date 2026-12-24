@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { readFileSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -19,6 +19,17 @@ const WEB_SRC = path.join(REPO_ROOT, 'apps', 'web', 'src');
 const LOCALES_DIR = path.join(WEB_SRC, 'locales');
 const LOCALE_FILES = ['zh-CN.ts', 'zh-TW.ts', 'en.ts'];
 
+/**
+ * 视图级词典（ADR-120）：`apps/web/src/<view>/locales.ts` 一文件含三语。
+ * 静态使用面检查把它们的键并入「可用键」；逐语键集一致性由各自视图 spec 负责。
+ */
+function viewLocaleFiles(): string[] {
+  return readdirSync(WEB_SRC, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .map((entry) => path.join(WEB_SRC, entry.name, 'locales.ts'))
+    .filter((file) => existsSync(file));
+}
+
 function walk(dir: string, out: string[] = []): string[] {
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const abs = path.join(dir, entry.name);
@@ -26,6 +37,8 @@ function walk(dir: string, out: string[] = []): string[] {
       if (abs === LOCALES_DIR) continue;
       walk(abs, out);
     } else if (/\.(vue|ts)$/.test(entry.name)) {
+      // 视图词典自身不算「使用面」：否则「每个键都有引用」会恒真。
+      if (entry.name === 'locales.ts') continue;
       out.push(abs);
     }
   }
@@ -34,6 +47,11 @@ function walk(dir: string, out: string[] = []): string[] {
 
 function parseLocaleKeys(file: string): string[] {
   const source = readFileSync(path.join(LOCALES_DIR, file), 'utf8');
+  return [...source.matchAll(/^\s*'([a-zA-Z0-9_.]+)':/gm)].map((match) => match[1] ?? '');
+}
+
+function parseViewLocaleKeys(file: string): string[] {
+  const source = readFileSync(file, 'utf8');
   return [...source.matchAll(/^\s*'([a-zA-Z0-9_.]+)':/gm)].map((match) => match[1] ?? '');
 }
 
@@ -64,8 +82,10 @@ test.describe('i18n 使用一致性', () => {
   test('源码里 t() 用到的键在三种语言里都存在', () => {
     const { staticKeys } = scanSource();
     expect(staticKeys.size, '静态 t() 引用数量').toBeGreaterThan(100);
+    const viewKeys = new Set(viewLocaleFiles().flatMap(parseViewLocaleKeys));
+    expect(viewKeys.size, '视图级词典键数量').toBeGreaterThan(40);
     for (const file of LOCALE_FILES) {
-      const keys = new Set(parseLocaleKeys(file));
+      const keys = new Set([...parseLocaleKeys(file), ...viewKeys]);
       const missing = [...staticKeys].filter((key) => key !== '' && !keys.has(key));
       expect(missing, `${file} 缺少被引用的键：${missing.join(', ')}`).toEqual([]);
     }
@@ -82,7 +102,11 @@ test.describe('i18n 使用一致性', () => {
   test('每个键都有引用（静态 / 模板前缀 / 字面量数据驱动）', () => {
     const { staticKeys, prefixes, literalSource } = scanSource();
     const unused: string[] = [];
-    for (const key of parseLocaleKeys('zh-CN.ts')) {
+    const definedKeys = [
+      ...parseLocaleKeys('zh-CN.ts'),
+      ...viewLocaleFiles().flatMap(parseViewLocaleKeys),
+    ];
+    for (const key of definedKeys) {
       if (staticKeys.has(key)) continue;
       if (prefixes.some((prefix) => key.startsWith(prefix))) continue;
       // 数据驱动用法：键作为字符串字面量出现在源码里（如 labelKey: 'theme.auto'）

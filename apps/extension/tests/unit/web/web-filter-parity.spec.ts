@@ -73,6 +73,9 @@ function filters(over: Partial<MediaFilters> = {}): MediaFilters {
     markIds: new Set<string>(),
     genres: new Set<string>(),
     minRating: '',
+    platform: '',
+    year: '',
+    decade: '',
     ...over,
   };
 }
@@ -128,6 +131,8 @@ test.describe('筛选语义漂移守卫：SQL 与客户端判定必须一致', (
         filters({
           genres: new Set(['科幻']),
           minRating: '8',
+          year: '',
+          decade: '',
           markIds: new Set([ids.get('甲')!]),
         }),
     },

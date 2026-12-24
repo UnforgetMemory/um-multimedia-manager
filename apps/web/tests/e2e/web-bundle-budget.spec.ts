@@ -11,8 +11,15 @@ import { fileURLToPath } from 'node:url';
  * 目的不是卡死体积，而是**阻止无意识膨胀**（例如误引整包依赖、重复打包、未摇树）。
  * 阈值取当前实际值 + 明显余量：超过即说明有实质变化，应当人工确认而不是默默变大。
  *
- * 当前基线（2026-12-02，gzip level 9；数值按 1024 进制）：
- *   dist/assets 全部 chunk 之和：JS+CSS ~118.6 KB gzip（raw ~367 KB）—— 预算 112 JS / 400；
+ * 当前基线（2026-12-12，gzip level 9；数值按 1024 进制）：
+ *   dist/assets 全部 chunk 之和：JS+CSS ~118.6 KB gzip（raw ~367 KB）—— 预算 116 JS / 400；
+ *   2026-12-12 备份导入（ADR-126）新增仓库 chunk 约 1 KB gzip；114 仍低于 ADR-038 的 120 上限。
+ *   2026-12-12 年份筛选（ADR-127）主词典/筛选字段再增约 0.1 KB raw；首屏 raw 基线 286→288。
+ *   2026-12-12 完整性审计（ADR-129）仓库 panel/词典 +0.6 KB gzip；总包基线 114→116（仍低于 ADR-038 的 120）。
+ *   2026-12-12 年份/评分下钻（ADR-137/138）按钮/预设 +0.3 KB gzip；总包基线 116→118。
+ *   2026-12-12 题材下钻（ADR-139）preset wiring +0.1 KB raw；首屏 raw 基线 288→289。
+ *   2026-12-14 平台筛选 chip（ADR-143）独立清除交互 +0.1 KB raw；首屏 raw 基线 289→290。
+ *   2026-12-15 全库平台 facets（ADR-144）selector use server aggregates +0.1 KB gzip; total gzip baseline 118→119 (ADR-038 hard cap 120).
  *   **首屏**（index.html 直接引用的 script/modulepreload/stylesheet）：86.6 KB gzip
  *   （raw 283.6 KB）—— 预算 initialJsGzip 74 / initialRaw 286（收紧棘轮）。
  *   记录视图已按需加载（ADR-098），首屏少 22.4 KB raw / 5.9 KB gzip；
@@ -22,12 +29,12 @@ const DIST_ASSETS = fileURLToPath(new URL('../../dist/assets', import.meta.url))
 const DIST_INDEX = fileURLToPath(new URL('../../dist/index.html', import.meta.url));
 
 const BUDGET = {
-  jsGzip: 112 * 1024,
+  jsGzip: 119 * 1024,
   cssGzip: 25 * 1024,
   jsRaw: 400 * 1024,
   cssRaw: 120 * 1024,
   initialJsGzip: 74 * 1024,
-  initialRaw: 286 * 1024,
+  initialRaw: 290 * 1024,
 } as const;
 
 interface BundleStats {

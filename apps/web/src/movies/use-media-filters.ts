@@ -1,5 +1,5 @@
 /** 媒体库筛选模型（Vue 视图与模板共用；从 MoviesView 抽出以满足 ≤600 行守卫）。 */
-import { computed } from 'vue';
+import { computed, watch, type WatchStopHandle } from 'vue';
 import { kindVerb } from './media-kind-presentation';
 
 export const KIND_OPTIONS = ['movie', 'tv', 'music', 'book', 'game', 'product'] as const;
@@ -11,12 +11,111 @@ export interface MediaFilters {
   q: string;
   status: StatusFilter;
   kind: MediaKind;
-  sort: 'updated' | 'title' | 'rating';
+  sort: 'updated' | 'title' | 'rating' | 'year';
   markIds: Set<string>;
   /** 客户端类型化筛选：题材/流派/分类（多选，OR）。 */
   genres: Set<string>;
   /** 客户端评分门槛：'' 不限；'6' 表示 ≥6。商品不展示评分筛选。 */
   minRating: '' | '6' | '7' | '8' | '9';
+  platform: string;
+  /** 精确年份；'' 不限。选项来自 GET /api/media/facets。 */
+  year: string;
+  /** 年代起点（如 '2010'）；'' 不限。 */
+  decade: string;
+}
+
+export interface MediaPresetProps {
+  yearPreset?: number | null;
+  minRatingPreset?: number | null;
+  genrePreset?: string | null;
+  kindPreset?: string | null;
+  statusPreset?: string | null;
+  platformPreset?: string | null;
+}
+
+export interface MediaPresetEmits {
+  'preset-consumed': [];
+}
+
+/** 跨视图一次性筛选预置：应用后立即消费，允许重复点击相同值。 */
+export interface MediaPresetWatchOptions {
+  presets: {
+    year?: number | null;
+    minRating?: number | null;
+    genre?: string | null;
+    kind?: string | null;
+    status?: string | null;
+    platform?: string | null;
+  };
+  on: {
+    year: (value: string) => void;
+    minRating: (value: string) => void;
+    genre: (value: string) => void;
+    kind: (value: string) => void;
+    status: (value: string) => void;
+    platform: (value: string) => void;
+  };
+  consume: () => void;
+}
+
+export function watchMediaPresets(options: MediaPresetWatchOptions): WatchStopHandle[] {
+  const { presets, on, consume } = options;
+  return [
+    watch(
+      () => presets.year,
+      (year) => {
+        if (year === null || year === undefined) return;
+        on.year(String(year));
+        consume();
+      },
+      { immediate: true },
+    ),
+    watch(
+      () => presets.minRating,
+      (rating) => {
+        if (rating === null || rating === undefined || rating <= 0) return;
+        on.minRating(String(rating));
+        consume();
+      },
+      { immediate: true },
+    ),
+    watch(
+      () => presets.genre,
+      (genre) => {
+        if (genre === null || genre === undefined || genre === '') return;
+        on.genre(genre);
+        consume();
+      },
+      { immediate: true },
+    ),
+    watch(
+      () => presets.kind,
+      (kind) => {
+        if (kind === null || kind === undefined || kind === '') return;
+        on.kind(kind);
+        consume();
+      },
+      { immediate: true },
+    ),
+    watch(
+      () => presets.status,
+      (status) => {
+        if (status === null || status === undefined || status === '') return;
+        on.status(status);
+        consume();
+      },
+      { immediate: true },
+    ),
+    watch(
+      () => presets.platform,
+      (platform) => {
+        if (platform === null || platform === undefined || platform === '') return;
+        on.platform(platform);
+        consume();
+      },
+      { immediate: true },
+    ),
+  ];
 }
 
 type Translate = (key: string, named?: Record<string, unknown>) => string;
@@ -31,6 +130,9 @@ export function countActiveFilters(filters: MediaFilters): number {
     (filters.status !== '' ? 1 : 0) +
     (filters.genres.size > 0 ? 1 : 0) +
     (filters.minRating !== '' ? 1 : 0) +
+    (filters.platform !== '' ? 1 : 0) +
+    (filters.year !== '' ? 1 : 0) +
+    (filters.decade !== '' ? 1 : 0) +
     (filters.markIds.size > 0 ? 1 : 0)
   );
 }
@@ -84,6 +186,7 @@ export function useMediaFilters(options: {
     { value: 'updated', label: t('mv.filters.sortUpdated') },
     { value: 'title', label: t('mv.filters.sortTitle') },
     { value: 'rating', label: t('mv.filters.sortRating') },
+    { value: 'year', label: t('mv.filters.sortYear') },
   ]);
 
   const createKindOptions = computed(() =>
@@ -105,6 +208,12 @@ export function useMediaFilters(options: {
   const onMinRating = (value: string): void => {
     filters.minRating = value as MediaFilters['minRating'];
   };
+  const onYear = (value: string): void => {
+    filters.year = value;
+  };
+  const onDecade = (value: string): void => {
+    filters.decade = value;
+  };
 
   return {
     statusModel,
@@ -117,5 +226,7 @@ export function useMediaFilters(options: {
     onStatus,
     onSort,
     onMinRating,
+    onYear,
+    onDecade,
   };
 }

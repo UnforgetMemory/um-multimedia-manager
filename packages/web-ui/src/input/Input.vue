@@ -37,6 +37,8 @@ const props = withDefaults(
     ariaKeyshortcuts?: string;
     /** 必填语义：只加 `aria-required`（不做原生约束，校验由消费方负责）。 */
     required?: boolean;
+    /** 帮助/错误说明的 id（落到**内层 input**，读屏能在聚焦时读到）。 */
+    ariaDescribedby?: string;
   }>(),
   {
     type: 'text',
@@ -53,6 +55,7 @@ const props = withDefaults(
     clearable: false,
     clearLabel: 'Clear',
     ariaKeyshortcuts: '',
+    ariaDescribedby: '',
   },
 );
 
@@ -136,6 +139,7 @@ const wrapperClass = computed(() => [
       :aria-label="ariaLabel || undefined"
       :aria-invalid="invalid || undefined"
       :aria-keyshortcuts="ariaKeyshortcuts || undefined"
+      :aria-describedby="ariaDescribedby || undefined"
       :aria-required="required || undefined"
       :disabled="disabled"
       class="h-full w-full border-0 bg-transparent py-0 text-ui-body-sm text-ink outline-none [font-family:inherit] placeholder:text-muted [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-search-cancel-button]:hidden [&::-webkit-search-decoration]:hidden disabled:cursor-not-allowed"

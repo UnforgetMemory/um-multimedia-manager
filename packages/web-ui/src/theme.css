@@ -562,3 +562,15 @@
     scroll-behavior: auto !important;
   }
 }
+
+/*
+ * 环境适配三：`prefers-reduced-transparency: reduce`（iOS「降低透明度」/ macOS 同项）。
+ * 顶栏的 vibrancy 是纯装饰材质；系统要求降低透明度时改为不透明页面底色并去掉模糊，
+ * 文本对比只增不减。变量在 :root 覆盖，暗色主题同样生效（值引用主题令牌）。
+ */
+@media (prefers-reduced-transparency: reduce) {
+  :root {
+    --ui-material-chrome: var(--ui-page);
+    --ui-blur-chrome: none;
+  }
+}

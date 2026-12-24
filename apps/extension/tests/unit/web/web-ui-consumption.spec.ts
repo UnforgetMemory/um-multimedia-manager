@@ -50,6 +50,20 @@ const ALLOWED: AllowedControl[] = [
     reason:
       '海报卡整卡是一个大点击面（含图片/徽章/标题），不是按钮原语能表达的复合控件；已有 aria-label',
   },
+  {
+    file: 'WarehouseInsights.vue',
+    tag: 'button',
+    count: 1,
+    reason:
+      '高分榜整行是复合点击面（海报+标题+年份/评分），与 PosterCard 同类；按钮原语无法承载整行布局',
+  },
+  {
+    file: 'WarehouseBackupImport.vue',
+    tag: 'input',
+    count: 1,
+    reason:
+      '备份导入需要浏览器原生文件选择器（type=file），无法用按钮/文本原语替代；输入隐藏并由 UiButton 触发',
+  },
 ];
 
 function walk(dir: string, out: string[] = []): string[] {

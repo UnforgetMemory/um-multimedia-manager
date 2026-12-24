@@ -23,7 +23,7 @@ export function useMediaServerFilters(options: {
   const signature = computed(() => {
     const marks = [...filters.markIds].sort().join(',');
     const genres = [...filters.genres].sort().join(',');
-    return `${marks}|${genres}|${filters.minRating}`;
+    return `${marks}|${genres}|${filters.minRating}|${filters.platform}|${filters.year}|${filters.decade}`;
   });
 
   let loaded = '';

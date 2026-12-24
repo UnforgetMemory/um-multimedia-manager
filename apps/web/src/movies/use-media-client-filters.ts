@@ -1,39 +1,11 @@
-/** 客户端类型化筛选：题材/流派/分类（多选）与评分门槛；服务端只负责 kind/status/q/sort。 */
+/** 类型化筛选的标签/评分门槛客户端配置；题材选项已由服务端 facets 提供。 */
 import { computed, watch } from 'vue';
-import type { Ref } from 'vue';
-import type { MediaEntryResponse } from '@umm/contracts/api-media';
 import type { MediaFilters } from './use-media-filters';
 
 type Translate = (key: string, named?: Record<string, unknown>) => string;
 
-export function useMediaClientFilters(options: {
-  entries: Ref<MediaEntryResponse[]>;
-  filters: MediaFilters;
-  t: Translate;
-}) {
-  const { entries, filters, t } = options;
-
-  /** 类型化题材筛选：按当前条目集统计；流派/分类/题材由类型决定标签。 */
-  const genreOptions = computed(() => {
-    const counts = new Map<string, number>();
-    for (const entry of entries.value) {
-      for (const genre of entry.media.genres ?? []) {
-        if (!genre) continue;
-        counts.set(genre, (counts.get(genre) ?? 0) + 1);
-      }
-    }
-    const top = [...counts.entries()]
-      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))
-      .slice(0, 14)
-      .map(([value, count]) => ({ value, count }));
-    // 选中的项即使不在 top14 也保留，避免「筛选生效但 chip 消失」。
-    for (const selectedGenre of filters.genres) {
-      if (!top.some((option) => option.value === selectedGenre)) {
-        top.push({ value: selectedGenre, count: counts.get(selectedGenre) ?? 0 });
-      }
-    }
-    return top;
-  });
+export function useMediaClientFilters(options: { filters: MediaFilters; t: Translate }) {
+  const { filters, t } = options;
 
   const genreFilterLabel = computed(() => {
     if (filters.kind === 'music') return t('mv.detail.genres.music');
@@ -60,6 +32,13 @@ export function useMediaClientFilters(options: {
   function clearClientFilters(): void {
     filters.genres = new Set();
     filters.minRating = '';
+    filters.platform = '';
+    filters.year = '';
+    filters.decade = '';
+  }
+
+  function clearPlatformFilter(): void {
+    filters.platform = '';
   }
 
   /** 切类型后清掉上一个类型的题材/评分筛选，避免「选中项在新类型不存在」。 */
@@ -69,11 +48,11 @@ export function useMediaClientFilters(options: {
   );
 
   return {
-    genreOptions,
     genreFilterLabel,
     showRatingFilter,
     ratingOptions,
     toggleGenre,
     clearClientFilters,
+    clearPlatformFilter,
   };
 }
