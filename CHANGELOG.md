@@ -7,15 +7,75 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.20.0] - 2026-12-24
+
 ### 新增
 
+- **本地后端中台化**：`apps/server` HTTP 核心迁至 Fastify 5 + zod（ADR-118），保留全部 wire 契约与安全/可靠性语义；新增服务流注册中心（`flow/`，内置 6 条流）与服务流事件 outbox（v13 起持久化，ADR-121），接入层插件化（Host 白名单/安全头/可选 service token/限流/体限/压缩/错误处理）
+- **数据仓库分析检索面**：`/api/warehouse/overview|search|events` + `@umm/contracts/api-warehouse` 响应契约（ADR-118/119）；概览按类型/状态/平台聚合，跨实体检索覆盖 media 与全部镜像表（LIKE 元字符字面化）；Web 新增「数据仓库」视图（概览卡、分布条、检索结果深链接、服务流事件）
+- **SQLite 分析索引（schema v12）**：media 四条与列表 ORDER BY 同键序的索引 + 派生记录表逐表 `updatedAt` 索引；`EXPLAIN QUERY PLAN` 证明排序/筛选走索引（ADR-119）
+- **持久化事件 outbox + 活动分析（schema v13）**：服务流事件落 `flow_event`（seq/id/at/type 索引，30 天保留，重启仍可回看），概览新增近 7 日 UTC 活动聚合与 Web 活动面板；media status/rating 增加 SQLite 值域触发器（ADR-121）
+- **派生表值域触发器（schema v14）**：全部「平台×类型」记录表补 status 0–3 / rating 0–10 触发器，新表建表即带（ADR-122）
+- **跨实体检索分页**：`/api/warehouse/search` 支持 `offset`/`source`/`hasMore`；派生表 UNION 内层补 `key` 决胜；Web 每页 10 条 + 「加载更多」（ADR-122）
+- **媒体条目 CAS 删除**：`DELETE /api/media/{id}?expectedVersion`（204/400/404/409），同事务级联 `mark_links` / `media_provider_link` / `media_operation`；Web 详情抽屉二次确认删除、409 冲突恢复（ADR-123）
+- **深度分析面板（schema v15）**：概览新增评分 11 档、年份 Top10、题材 Top10（JSON 容错）、高分榜 5 条；Web 四块新面板，高分榜可打开详情；media year/runtime 增加 SQLite 值域触发器 + `idx_media_year`（ADR-124）
+- **媒体库备份导出**：`GET /api/media/backup` 返回 marks 定义 + media/links/markIds 快照；电影墙「导出备份」直接下载 JSON（ADR-125）
+- **媒体库备份导入**：数据仓库「导入备份」增量回灌（标注按名映射、link 409 跳过、不覆盖现有条目）；导出→删空→导入 round-trip e2e（ADR-126）
+- **年份筛选与 facets（schema v16）**：`GET /api/media/facets?kind=` 返回题材/年份计数；`GET /api/media?year=` 精确筛选；电影墙筛选面板年份选项来自服务端；`idx_media_kind_year`（ADR-127）
+- **题材 chips 改服务端 facets**：筛选面板题材选项/计数来自全库 facets（Top14 + 已选保留），移除客户端已加载页统计，>200 条库不再缺选项（ADR-128）
+- **数据完整性审计**：`GET /api/warehouse/audit` 只读检查 SQLite quick_check、schema、media 缺标题/缺链接/元数据越界、mark 孤儿关联、记录表越界、事件 outbox；数据仓库新增「运行审计」面板（ADR-129）
+- **删除可撤销**：删除成功 toast 6 秒内「撤销」，用删除前媒体+links+marks 快照重建（新 id；locked/打标恢复；无 schema 变更，ADR-130）
+- **MCP 数据仓库工具**：新增 overview / search_warehouse / audit / events / export_media_backup 只读工具，工具面 6→11；仍只经 HTTP、不触库（ADR-131）
+- **筛选降级与年份排序**：facets 为空（dev mock/端点失败）时年份/题材选项从已加载 entries 兜底；列表新增 `sort=year`（未知年份最后）与「年份」排序（ADR-132）
+- **年代筛选**：`GET /api/media?decade=YYYY`（10 年区间，必须 10 的倍数）；筛选面板新增「年代」下拉（2010–2019 等），与精确年份/年份排序互补（ADR-133）
+- **备份原子导入**：`POST /api/media/backup/import` 在单事务内映射标注/新建主体/重建 link 与打标；link 冲突计 skipped，意外错误整批回滚；Web 导入从逐条请求改为一次 POST（ADR-134）
+- **孤儿标注关联清理**：审计发现 `mark_links` 孤儿后可显式确认清理（`POST /api/warehouse/audit/cleanup`）；只删 mark/media 已不存在的行，有效关联保留（ADR-135）
+- **provider 孤儿关联审计/清理**：audit.media 增加 orphanLinks；同一清理端点顺带删除 media 已不存在的 media_provider_link，释放被占用的平台标识唯一键（ADR-136）
+- **年份分布下钻**：数据仓库年份条形改为原生按钮，点击切到电影墙并预置 `year=` 筛选（一次性 preset，重复点击仍生效，ADR-137）
+- **评分分布下钻**：1–10 分桶改为原生按钮，点击切电影墙并预置 `minRating=`；0 分桶保持只读（ADR-138）
+- **题材分布下钻**：题材 Top10 行点击切电影墙并预置单题材 `genres=` 筛选；空态保持只读（ADR-139）
+- **深度完整性审计**：审计端点支持 `deep=1`（integrity_check）；Web 面板增加「深度检查」复选框，默认仍 quick_check（ADR-140）
+- **审计报告导出**：审计结果可下载 `umm-audit-YYYY-MM-DD.json` 快照，按钮在未运行审计时禁用（ADR-142）
+- **平台分布下钻**：`/api/media?platform=` 按 provider link 过滤；平台分布点击切电影墙并预置平台筛选（ADR-143）
+- **平台筛选 chip**：平台预设进入筛选面板，点击只清除平台维度，不影响年份/题材/评分等其他筛选
+- **MCP 平台过滤**：`list_media` 增加 `platform` 入参，与 Web/API provider link 过滤口径一致（ADR-145）
+- **MCP 日期过滤**：`list_media` 增加 `year` / `decade` 参数，与 Web/API 年份口径一致（ADR-146）
+- **MCP media facets**：新增 `get_media_facets(kind?)`，agent 可读取全库题材/年份/平台计数（ADR-147）
+- **MCP 深度审计**：`get_warehouse_audit({deep:true})` 可显式请求 SQLite integrity_check，默认仍 quick_check（ADR-148）
+- **类型/状态分布下钻**：点击类型或观看状态条目切电影墙并预置 `kind`/`status` 筛选（ADR-141）
+- **Web 视图级词典**：按需视图自带三语词典并经 `registerMessages` 注册（ADR-120），数据仓库 60+ 键不进入首屏主词典
 - **设计系统守卫**：密度档精确集合（缺档/多档/重复档）、角色行高禁止被固定 `leading-*` 覆盖、星级字号刻度、逐探针断言对账、orphan/arch 注释感知导入图、扫描根 fail-closed（ADR-095/096/104/105/106/108）
 - **打包治理**：`package:*` 只做版本 + 全新构建 + ZIP，不再自动 `git add/commit/tag`（ADR-097）
 - **Web 记录视图**：会话级状态保持筛选/页码/选中；按需加载 + 首屏后空闲预取；首屏独立预算（290 KB raw / 76 KB gzip）（ADR-094/098/111/112）
-- **可访问性**：popup/options 切换语言时同步 `<html lang>`（ADR-100）
+- **可访问性**：popup/options 切换语言时同步 `<html lang>`（ADR-100）；系统「降低透明度」时顶栏退化为不透明底并去掉模糊（ADR-117）
 
 ### 变更
 
+- **Web 导航三视图**：我的媒体库 / 记录镜像 / 数据仓库；视图偏好持久化扩展到 `warehouse`，`index.html` 首帧标题字典同步
+- **分析口径契约化**：`watched` 只认 `status=2`、均分只算 `rating>0`、`byStatus` 固定 0..3 四档、平台分布分母=关联数；检索结果的 media `url=null`、海报走 `posterUrl`（不再冒充外链）
+- **数据仓库 schema 升至 v13**：`/health` 与 web 记录镜像显示 schema v13；事件列表从「本次进程」变为「最近 30 天」
+- **数据仓库 schema 升至 v14**：记录表值域收紧；检索响应新增 `hasMore`（Web 客户端同步，旧只读消费者忽略新字段仍可用）
+- **媒体库补齐删除**：误建/废弃条目可从 Web 详情直接删除，平台标识随关联释放、可重新挂到新主体
+- **数据仓库 schema 升至 v15**：year 1800–2200 / runtime 0–10000 直写收紧；分析面从「规模/状态」扩展到评分、年份、题材与高分榜
+- **媒体库可备份**：删除/迁移前可先导出完整媒体库 JSON；导入（restore）留待下一轮，格式已带 `formatVersion`
+- **备份可恢复**：同一 server 上导出→删空→导入可恢复主体/关联/打标；无平台标识条目重复导入会新增副本（确认框已提示）
+- **筛选选项不再受分页影响**：年份选项来自服务端 facets（ADR-127），并新增年份精确筛选
+- **题材选项也不受分页影响**：题材 chips 与计数切到 facets（ADR-128）
+- **库可体检**：数据仓库按需运行完整性审计，问题计数/明细可直接查看（ADR-129）
+- **误删安全网**：删除提示支持撤销（ADR-130），恢复后重拉列表/统计
+- **Agent 可读分析/审计/备份**：MCP 工具面扩展到 warehouse/audit/backup（ADR-131）
+- **筛选面板不再因 facets 失败变空**：entries 兜底 + 年份排序（ADR-132）
+- **按年代浏览**：年代下拉 + 年份排序（ADR-133）
+- **备份恢复原子化**：导入一次请求、成功全量/失败全回滚（ADR-134）
+- **审计可一键清理孤儿标注关联**：确认后删除无主 mark_links（ADR-135）
+- **平台标识无主关联也可清理**：释放被孤儿 provider link 占用的唯一键（ADR-136）
+- **看到哪年点哪年**：年份分布点击直接过滤电影墙（ADR-137）
+- **高分桶直达**：评分分布 1–10 分可点击过滤，0 分不产生伪筛选（ADR-138）
+- **题材直达**：点击题材即可过滤电影墙（ADR-139）
+- **完整库深检**：需要时在审计面板勾选深度检查（ADR-140）
+- **审计快照可留存**：导出 JSON 供人工分析/归档（ADR-142）
+- **平台直达**：点击平台分布即可过滤该平台的媒体（ADR-143）
+- **类型与状态直达**：数据仓库类型/状态条目可直接下钻（ADR-141）
 - **设计语言统一**：角色行高由 `text-ui-*` 唯一提供；列表徽章与视频状态浮层统一走 `--umm-status-badge-font-size` / `--umm-ink-on-fill`；`wish` 语义统一为 violet（ADR-095/109/110）
 - **豆瓣 CSS 资产化**：45 个 CSS chunk 构建前同步到 `publicDir`，运行时按页拉取；共享 chunk 缺失 fail-closed（ADR-086/092）
 - **色花堂/列表注入层**：CSS 模板注释出包、状态徽章并入令牌、早期入口叶片化（ADR-099/103/113/114）
@@ -23,6 +83,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 修复
 
+- **色花堂搜索页全过滤后丢失分页**：搜索结果全部来自无关分区时，空态分支只保留搜索入口，站点分页数据被丢弃、后续页有效结果不可达；现保留 pager（真实空结果仍仅搜索）
+- **服务流事件 `limit=0` 返回全部**：`EventLog.list()` 的 `slice(-0)` 等价 `slice(0)`，已显式短路并由单测钉住
+- **限流 env 空串静默关闭**：`UMM_SERVER_RATE_LIMIT_MAX=""` 曾被 `Number("") === 0` 当成「不限流」；现与 HOST/DB 同口径 fail-closed
+- **数据仓库检索字段错位**：旧实现把 media 海报塞进 `url`，UI 会当外链渲染；现按来源分离 `url` / `posterUrl` 并校验 http(s)
 - **Web 过滤 A→B→A 竞态**：旧请求返回后不得覆盖当前筛选（ADR-093）
 - **记录视图切换丢状态**：电影 ↔ 记录不再重置筛选/页码/选中（ADR-094）
 - **X136 密度阶梯冷启动**：先等异步正文挂载再读字号，消除全量套件假红（ADR-101）
@@ -32,6 +96,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### 性能
 
+- **Web 首屏在新增视图后仍守预算**：视图 chunk 按需加载 + 视图级词典注册，首屏 JS gzip 73.7 KiB ≤ 74.0 KiB 棘轮（ADR-111/120）
 - **内容脚本体积 1398 → 1201 KiB（−197 KiB）**：zh-HK 词典派生（−~19 KiB/入口）、early 只带首帧字幕、早期入口叶片化、CSS 注释出包、状态令牌化（ADR-099/103/113/114）
 - **豆瓣主包 740 → 671.7 KiB**；**色花堂主包 198 → 155.7 KiB**；**douban-early 68.3 → 19.5 KiB**；**sehuatang-early 28.6 → 9.8 KiB**
 - **Web 首屏 raw 306 → 283.6 KB（−22.4） / gzip 92.5 → 86.6 KB（−5.9）**：记录视图按需加载 + 空闲预取（ADR-098/112）
