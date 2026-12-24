@@ -87,6 +87,11 @@ export const patchMedia = (base: string, id: string, body: unknown) =>
     body: JSON.stringify(body),
   });
 
+export const deleteMedia = (base: string, id: string, expectedVersion: number) =>
+  fetch(`${base}/api/media/${encodeURIComponent(id)}?expectedVersion=${expectedVersion}`, {
+    method: 'DELETE',
+  });
+
 export const putMediaMarks = (base: string, id: string, markIds: readonly string[]) =>
   fetch(`${base}/api/media/${encodeURIComponent(id)}/marks`, {
     method: 'PUT',

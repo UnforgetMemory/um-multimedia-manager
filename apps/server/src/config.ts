@@ -32,6 +32,10 @@ export interface ServerConfig {
   slowRequestMs: number;
   /** 启动时的数据库完整性检查模式（默认 quick：页级损坏检测，毫秒级）。 */
   integrityCheck: IntegrityMode;
+  /** 每分钟每 IP 请求上限（0 = 不限流，默认 0；中台底座的可插拔治理能力）。 */
+  rateLimitMax: number;
+  /** 写接口 service token（未配置 = 不鉴权，保持本地默认行为）。 */
+  serviceToken: string | undefined;
 }
 
 export const DEFAULT_SERVER_CONFIG: ServerConfig = {
@@ -46,6 +50,8 @@ export const DEFAULT_SERVER_CONFIG: ServerConfig = {
   accessLog: 'errors',
   slowRequestMs: 1000,
   integrityCheck: 'quick',
+  rateLimitMax: 0,
+  serviceToken: undefined,
 };
 
 function positiveInt(
@@ -137,6 +143,18 @@ export function loadConfig(env: Record<string, string | undefined> = process.env
     ),
     accessLog: parseAccessLog(env.UMM_SERVER_ACCESS_LOG),
     integrityCheck: parseIntegrityMode(env.UMM_SERVER_INTEGRITY_CHECK),
+    // Empty string must fail closed: Number('') === 0 would silently disable limiting.
+    rateLimitMax: (() => {
+      const raw = env.UMM_SERVER_RATE_LIMIT_MAX;
+      if (raw === undefined) return 0;
+      if (raw.trim() === '') {
+        throw new RangeError(
+          'Invalid UMM_SERVER_RATE_LIMIT_MAX: empty string (leave it unset to disable)',
+        );
+      }
+      return positiveInt(raw, 'UMM_SERVER_RATE_LIMIT_MAX', 0, 0, 100_000);
+    })(),
+    serviceToken: envString(env.UMM_SERVER_SERVICE_TOKEN, 'UMM_SERVER_SERVICE_TOKEN', ''),
     slowRequestMs: positiveInt(
       env.UMM_SERVER_SLOW_REQUEST_MS,
       'UMM_SERVER_SLOW_REQUEST_MS',

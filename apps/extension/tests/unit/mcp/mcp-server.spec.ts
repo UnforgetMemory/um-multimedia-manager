@@ -62,12 +62,18 @@ test.describe('@umm/mcp 工具面（只读）', () => {
       try {
         const tools = await client.listTools();
         expect(tools.tools.map((t) => t.name).sort()).toEqual([
+          'export_media_backup',
           'get_media',
+          'get_media_facets',
           'get_record',
+          'get_warehouse_audit',
+          'get_warehouse_events',
+          'get_warehouse_overview',
           'list_marks',
           'list_media',
           'list_stores',
           'search_records',
+          'search_warehouse',
         ]);
 
         const stores = await client.callTool({ name: 'list_stores', arguments: {} });
@@ -413,20 +419,33 @@ test.describe('@umm/mcp 工具面（只读）', () => {
     }
   });
 
-  test('list_media：标注/题材/评分过滤（与服务端筛选同口径）', async () => {
+  test('list_media：标注/题材/评分/平台过滤（与服务端筛选同口径）', async () => {
     const { app, base } = await startServer();
     try {
-      const createMedia = async (title: string, kind: string, genres: string[], rating: number) => {
+      const createMedia = async (
+        title: string,
+        kind: string,
+        genres: string[],
+        rating: number,
+        platform: string,
+      ) => {
         const res = await fetch(`${base}/api/media`, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ kind, title, genres, rating }),
+          body: JSON.stringify({
+            kind,
+            title,
+            genres,
+            rating,
+            year: title === '星际穿越' ? 2014 : 2000,
+            links: [{ platform, providerId: `${platform}-${title}` }],
+          }),
         });
         expect(res.status).toBe(201);
         return ((await res.json()) as { media: { id: string } }).media.id;
       };
-      const scifi = await createMedia('星际穿越', 'movie', ['科幻'], 9);
-      const drama = await createMedia('教父', 'movie', ['剧情'], 7);
+      const scifi = await createMedia('星际穿越', 'movie', ['科幻'], 9, 'tmdb');
+      const drama = await createMedia('教父', 'movie', ['剧情'], 7, 'douban');
 
       // 打标：给科幻片挂一个标注
       const markRes = await fetch(`${base}/api/marks`, {
@@ -461,6 +480,9 @@ test.describe('@umm/mcp 工具面（只读）', () => {
 
         expect(await ids({ markIds: [markId] }), '标注过滤').toEqual([scifi]);
         expect(await ids({ genres: ['剧情'] }), '题材过滤').toEqual([drama]);
+        expect(await ids({ platform: 'tmdb' }), '平台过滤').toEqual([scifi]);
+        expect(await ids({ year: 2014 }), '年份过滤').toEqual([scifi]);
+        expect(await ids({ decade: 2010 }), '年代过滤').toEqual([scifi]);
         expect((await ids({ minRating: 8 })).sort(), '评分下限').toEqual([scifi].sort());
         // 叠加：题材 + 评分 → 无交集
         expect(await ids({ genres: ['剧情'], minRating: 9 })).toEqual([]);

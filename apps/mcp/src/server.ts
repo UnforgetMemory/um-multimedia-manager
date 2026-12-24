@@ -9,8 +9,19 @@
 import { McpServer } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import type { GetRecordResponse, ListRecordsResponse, StoresResponse } from '@umm/contracts/api';
-import type { MediaDetailResponse, MediaListResponse } from '@umm/contracts/api-media';
+import type {
+  MediaDetailResponse,
+  MediaFacetsResponse,
+  MediaListResponse,
+} from '@umm/contracts/api-media';
 import type { MarksResponse } from '@umm/contracts/api-marks';
+import type {
+  WarehouseAuditResponse,
+  WarehouseEventsResponse,
+  WarehouseOverviewResponse,
+  WarehouseSearchResponse,
+} from '@umm/contracts/api-warehouse';
+import type { MediaBackupResponse } from '@umm/contracts/api-media';
 
 export interface UmmMcpOptions {
   /** 本地 server 根地址（默认回环 8787）。 */
@@ -144,6 +155,16 @@ export function createUmmMcpServer(options: UmmMcpOptions = {}): McpServer {
           .max(10)
           .optional()
           .describe('评分下限（含）；0/缺省 = 不限'),
+        platform: z.string().min(1).max(64).optional().describe('provider 平台过滤'),
+        year: z.number().int().min(1800).max(2200).optional().describe('精确年份'),
+        decade: z
+          .number()
+          .int()
+          .min(1800)
+          .max(2200)
+          .refine((value) => value % 10 === 0)
+          .optional()
+          .describe('十年区间起点，例如 2010'),
         limit: z.number().int().min(1).max(200).default(50),
         offset: z.number().int().min(0).default(0),
       }),
@@ -160,7 +181,19 @@ export function createUmmMcpServer(options: UmmMcpOptions = {}): McpServer {
         stats: recordShape,
       }),
     },
-    async ({ kind, status, q, markIds, genres, minRating, limit, offset }) => {
+    async ({
+      kind,
+      status,
+      q,
+      markIds,
+      genres,
+      minRating,
+      platform,
+      year,
+      decade,
+      limit,
+      offset,
+    }) => {
       const params = new URLSearchParams({ limit: String(limit), offset: String(offset) });
       if (kind !== undefined) params.set('kind', kind);
       if (status !== undefined) params.set('status', String(status));
@@ -169,7 +202,35 @@ export function createUmmMcpServer(options: UmmMcpOptions = {}): McpServer {
       if (markIds !== undefined && markIds.length > 0) params.set('markIds', markIds.join(','));
       if (genres !== undefined && genres.length > 0) params.set('genres', genres.join(','));
       if (minRating !== undefined && minRating > 0) params.set('minRating', String(minRating));
+      if (platform !== undefined) params.set('platform', platform);
+      if (year !== undefined) params.set('year', String(year));
+      if (decade !== undefined) params.set('decade', String(decade));
       const data = await getJson<MediaListResponse>(`/api/media?${params.toString()}`);
+      return { content: [{ type: 'text', text: JSON.stringify(data) }], structuredContent: data };
+    },
+  );
+
+  server.registerTool(
+    'get_media_facets',
+    {
+      title: 'Get media facets',
+      description:
+        '读取媒体筛选 facets（题材/年份/provider 平台及计数），可按媒体类型收窄；全库聚合，不返回媒体明细。',
+      inputSchema: z.object({
+        kind: z
+          .enum(['movie', 'tv', 'music', 'book', 'game', 'product'])
+          .optional()
+          .describe('媒体类型；缺省 = 全部类型'),
+      }),
+      outputSchema: z.object({
+        genres: z.array(recordShape),
+        years: z.array(recordShape),
+        platforms: z.array(recordShape),
+      }),
+    },
+    async ({ kind }) => {
+      const query = kind === undefined ? '' : `?kind=${encodeURIComponent(kind)}`;
+      const data = await getJson<MediaFacetsResponse>(`/api/media/facets${query}`);
       return { content: [{ type: 'text', text: JSON.stringify(data) }], structuredContent: data };
     },
   );
@@ -213,6 +274,107 @@ export function createUmmMcpServer(options: UmmMcpOptions = {}): McpServer {
     },
     async () => {
       const data = await getJson<MarksResponse>('/api/marks');
+      return { content: [{ type: 'text', text: JSON.stringify(data) }], structuredContent: data };
+    },
+  );
+
+  server.registerTool(
+    'get_warehouse_overview',
+    {
+      title: 'Get warehouse overview',
+      description:
+        '读取数据仓库概览（规模、类型/状态/平台/评分/年份/题材分布、活动、高分榜）；只读聚合，不返回明细。',
+      inputSchema: z.object({}),
+      outputSchema: z.object({ overview: recordShape }),
+    },
+    async () => {
+      const data = await getJson<WarehouseOverviewResponse>('/api/warehouse/overview');
+      return { content: [{ type: 'text', text: JSON.stringify(data) }], structuredContent: data };
+    },
+  );
+
+  server.registerTool(
+    'search_warehouse',
+    {
+      title: 'Search warehouse',
+      description:
+        '跨媒体主体与全部记录镜像表做字面搜索（q 必填；limit ≤100、offset ≤10000、source=all|media|record）。',
+      inputSchema: z.object({
+        q: z.string().min(1).max(256),
+        limit: z.number().int().min(1).max(100).default(20),
+        offset: z.number().int().min(0).max(10000).default(0),
+        source: z.enum(['all', 'media', 'record']).default('all'),
+      }),
+      outputSchema: z.object({
+        hits: z.array(recordShape),
+        hasMore: z.boolean(),
+      }),
+    },
+    async ({ q, limit, offset, source }) => {
+      const params = new URLSearchParams({
+        q,
+        limit: String(limit),
+        offset: String(offset),
+        source,
+      });
+      const data = await getJson<WarehouseSearchResponse>(
+        `/api/warehouse/search?${params.toString()}`,
+      );
+      return { content: [{ type: 'text', text: JSON.stringify(data) }], structuredContent: data };
+    },
+  );
+
+  server.registerTool(
+    'get_warehouse_audit',
+    {
+      title: 'Get warehouse audit',
+      description:
+        '运行只读完整性审计（SQLite quick_check/schema、media 缺标题/缺链接/元数据越界、mark 孤儿、记录表越界、事件规模）。不修复数据。',
+      inputSchema: z.object({
+        deep: z.boolean().default(false).describe('使用 SQLite integrity_check；默认 quick_check'),
+      }),
+      outputSchema: z.object({ audit: recordShape }),
+    },
+    async ({ deep }) => {
+      const data = await getJson<WarehouseAuditResponse>(
+        `/api/warehouse/audit${deep ? '?deep=1' : ''}`,
+      );
+      return { content: [{ type: 'text', text: JSON.stringify(data) }], structuredContent: data };
+    },
+  );
+
+  server.registerTool(
+    'get_warehouse_events',
+    {
+      title: 'Get warehouse events',
+      description: '读取持久化服务流事件（新→旧；limit ≤50），用于诊断写入/同步链路。',
+      inputSchema: z.object({ limit: z.number().int().min(1).max(50).default(8) }),
+      outputSchema: z.object({ events: z.array(recordShape), total: z.number() }),
+    },
+    async ({ limit }) => {
+      const data = await getJson<WarehouseEventsResponse>(
+        `/api/warehouse/events?limit=${String(limit)}`,
+      );
+      return { content: [{ type: 'text', text: JSON.stringify(data) }], structuredContent: data };
+    },
+  );
+
+  server.registerTool(
+    'export_media_backup',
+    {
+      title: 'Export media backup',
+      description:
+        '读取媒体库备份（marks 定义 + media/links/markIds；formatVersion 1）。只读；导入/恢复由 Web 端完成。',
+      inputSchema: z.object({}),
+      outputSchema: z.object({
+        formatVersion: z.number(),
+        exportedAt: z.string(),
+        marks: z.array(recordShape),
+        media: z.array(recordShape),
+      }),
+    },
+    async () => {
+      const data = await getJson<MediaBackupResponse>('/api/media/backup');
       return { content: [{ type: 'text', text: JSON.stringify(data) }], structuredContent: data };
     },
   );

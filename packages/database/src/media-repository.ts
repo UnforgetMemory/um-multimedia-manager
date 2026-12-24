@@ -113,7 +113,13 @@ export interface MediaListQuery {
   genres?: readonly string[];
   /** 评分下限（含）；0/缺席 = 不过滤。 */
   minRating?: number;
-  sort?: 'updated' | 'title' | 'rating';
+  /** provider 平台过滤（命中任一关联）。 */
+  platform?: string;
+  /** 精确年份（含）；缺席 = 不过滤。 */
+  year?: number;
+  /** 年代起点（含），筛选 [decade, decade+10)。 */
+  decade?: number;
+  sort?: 'updated' | 'title' | 'rating' | 'year';
   limit: number;
   offset: number;
 }
@@ -294,6 +300,34 @@ export class SqliteMediaRepository {
     return result.changes > 0;
   }
 
+  /**
+   * CAS 删除主体 + 级联关联（ADR-123）。
+   *
+   * - 版本不匹配 → `MediaVersionConflictError`（携带服务端当前版本）；
+   * - 行不存在 → 返回 false（路由层翻译 404）；
+   * - 同一事务删除 mark_links / media_provider_link / media_operation / media，
+   *   任一失败整体回滚，不留孤儿关联。
+   */
+  deleteById(id: string, expectedVersion: number): boolean {
+    return this.db.transaction(() => {
+      const current = this.db.prepare('SELECT recordVersion FROM media WHERE id = ?').get(id) as
+        | { recordVersion: number | null }
+        | undefined;
+      if (current === undefined) return false;
+      const storedVersion = current.recordVersion ?? 0;
+      if (storedVersion !== expectedVersion) {
+        throw new MediaVersionConflictError(id, expectedVersion, storedVersion);
+      }
+      this.db.prepare('DELETE FROM mark_links WHERE mediaId = ?').run(id);
+      this.db.prepare('DELETE FROM media_provider_link WHERE mediaId = ?').run(id);
+      this.db.prepare('DELETE FROM media_operation WHERE media_id = ?').run(id);
+      const result = this.db
+        .prepare('DELETE FROM media WHERE id = ? AND COALESCE(recordVersion, 0) = ?')
+        .run(id, expectedVersion);
+      return result.changes > 0;
+    })();
+  }
+
   /** 某主体的全部关联（按 platform 排序，稳定输出）。 */
   linksFor(mediaId: string): MediaProviderLink[] {
     return this.db
@@ -357,6 +391,14 @@ export class SqliteMediaRepository {
       where.push('status = ?');
       params.push(query.status);
     }
+    if (query.year !== undefined) {
+      where.push('year = ?');
+      params.push(query.year);
+    }
+    if (query.decade !== undefined) {
+      where.push('year >= ? AND year < ?');
+      params.push(query.decade, query.decade + 10);
+    }
     if (query.q !== undefined && query.q !== '') {
       const escaped = query.q.replace(/[\\%_]/g, (ch) => `\\${ch}`);
       where.push("(title LIKE ? ESCAPE '\\' OR originalTitle LIKE ? ESCAPE '\\')");
@@ -382,13 +424,21 @@ export class SqliteMediaRepository {
       where.push('rating >= ?');
       params.push(query.minRating);
     }
+    if (query.platform !== undefined) {
+      where.push(
+        'EXISTS (SELECT 1 FROM media_provider_link filter_link WHERE filter_link.mediaId = media.id AND filter_link.platform = ?)',
+      );
+      params.push(query.platform);
+    }
     const clause = where.length > 0 ? ` WHERE ${where.join(' AND ')}` : '';
     const order =
       query.sort === 'title'
         ? 'title IS NULL, title ASC, id ASC'
         : query.sort === 'rating'
           ? 'rating DESC, updatedAt DESC, id ASC'
-          : 'updatedAt DESC, id ASC';
+          : query.sort === 'year'
+            ? 'year IS NULL, year DESC, id ASC'
+            : 'updatedAt DESC, id ASC';
     /**
      * 每种排序都以 **id（唯一）** 收尾：
      * LIKE/链接/同分钟写入会让 updatedAt、title、rating 大量相等；
@@ -402,5 +452,56 @@ export class SqliteMediaRepository {
       .prepare(`SELECT ${MEDIA_COLUMNS} FROM media${clause} ORDER BY ${order} LIMIT ? OFFSET ?`)
       .all(...params, query.limit, query.offset) as MediaRow[];
     return { entries: rows.map(fromMediaRow), total };
+  }
+
+  /** 筛选面板 facets：按 kind 收窄的题材/年份计数（ADR-127）。 */
+  facets(kind?: string): {
+    genres: Array<{ genre: string; count: number }>;
+    years: Array<{ year: number; count: number }>;
+    platforms: Array<{ platform: string; count: number }>;
+  } {
+    const kindClause = kind === undefined ? '' : 'AND media.kind = ?';
+    const kindArgs = kind === undefined ? [] : [kind];
+    const genres = this.db
+      .prepare(
+        `SELECT je.value AS genre, COUNT(*) AS count
+           FROM media,
+                json_each(
+                  CASE
+                    WHEN json_valid(genres) = 1 THEN
+                      CASE WHEN json_type(genres) = 'array' THEN genres ELSE '[]' END
+                    ELSE '[]'
+                  END
+                ) AS je
+          WHERE typeof(je.value) = 'text' AND je.value <> ''
+            ${kindClause}
+          GROUP BY je.value
+          ORDER BY count DESC, genre ASC`,
+      )
+      .all(...kindArgs) as Array<{ genre: string; count: number }>;
+    const years = this.db
+      .prepare(
+        `SELECT year, COUNT(*) AS count
+           FROM media
+          WHERE year IS NOT NULL
+            ${kind === undefined ? '' : 'AND kind = ?'}
+          GROUP BY year
+          ORDER BY year DESC`,
+      )
+      .all(...kindArgs) as Array<{ year: number; count: number }>;
+    const platforms = this.db
+      .prepare(
+        `SELECT platform, COUNT(DISTINCT mediaId) AS count
+           FROM media_provider_link
+          WHERE mediaId IN (SELECT id FROM media${kind === undefined ? '' : ' WHERE kind = ?'})
+          GROUP BY platform
+          ORDER BY count DESC, platform ASC`,
+      )
+      .all(...kindArgs) as Array<{ platform: string; count: number }>;
+    return {
+      genres: genres.map((row) => ({ genre: row.genre, count: Number(row.count) })),
+      years: years.map((row) => ({ year: Number(row.year), count: Number(row.count) })),
+      platforms: platforms.map((row) => ({ platform: row.platform, count: Number(row.count) })),
+    };
   }
 }

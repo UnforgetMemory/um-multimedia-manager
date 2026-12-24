@@ -95,6 +95,22 @@ test.describe('配置：数值型 env 边界', () => {
       16,
     );
   });
+
+  test('UMM_SERVER_RATE_LIMIT_MAX：未设=关闭；0 与上限合法；非整数/越界抛错', () => {
+    expect(loadConfig({}).rateLimitMax).toBe(0);
+    expect(loadConfig({ UMM_SERVER_RATE_LIMIT_MAX: '0' }).rateLimitMax).toBe(0);
+    expect(loadConfig({ UMM_SERVER_RATE_LIMIT_MAX: '100000' }).rateLimitMax).toBe(100_000);
+    for (const raw of ['-1', '100001', '1.5', 'abc', '']) {
+      expect(() => loadConfig({ UMM_SERVER_RATE_LIMIT_MAX: raw }), raw).toThrow(RangeError);
+    }
+  });
+
+  test('UMM_SERVER_SERVICE_TOKEN：未设=空串（治理关闭）；空串显式失败；值 trim 后采用', () => {
+    expect(loadConfig({}).serviceToken).toBe('');
+    expect(() => loadConfig({ UMM_SERVER_SERVICE_TOKEN: '' })).toThrow(RangeError);
+    expect(() => loadConfig({ UMM_SERVER_SERVICE_TOKEN: '   ' })).toThrow(RangeError);
+    expect(loadConfig({ UMM_SERVER_SERVICE_TOKEN: ' s3cret ' }).serviceToken).toBe('s3cret');
+  });
 });
 
 test.describe('配置：访问日志模式', () => {

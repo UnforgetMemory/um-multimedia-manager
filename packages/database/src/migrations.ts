@@ -39,7 +39,35 @@ export function createRecordTableSql(table: string): string {
       recordVersion    INTEGER
     );
     CREATE INDEX IF NOT EXISTS "idx_${table}_status" ON "${table}" (status);
+    CREATE INDEX IF NOT EXISTS "idx_${table}_updated" ON "${table}" (updatedAt DESC);
     CREATE UNIQUE INDEX IF NOT EXISTS "idx_${table}_id" ON "${table}" (id);
+    ${createRecordTableTriggersSql(table)}
+  `;
+}
+
+/**
+ * 派生记录表的值域触发器（ADR-122）。
+ *
+ * 与 media 的 v13 触发器同口径：status 0–3、rating 0–10。新建表由
+ * createRecordTableSql 直接带触发器；存量表由 v14 迁移逐表补齐。
+ * `UPDATE OF status, rating` 只约束这两列，历史异常行可通过更正该列修复。
+ */
+export function createRecordTableTriggersSql(table: string): string {
+  return `
+    CREATE TRIGGER IF NOT EXISTS "${table}_value_domain_insert"
+    BEFORE INSERT ON "${table}"
+    FOR EACH ROW
+    WHEN NEW.status NOT BETWEEN 0 AND 3 OR NEW.rating NOT BETWEEN 0 AND 10
+    BEGIN
+      SELECT RAISE(ABORT, 'record.status/rating out of range');
+    END;
+    CREATE TRIGGER IF NOT EXISTS "${table}_value_domain_update"
+    BEFORE UPDATE OF status, rating ON "${table}"
+    FOR EACH ROW
+    WHEN NEW.status NOT BETWEEN 0 AND 3 OR NEW.rating NOT BETWEEN 0 AND 10
+    BEGIN
+      SELECT RAISE(ABORT, 'record.status/rating out of range');
+    END;
   `;
 }
 
@@ -342,6 +370,146 @@ export const MIGRATIONS: readonly Migration[] = [
           SELECT RAISE(ABORT, 'media.seasons violates invariants');
         END;
       `);
+    },
+  },
+  {
+    version: 12,
+    up: (db) => {
+      // v12：分析/检索面索引（ADR-119）。
+      //
+      // 背景：列表排序是 `updatedAt DESC, id ASC`，筛选维度是 kind/status/rating；
+      // 数据量大后无索引会全表扫描 + 临时排序。索引键顺序与 SQL 的 ORDER BY
+      // 完全一致（含 id 决胜），SQLite 才能省掉 sort。派生表（一类型一表）
+      // 的 `updatedAt` 索引在本迁移里逐表补齐；新建表由 createRecordTableSql 直接建。
+      //
+      // 只加索引、不动列与数据；可重复执行（IF NOT EXISTS），旧库逐级升级安全。
+      db.exec(`
+        CREATE INDEX IF NOT EXISTS idx_media_updated
+          ON media (updatedAt DESC, id ASC);
+        CREATE INDEX IF NOT EXISTS idx_media_kind_updated
+          ON media (kind, updatedAt DESC, id ASC);
+        CREATE INDEX IF NOT EXISTS idx_media_status_updated
+          ON media (status, updatedAt DESC, id ASC);
+        CREATE INDEX IF NOT EXISTS idx_media_rating_updated
+          ON media (rating DESC, updatedAt DESC, id ASC);
+      `);
+
+      // 派生记录表 = 含 key/url/updatedAt 三列的业务表（media/marks/link/operation
+      // 等表不满足该列集合；用列集合判定而不是表名猜后缀，避免误伤未来新表）。
+      const tables = db
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+        .all() as Array<{ name: string }>;
+      for (const { name } of tables) {
+        if (!/^[a-z0-9_]+$/.test(name) || name.endsWith('_records')) continue;
+        const columns = db.prepare(`SELECT name FROM pragma_table_info(?)`).all(name) as Array<{
+          name: string;
+        }>;
+        const names = new Set(columns.map((column) => column.name));
+        if (!names.has('key') || !names.has('url') || !names.has('updatedAt')) continue;
+        db.exec(`CREATE INDEX IF NOT EXISTS "idx_${name}_updated" ON "${name}" (updatedAt DESC);`);
+      }
+    },
+  },
+  {
+    version: 13,
+    up: (db) => {
+      // v13：持久化服务流 outbox（ADR-121）+ media 值域触发器。
+      //
+      // flow_event 是「有界内存 outbox」的持久化演进：事件在进程重启后仍可查，
+      // at 索引支撑新→旧读取，type 索引支撑按类型过滤；保留策略由 EventLog.prune
+      // 在启动时执行（固定 30 天，见 apps/server/src/flow/events）。
+      //
+      // media 的 status/rating 值域由 zod 在 HTTP 边界把关；触发器补上 SQLite 层
+      // 的最后一道防线（直接 SQL / 未来旁路写入）。只约束更新这两列：历史行即使
+      // 异常也能通过更正该列修复，不会因为别的字段更新而卡死。
+      db.exec(`
+        CREATE TABLE IF NOT EXISTS flow_event (
+          seq     INTEGER PRIMARY KEY AUTOINCREMENT,
+          id      TEXT NOT NULL UNIQUE,
+          type    TEXT NOT NULL,
+          at      TEXT NOT NULL,
+          payload TEXT NOT NULL
+        );
+        CREATE INDEX IF NOT EXISTS idx_flow_event_at ON flow_event (at DESC);
+        CREATE INDEX IF NOT EXISTS idx_flow_event_type_at ON flow_event (type, at DESC);
+
+        CREATE TRIGGER media_value_domain_insert
+        BEFORE INSERT ON media
+        FOR EACH ROW
+        WHEN NEW.status NOT BETWEEN 0 AND 3 OR NEW.rating NOT BETWEEN 0 AND 10
+        BEGIN
+          SELECT RAISE(ABORT, 'media.status/rating out of range');
+        END;
+        CREATE TRIGGER media_value_domain_update
+        BEFORE UPDATE OF status, rating ON media
+        FOR EACH ROW
+        WHEN NEW.status NOT BETWEEN 0 AND 3 OR NEW.rating NOT BETWEEN 0 AND 10
+        BEGIN
+          SELECT RAISE(ABORT, 'media.status/rating out of range');
+        END;
+      `);
+    },
+  },
+  {
+    version: 14,
+    up: (db) => {
+      // v14：派生记录表值域触发器（ADR-122）。v13 只覆盖 media；派生表是
+      // 「一类型一表」动态创建，存量表必须逐表补触发器，新表由
+      // createRecordTableSql 直接带（ensureRecordTable）。
+      //
+      // 识别方式与 v12 一致：列集合含 key/url/updatedAt 的业务表；不按表名
+      // 后缀猜，避免误伤未来新表。
+      const tables = db
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'")
+        .all() as Array<{ name: string }>;
+      for (const { name } of tables) {
+        if (!/^[a-z0-9_]+$/.test(name) || name.endsWith('_records')) continue;
+        const columns = db.prepare(`SELECT name FROM pragma_table_info(?)`).all(name) as Array<{
+          name: string;
+        }>;
+        const names = new Set(columns.map((column) => column.name));
+        if (!names.has('key') || !names.has('url') || !names.has('updatedAt')) continue;
+        db.exec(createRecordTableTriggersSql(name));
+      }
+    },
+  },
+  {
+    version: 15,
+    up: (db) => {
+      // v15：media 元数据值域（ADR-124）+ 年份索引。
+      //
+      // 契约已限制 year 1800–2200 / runtime 0–10000；触发器补 SQLite 最后一道防线。
+      // NULL 合法（未知年份/时长）；`UPDATE OF year, runtime` 只约束这两列。
+      // idx_media_year 服务年份分布（GROUP BY year）与未来按年筛选。
+      db.exec(`
+        CREATE INDEX IF NOT EXISTS idx_media_year ON media (year);
+
+        CREATE TRIGGER IF NOT EXISTS media_meta_domain_insert
+        BEFORE INSERT ON media
+        FOR EACH ROW
+        WHEN (NEW.year IS NOT NULL AND (NEW.year < 1800 OR NEW.year > 2200))
+          OR (NEW.runtime IS NOT NULL AND (NEW.runtime < 0 OR NEW.runtime > 10000))
+        BEGIN
+          SELECT RAISE(ABORT, 'media.year/runtime out of range');
+        END;
+
+        CREATE TRIGGER IF NOT EXISTS media_meta_domain_update
+        BEFORE UPDATE OF year, runtime ON media
+        FOR EACH ROW
+        WHEN (NEW.year IS NOT NULL AND (NEW.year < 1800 OR NEW.year > 2200))
+          OR (NEW.runtime IS NOT NULL AND (NEW.runtime < 0 OR NEW.runtime > 10000))
+        BEGIN
+          SELECT RAISE(ABORT, 'media.year/runtime out of range');
+        END;
+      `);
+    },
+  },
+  {
+    version: 16,
+    up: (db) => {
+      // v16：类型 + 年份组合索引（ADR-127）。年份筛选与 facets 都按 kind 收窄后
+      // 再按 year 分组/等值；单列 idx_media_year 无法同时命中 kind。
+      db.exec('CREATE INDEX IF NOT EXISTS idx_media_kind_year ON media (kind, year);');
     },
   },
 ];

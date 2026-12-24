@@ -102,12 +102,18 @@ test.describe('@umm/mcp stdio 入口（npm run mcp）', () => {
         | undefined;
       const names = (list?.result?.tools ?? []).map((tool) => tool.name).sort();
       expect(names, '只读工具面与文档一致').toEqual([
+        'export_media_backup',
         'get_media',
+        'get_media_facets',
         'get_record',
+        'get_warehouse_audit',
+        'get_warehouse_events',
+        'get_warehouse_overview',
         'list_marks',
         'list_media',
         'list_stores',
         'search_records',
+        'search_warehouse',
       ]);
 
       // 日志路由：运维日志只能在 stderr

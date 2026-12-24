@@ -38,6 +38,9 @@ function seed() {
     'mark-b',
     at,
   );
+  db.prepare(
+    'INSERT INTO media_provider_link (mediaId, platform, providerId, updatedAt) VALUES (?, ?, ?, ?), (?, ?, ?, ?)',
+  ).run('m-scifi-9', 'tmdb', 'tmdb-1', at, 'm-drama-7', 'douban', 'douban-1', at);
   return { db, repo };
 }
 
@@ -58,6 +61,11 @@ test.describe('媒体列表服务端筛选（GET /api/media 的持久化原语�
       const none = repo.listMedia({ ...baseQuery, genres: ['不存在的题材'] });
       expect(none.entries).toEqual([]);
       expect(none.total).toBe(0);
+
+      expect(
+        repo.listMedia({ ...baseQuery, platform: 'tmdb' }).entries.map((row) => row.id),
+      ).toEqual(['m-scifi-9']);
+      expect(repo.listMedia({ ...baseQuery, platform: 'not-linked' }).total).toBe(0);
     } finally {
       db.close();
     }

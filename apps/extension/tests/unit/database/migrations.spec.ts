@@ -17,7 +17,7 @@ test.describe('SQLite 迁移（@umm/database · P5-1；v2 类型多表 · v3 med
     expect(db.pragma('user_version', { simple: true }) as number).toBe(0);
     const v = migrate(db);
     expect(v).toBe(CURRENT_SCHEMA_VERSION);
-    expect(CURRENT_SCHEMA_VERSION).toBe(11);
+    expect(CURRENT_SCHEMA_VERSION).toBe(16);
 
     // v2 起：无全局 records 单表——「平台×类型」表按需（upsert 时幂等建表）出现。
     // v3 起：media 主体表 + provider 关联表随迁移建出（ADR-031 D1）。
@@ -32,7 +32,8 @@ test.describe('SQLite 迁移（@umm/database · P5-1；v2 类型多表 · v3 med
       db.prepare('PRAGMA table_info(media)').all() as Array<{ name: string }>
     ).map((column) => column.name);
     expect(mediaColumns).toContain('seasons');
-    expect(tables.filter((n) => !n.startsWith('sqlite_%')).sort()).toEqual([
+    expect(tables.filter((n) => !n.startsWith('sqlite_')).sort()).toEqual([
+      'flow_event',
       'mark_links',
       'mark_operation',
       'marks',
@@ -85,7 +86,7 @@ test.describe('SQLite 迁移（@umm/database · P5-1；v2 类型多表 · v3 med
     );
 
     // v1 → v4：逐级应用（v2 类型多表 + v3 media 主体 + v4 marks 追加）。
-    expect(migrate(db)).toBe(11);
+    expect(migrate(db)).toBe(CURRENT_SCHEMA_VERSION);
     const tables = (
       db.prepare("SELECT name FROM sqlite_master WHERE type='table'").all() as Array<{
         name: string;
@@ -124,7 +125,7 @@ test.describe('SQLite 迁移（@umm/database · P5-1；v2 类型多表 · v3 med
        VALUES ('movie::1', 'id-1', 'https://movie.douban.com/subject/1/', 2, 8, '2026-01-01T00:00:00.000Z', '{}')`,
     ).run();
 
-    expect(migrate(db)).toBe(11);
+    expect(migrate(db)).toBe(CURRENT_SCHEMA_VERSION);
 
     const mediaCount = db.prepare('SELECT COUNT(*) c FROM media').get() as { c: number };
     expect(mediaCount.c).toBe(0);
@@ -154,7 +155,7 @@ test.describe('SQLite 迁移（@umm/database · P5-1；v2 类型多表 · v3 med
        VALUES ('m-1', 'movie', 2, 10, '[]', 0, '2026-01-01T00:00:00.000Z')`,
     ).run();
 
-    expect(migrate(db)).toBe(11);
+    expect(migrate(db)).toBe(CURRENT_SCHEMA_VERSION);
 
     const marksCount = db.prepare('SELECT COUNT(*) c FROM marks').get() as { c: number };
     expect(marksCount.c).toBe(0);
@@ -262,6 +263,289 @@ test.describe('SQLite 迁移（@umm/database · P5-1；v2 类型多表 · v3 med
         'm-ok',
       ),
     ).toThrow(/media\.seasons violates invariants/);
+    db.close();
+  });
+
+  test('v12：分析索引迁移（旧库逐表补 index；数据不动；查询计划用上索引）', () => {
+    const db = openDatabase(':memory:');
+    // 构造 v11 库：逐级执行 1..11，再把版本钉在 11（v12 尚未执行）。
+    for (const migration of MIGRATIONS.filter((item) => item.version <= 11)) {
+      db.transaction(() => {
+        migration.up(db);
+        db.pragma(`user_version = ${migration.version}`);
+      })();
+    }
+    // v11 形状的派生表（没有 updatedAt 索引——正是迁移要补的）
+    db.exec(`
+      CREATE TABLE douban_movie (
+        key       TEXT PRIMARY KEY,
+        url       TEXT NOT NULL,
+        status    INTEGER NOT NULL DEFAULT 0,
+        rating    INTEGER NOT NULL DEFAULT 0,
+        comment   TEXT,
+        updatedAt TEXT NOT NULL
+      );
+    `);
+    db.prepare(
+      "INSERT INTO douban_movie (key, url, updatedAt) VALUES ('movie::1', 'https://example.test/1', '2026-12-01T00:00:00.000Z')",
+    ).run();
+    db.prepare(
+      "INSERT INTO media (id, kind, updatedAt, status) VALUES ('m1', 'movie', '2026-12-01T00:00:00.000Z', 2)",
+    ).run();
+
+    expect(migrate(db)).toBe(CURRENT_SCHEMA_VERSION);
+
+    // 数据不动
+    expect(db.prepare('SELECT COUNT(*) AS n FROM douban_movie').get()).toEqual({ n: 1 });
+    expect(db.prepare('SELECT COUNT(*) AS n FROM media').get()).toEqual({ n: 1 });
+
+    // media 索引齐备
+    const mediaIndexes = (
+      db.prepare('PRAGMA index_list(media)').all() as Array<{ name: string }>
+    ).map((row) => row.name);
+    expect(mediaIndexes).toEqual(
+      expect.arrayContaining([
+        'idx_media_updated',
+        'idx_media_kind_updated',
+        'idx_media_status_updated',
+        'idx_media_rating_updated',
+      ]),
+    );
+
+    // 派生表索引由迁移补齐
+    const recordIndexes = (
+      db.prepare('PRAGMA index_list(douban_movie)').all() as Array<{ name: string }>
+    ).map((row) => row.name);
+    expect(recordIndexes).toContain('idx_douban_movie_updated');
+
+    // 查询计划真的用上索引（不是只「存在」）
+    const planOf = (sql: string): string =>
+      (db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all() as Array<{ detail: string }>)
+        .map((row) => row.detail)
+        .join('\n');
+    expect(
+      planOf("SELECT * FROM media WHERE kind = 'movie' ORDER BY updatedAt DESC, id ASC LIMIT 5"),
+    ).toContain('idx_media_kind_updated');
+    expect(
+      planOf("SELECT * FROM douban_movie WHERE key LIKE '%1%' ORDER BY updatedAt DESC LIMIT 5"),
+    ).toContain('idx_douban_movie_updated');
+    db.close();
+  });
+
+  test('v13：持久化 flow_event（seq/id/索引）+ media 值域触发器', () => {
+    const db = openDatabase(':memory:');
+    // 构造 v12 库：逐级执行 1..12（v13 尚未执行）。
+    for (const migration of MIGRATIONS.filter((item) => item.version <= 12)) {
+      db.transaction(() => {
+        migration.up(db);
+        db.pragma(`user_version = ${migration.version}`);
+      })();
+    }
+    db.prepare(
+      "INSERT INTO media (id, kind, updatedAt) VALUES ('m-legacy', 'movie', '2026-12-01T00:00:00.000Z')",
+    ).run();
+
+    expect(migrate(db)).toBe(CURRENT_SCHEMA_VERSION);
+
+    // 旧行保留；新表/索引/触发器就位
+    expect(db.prepare('SELECT COUNT(*) AS n FROM media').get()).toEqual({ n: 1 });
+    const tables = (
+      db
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'table' AND name = 'flow_event'")
+        .all() as Array<{
+        name: string;
+      }>
+    ).map((row) => row.name);
+    expect(tables).toEqual(['flow_event']);
+    const columns = (
+      db.prepare('PRAGMA table_info(flow_event)').all() as Array<{ name: string }>
+    ).map((column) => column.name);
+    expect(columns).toEqual(['seq', 'id', 'type', 'at', 'payload']);
+    const indexes = (
+      db.prepare('PRAGMA index_list(flow_event)').all() as Array<{ name: string }>
+    ).map((row) => row.name);
+    expect(indexes).toEqual(
+      expect.arrayContaining(['idx_flow_event_at', 'idx_flow_event_type_at']),
+    );
+
+    // 值域：合法边界通过；越界插入/更新被触发器拒绝
+    const insertMedia = db.prepare(
+      'INSERT INTO media (id, kind, updatedAt, status, rating) VALUES (?, ?, ?, ?, ?)',
+    );
+    const at = '2026-12-02T00:00:00.000Z';
+    expect(() => insertMedia.run('m-edge-max', 'movie', at, 3, 10)).not.toThrow();
+    expect(() => insertMedia.run('m-edge-min', 'movie', at, 0, 0)).not.toThrow();
+    expect(() => insertMedia.run('m-bad-status', 'movie', at, 4, 0)).toThrow(
+      /media\.status\/rating out of range/,
+    );
+    expect(() => insertMedia.run('m-bad-rating', 'movie', at, 0, 11)).toThrow(
+      /media\.status\/rating out of range/,
+    );
+    const update = db.prepare('UPDATE media SET status = ? WHERE id = ?');
+    expect(() => update.run(4, 'm-edge-max')).toThrow(/media\.status\/rating out of range/);
+    expect(() => update.run(2, 'm-edge-max')).not.toThrow();
+
+    // flow_event：同一 at 下按 seq 新→旧；id 唯一
+    const insertEvent = db.prepare(
+      'INSERT INTO flow_event (id, type, at, payload) VALUES (?, ?, ?, ?)',
+    );
+    insertEvent.run('e1', 'test.a', at, '{"n":1}');
+    insertEvent.run('e2', 'test.b', at, '{"n":2}');
+    const latest = db
+      .prepare('SELECT id FROM flow_event ORDER BY at DESC, seq DESC LIMIT 2')
+      .all() as Array<{ id: string }>;
+    expect(latest.map((row) => row.id)).toEqual(['e2', 'e1']);
+    expect(() => insertEvent.run('e1', 'test.dup', at, '{}')).toThrow(/UNIQUE/);
+    db.close();
+  });
+
+  test('v14：派生记录表值域触发器（存量逐表补、新表建表即带）', () => {
+    const db = openDatabase(':memory:');
+    for (const migration of MIGRATIONS.filter((item) => item.version <= 13)) {
+      db.transaction(() => {
+        migration.up(db);
+        db.pragma(`user_version = ${migration.version}`);
+      })();
+    }
+    // v13 形状的存量派生表（没有 v14 触发器）
+    db.exec(`
+      CREATE TABLE legacy_provider_movie (
+        key       TEXT PRIMARY KEY,
+        url       TEXT NOT NULL,
+        status    INTEGER NOT NULL DEFAULT 0,
+        rating    INTEGER NOT NULL DEFAULT 0,
+        updatedAt TEXT NOT NULL
+      );
+    `);
+    db.prepare(
+      "INSERT INTO legacy_provider_movie (key, url, updatedAt) VALUES ('movie::1', 'https://example.test/1', '2026-12-01T00:00:00.000Z')",
+    ).run();
+
+    expect(migrate(db)).toBe(CURRENT_SCHEMA_VERSION);
+    const triggers = (
+      db
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ?")
+        .all('legacy_provider_movie') as Array<{ name: string }>
+    ).map((row) => row.name);
+    expect(triggers).toEqual(
+      expect.arrayContaining([
+        'legacy_provider_movie_value_domain_insert',
+        'legacy_provider_movie_value_domain_update',
+      ]),
+    );
+
+    const insert = db.prepare(
+      'INSERT INTO legacy_provider_movie (key, url, status, rating, updatedAt) VALUES (?, ?, ?, ?, ?)',
+    );
+    const at = '2026-12-02T00:00:00.000Z';
+    expect(() =>
+      insert.run('movie::edge-max', 'https://example.test/max', 3, 10, at),
+    ).not.toThrow();
+    expect(() => insert.run('movie::edge-min', 'https://example.test/min', 0, 0, at)).not.toThrow();
+    expect(() => insert.run('movie::bad-status', 'https://example.test/s', 4, 0, at)).toThrow(
+      /record\.status\/rating out of range/,
+    );
+    expect(() => insert.run('movie::bad-rating', 'https://example.test/r', 0, 11, at)).toThrow(
+      /record\.status\/rating out of range/,
+    );
+    const update = db.prepare('UPDATE legacy_provider_movie SET rating = ? WHERE key = ?');
+    expect(() => update.run(11, 'movie::edge-max')).toThrow(/record\.status\/rating out of range/);
+    expect(() => update.run(9, 'movie::edge-max')).not.toThrow();
+
+    // 新建表由 ensureRecordTable 直接带触发器
+    ensureRecordTable(db, 'newprov_movie');
+    const newTriggers = (
+      db
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = ?")
+        .all('newprov_movie') as Array<{ name: string }>
+    ).map((row) => row.name);
+    expect(newTriggers).toEqual(
+      expect.arrayContaining([
+        'newprov_movie_value_domain_insert',
+        'newprov_movie_value_domain_update',
+      ]),
+    );
+    expect(() =>
+      db
+        .prepare(
+          "INSERT INTO newprov_movie (key, url, status, rating, updatedAt) VALUES ('movie::x', 'https://example.test/x', 5, 0, ?)",
+        )
+        .run(at),
+    ).toThrow(/record\.status\/rating out of range/);
+    db.close();
+  });
+
+  test('v15：media year/runtime 值域触发器 + 年份索引', () => {
+    const db = openDatabase(':memory:');
+    for (const migration of MIGRATIONS.filter((item) => item.version <= 14)) {
+      db.transaction(() => {
+        migration.up(db);
+        db.pragma(`user_version = ${migration.version}`);
+      })();
+    }
+    db.prepare(
+      "INSERT INTO media (id, kind, updatedAt, year, runtime) VALUES ('m-legacy', 'movie', '2026-12-01T00:00:00.000Z', 2014, 169)",
+    ).run();
+
+    expect(migrate(db)).toBe(CURRENT_SCHEMA_VERSION);
+    expect(db.prepare('SELECT year, runtime FROM media WHERE id = ?').get('m-legacy')).toEqual({
+      year: 2014,
+      runtime: 169,
+    });
+    const indexes = (db.prepare('PRAGMA index_list(media)').all() as Array<{ name: string }>).map(
+      (row) => row.name,
+    );
+    expect(indexes).toContain('idx_media_year');
+    const triggers = (
+      db
+        .prepare("SELECT name FROM sqlite_master WHERE type = 'trigger' AND tbl_name = 'media'")
+        .all() as Array<{ name: string }>
+    ).map((row) => row.name);
+    expect(triggers).toEqual(
+      expect.arrayContaining(['media_meta_domain_insert', 'media_meta_domain_update']),
+    );
+
+    const insert = db.prepare(
+      'INSERT INTO media (id, kind, updatedAt, year, runtime) VALUES (?, ?, ?, ?, ?)',
+    );
+    const at = '2026-12-02T00:00:00.000Z';
+    expect(() => insert.run('m-year-min', 'movie', at, 1800, 0)).not.toThrow();
+    expect(() => insert.run('m-year-max', 'movie', at, 2200, 10000)).not.toThrow();
+    expect(() => insert.run('m-year-low', 'movie', at, 1799, 0)).toThrow(
+      /media\.year\/runtime out of range/,
+    );
+    expect(() => insert.run('m-year-high', 'movie', at, 2201, 0)).toThrow(
+      /media\.year\/runtime out of range/,
+    );
+    expect(() => insert.run('m-runtime-low', 'movie', at, 2000, -1)).toThrow(
+      /media\.year\/runtime out of range/,
+    );
+    expect(() => insert.run('m-runtime-high', 'movie', at, 2000, 10001)).toThrow(
+      /media\.year\/runtime out of range/,
+    );
+    const update = db.prepare('UPDATE media SET year = ? WHERE id = ?');
+    expect(() => update.run(1700, 'm-year-max')).toThrow(/media\.year\/runtime out of range/);
+    expect(() => update.run(2020, 'm-year-max')).not.toThrow();
+    db.close();
+  });
+
+  test('v16：kind+year 组合索引（年份筛选/facets 命中）', () => {
+    const db = openDatabase(':memory:');
+    for (const migration of MIGRATIONS.filter((item) => item.version <= 15)) {
+      db.transaction(() => {
+        migration.up(db);
+        db.pragma(`user_version = ${migration.version}`);
+      })();
+    }
+    expect(migrate(db)).toBe(CURRENT_SCHEMA_VERSION);
+    const indexes = (db.prepare('PRAGMA index_list(media)').all() as Array<{ name: string }>).map(
+      (row) => row.name,
+    );
+    expect(indexes).toContain('idx_media_kind_year');
+    const columns = (
+      db.prepare('PRAGMA index_info(idx_media_kind_year)').all() as Array<{ name: string }>
+    ).map((row) => row.name);
+    expect(columns).toEqual(['kind', 'year']);
     db.close();
   });
 

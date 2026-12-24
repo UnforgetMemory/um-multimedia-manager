@@ -15,7 +15,8 @@
     "@umm/application": "*",
     "@umm/contracts": "*",
     "@umm/database": "*",
-    "@umm/domain": "*"
+    "@umm/domain": "*",
+    "fastify": "^5.12.8"
   },
   "devDependencies": {
     "tsx": "^4.23.15",

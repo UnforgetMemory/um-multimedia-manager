@@ -320,6 +320,32 @@ test.describe('SqliteMediaRepository（@umm/database · ADR-031 W-B；media v3 +
     db.close();
   });
 
+  test('deleteById：CAS 版本、级联 mark_links/provider_link/media_operation、幂等不存在', () => {
+    const { db, repo } = freshMediaRepo();
+    const at = '2026-12-12T00:00:00.000Z';
+    repo.createWithLinks(
+      baseSnapshot({ updatedAt: at }),
+      [{ platform: 'tmdb', providerId: '157336', updatedAt: at }],
+      'op-delete',
+    );
+    db.prepare('INSERT INTO mark_links (mediaId, markId, createdAt) VALUES (?, ?, ?)').run(
+      'media-1',
+      'mark-1',
+      at,
+    );
+
+    expect(() => repo.deleteById('media-1', 0)).toThrow(MediaVersionConflictError);
+    expect(repo.findById('media-1'), '版本不匹配不删除').not.toBeNull();
+
+    expect(repo.deleteById('media-1', 1)).toBe(true);
+    expect(repo.findById('media-1')).toBeNull();
+    expect(repo.linksFor('media-1')).toEqual([]);
+    expect(repo.findOperation('op-delete'), '幂等登记随主体删除').toBeNull();
+    expect(db.prepare('SELECT COUNT(*) AS n FROM mark_links').get()).toEqual({ n: 0 });
+    expect(repo.deleteById('media-1', 1), '幂等：不存在返回 false').toBe(false);
+    db.close();
+  });
+
   test('自定义保留窗口：操作超过配置天数即清理', () => {
     const db = openDatabase(':memory:');
     migrate(db);

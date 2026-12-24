@@ -162,6 +162,18 @@ export interface MediaListPage {
   total: number;
 }
 
+/** `exportLibraryBackup` 的返回形状（HTTP 层映射为 `MediaBackupResponse`）。 */
+export interface MediaBackupData {
+  formatVersion: 1;
+  exportedAt: string;
+  marks: MarkDefSnapshot[];
+  media: Array<{
+    media: MediaEntitySnapshot;
+    links: MediaProviderLink[];
+    markIds: string[];
+  }>;
+}
+
 /** 来源登记盖章：把给定字段集标记为指定来源（manual 恒带 manual: true）。 */
 function stampFields(
   sources: MetadataSources | undefined,
@@ -241,6 +253,40 @@ export class MediaApplicationService {
         marks: marksByMedia.get(media.id) ?? [],
       })),
       total: page.total,
+    };
+  }
+
+  /** 筛选面板 facets（ADR-127）：题材/年份计数，按 kind 收窄。 */
+  getMediaFacets(kind?: MediaTypeId): {
+    genres: Array<{ genre: string; count: number }>;
+    years: Array<{ year: number; count: number }>;
+  } {
+    return this.media.facets(kind);
+  }
+
+  /**
+   * 媒体库备份快照（ADR-125）：分页取全量主体 + links + markIds，marks 取全部定义。
+   * 固定页大小循环，避免一次 SQL 拉全表；`total` 在同一请求内不变化（本地单写者）。
+   */
+  exportLibraryBackup(at: string): MediaBackupData {
+    const pageSize = 200;
+    const entries: MediaWithLinks[] = [];
+    let offset = 0;
+    for (;;) {
+      const page = this.listMediaWithLinks({ limit: pageSize, offset, sort: 'updated' });
+      entries.push(...page.entries);
+      if (page.entries.length === 0 || entries.length >= page.total) break;
+      offset += page.entries.length;
+    }
+    return {
+      formatVersion: 1,
+      exportedAt: at,
+      marks: this.marks.listMarksWithUsage().map((item) => item.mark),
+      media: entries.map(({ media, links, marks }) => ({
+        media,
+        links,
+        markIds: marks.map((mark) => mark.id),
+      })),
     };
   }
 
@@ -503,6 +549,11 @@ export class MediaApplicationService {
 
   linkMedia(input: MediaProviderLinkInput): void {
     this.media.link(input);
+  }
+
+  /** CAS 删除主体（级联关联由仓储同事务完成）；不存在返回 false。 */
+  deleteMedia(id: string, expectedVersion: number): boolean {
+    return this.media.deleteById(id, expectedVersion);
   }
 
   unlinkMedia(mediaId: string, platform: string): boolean {

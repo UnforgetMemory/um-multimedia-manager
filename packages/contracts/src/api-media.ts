@@ -248,11 +248,59 @@ export const listMediaQuerySchema = z.object({
   genres: commaList(20),
   /** 评分下限（含）；0/缺席 = 不限。 */
   minRating: z.coerce.number().int().min(0).max(10).optional(),
-  sort: z.enum(['updated', 'title', 'rating']).default('updated'),
+  /** provider 平台过滤（命中任一 provider link）。 */
+  platform: z.string().min(1).max(64).optional(),
+  /** 精确年份筛选（含）；缺席 = 不限。 */
+  year: z.coerce.number().int().min(1800).max(2200).optional(),
+  /** 年代起点（如 2010）；筛选 [decade, decade+10)。 */
+  decade: z.coerce
+    .number()
+    .int()
+    .min(1800)
+    .max(2200)
+    .refine((value) => value % 10 === 0, { message: 'decade must be a multiple of 10' })
+    .optional(),
+  sort: z.enum(['updated', 'title', 'rating', 'year']).default('updated'),
   limit: z.coerce.number().int().min(1).max(200).default(100),
   offset: z.coerce.number().int().min(0).default(0),
 });
 export type ListMediaQuery = z.infer<typeof listMediaQuerySchema>;
+
+/** `GET /api/media/facets?kind=`：筛选面板的题材/年份计数。 */
+export const mediaFacetsQuerySchema = z.object({
+  kind: mediaKindSchema.optional(),
+});
+
+export interface MediaGenreFacet {
+  genre: string;
+  count: number;
+}
+
+export interface MediaYearFacet {
+  year: number;
+  count: number;
+}
+
+export interface MediaPlatformFacet {
+  platform: string;
+  count: number;
+}
+
+export interface MediaFacetsResponse {
+  genres: MediaGenreFacet[];
+  years: MediaYearFacet[];
+  platforms: MediaPlatformFacet[];
+}
+
+/**
+ * `DELETE /api/media/{id}` 的查询参数。
+ * CAS：客户端提交读到的 recordVersion，服务端不匹配时 409（返回 current 供重试）。
+ */
+export const deleteMediaQuerySchema = z.object({
+  expectedVersion: z.coerce.number().int().min(0),
+});
+
+export type DeleteMediaQuery = z.infer<typeof deleteMediaQuerySchema>;
 
 /**
  * `POST /api/ingest/media`（采集线，扩展侧生产者下一波接入）。
@@ -326,6 +374,93 @@ export interface MediaEntryResponse {
   links: MediaLink[];
   marks: MarkDef[];
 }
+
+/**
+ * `GET /api/media/backup`（ADR-125）：媒体库完整备份（marks 定义 + 主体/links/markIds）。
+ * 只读快照；不含派生记录表与操作日志。
+ */
+export interface MediaBackupEntry {
+  media: MediaSnapshot;
+  links: MediaLink[];
+  markIds: string[];
+}
+
+export interface MediaBackupResponse {
+  /** 格式版本；未来不兼容变更时递增，导入端按版本拒绝。 */
+  formatVersion: 1;
+  /** 服务端生成时间（ISO 8601）。 */
+  exportedAt: string;
+  marks: MarkDef[];
+  media: MediaBackupEntry[];
+}
+
+/** `POST /api/media/backup/import`：原子增量导入结果（冲突条目不写入）。 */
+export interface MediaBackupImportResult {
+  total: number;
+  created: number;
+  skipped: number;
+  marksCreated: number;
+}
+
+const mediaBackupSourceStampSchema = z.object({
+  source: z.string().min(1),
+  at: z.string().min(1),
+  manual: z.boolean().optional(),
+});
+
+const mediaBackupSnapshotSchema = z.object({
+  id: z.string().min(1),
+  kind: mediaKindSchema,
+  title: z.string().nullable().optional(),
+  originalTitle: z.string().nullable().optional(),
+  year: z.number().int().nullable().optional(),
+  summary: z.string().nullable().optional(),
+  posterUrl: z.string().nullable().optional(),
+  backdropUrl: z.string().nullable().optional(),
+  genres: z.array(z.string()).optional(),
+  runtime: z.number().int().nullable().optional(),
+  seasons: mediaSeasonsSchema.optional(),
+  seasonsOmitted: z.boolean().optional(),
+  status: z.number().int().min(0).max(3),
+  rating: z.number().int().min(0).max(10),
+  comment: z.string().nullable().optional(),
+  locked: z.boolean(),
+  lockedAt: z.string().nullable().optional(),
+  primaryPlatform: z.string().nullable().optional(),
+  sources: z.record(z.string(), mediaBackupSourceStampSchema).nullable().optional(),
+  schemaVersion: z.number().int().nullable().optional(),
+  recordVersion: z.number().int().min(0),
+  updatedAt: z.string().min(1),
+});
+
+const mediaBackupMarkSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  color: z.string().optional(),
+  createdAt: z.string().min(1),
+});
+
+const mediaBackupLinkSchema = z.object({
+  platform: z.string().min(1),
+  providerId: z.string().min(1),
+  store: z.string().nullable().optional(),
+  storeKey: z.string().nullable().optional(),
+  updatedAt: z.string().min(1),
+});
+
+/** 备份文件校验（导入前必须 `safeParse`；未知 formatVersion 直接拒绝）。 */
+export const mediaBackupResponseSchema = z.object({
+  formatVersion: z.literal(1),
+  exportedAt: z.string().min(1),
+  marks: z.array(mediaBackupMarkSchema),
+  media: z.array(
+    z.object({
+      media: mediaBackupSnapshotSchema,
+      links: z.array(mediaBackupLinkSchema),
+      markIds: z.array(z.string()),
+    }),
+  ),
+});
 
 /**
  * 媒体库总量统计（**忽略任何筛选条件**：q / status / kind / marks）。
