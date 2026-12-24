@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [5.20.1] - 2026-12-24
+
+### 修复
+
+- **色花堂发布包缺失 overlay CSS**：v5.20.0 的 Chrome/Firefox ZIP 未生成 `sehuatang-css/overlay.css`，插件在色花堂各页 fail-closed 还原原页面并丢失全部特效；WXT `build:before` 统一生成静态 CSS，release/CI 增加产物完整性校验
+- **色花堂搜索页分页回退**：优先读取底部 `.pgs.mbm` 分页、隐藏全部原生 `.pgs`；仅上下页链接的分页不再被丢弃
+
 ## [5.20.0] - 2026-12-24
 
 ### 新增
